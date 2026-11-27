@@ -127,8 +127,16 @@ public class ScanPanel extends JPanel {
 
     /** The scan set-up: fields that generate the command, and the command that refills them (2026-10-24). */
     private final ScanFormPanel form = new ScanFormPanel();
-    /** The ticked probes as chips; the ticks themselves live in {@link #tickedProbes}. */
-    private final ChipPanel probeChips = new ChipPanel();
+    /**
+     * The ticked probes' names in a small read-only area (2026-11-25, the maintainer: "when I
+     * select too many probes … it's taking a lot of space … replace it with a small read-only
+     * text area"): two rows that scroll, so the form keeps its height with every probe ticked.
+     * It was a strip of chips; the ticks themselves live in {@link #tickedProbes} and are
+     * changed in the Add probe popup.
+     */
+    private final TextAreaWidget probeArea = GUIUtil.applyProp(new TextAreaWidget(2), NSAppUtil.ScanPage.PROBES_AREA);
+    private final JLabel probeCount = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanPage.PROBES_COUNT);
+    private final JButton addProbe = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 12, UITokens.text())), NSAppUtil.ScanPage.ADD_PROBE);
     /** The fresh run's report as tables, under the form. */
     private final ScanResultView resultView;
     /** A stored report opened from history, on its own card. */
@@ -273,13 +281,22 @@ public class ScanPanel extends JPanel {
         head.add(sub, "span, wmin 0");
         out.add(head, "growx");
 
-        probeChips.setEmptyText(NSAppUtil.ScanPage.PROBES_EMPTY.getDisplayName());
-        probeChips.addAction(NSAppUtil.ScanPage.ADD_PROBE.getDisplayName(), this::showProbeMenu);
-        probeChips.onRemove(key -> {
-            tickedProbes.remove(key);
-            refreshProbeChips();
-        });
-        form.setProbeControl(probeChips);
+        // Add probe and the count on one line, the names under it in a two-row read-only area
+        probeArea.setEditable(false);
+        probeArea.setFont(UITokens.mono(-0.5f));
+        probeCount.setForeground(UITokens.muted());
+        probeCount.setFont(UITokens.font(Font.PLAIN, -1f));
+        addProbe.setFont(UITokens.font(Font.BOLD, -0.5f));
+        addProbe.setIconTextGap(6);
+        addProbe.putClientProperty("JButton.buttonType", "roundRect");
+        addProbe.setMargin(new Insets(3, 10, 3, 10));
+        addProbe.addActionListener(_ -> showProbeMenu());
+        JPanel probeControl = new JPanel(new MigLayout("insets 0, wrap 2, gapx 8, gapy 6, fillx", "[][grow,fill]"));
+        probeControl.setOpaque(false);
+        probeControl.add(addProbe, "wmin pref");
+        probeControl.add(probeCount, "wmin 0");
+        probeControl.add(probeArea, "span 2, growx, wmin 0");
+        form.setProbeControl(probeControl);
         // the Service detection box is the all / none shortcut for the chips (2026-10-26)
         form.onServiceDetectionToggled(on -> {
             if (on) tickAllProbes();
@@ -468,14 +485,26 @@ public class ScanPanel extends JPanel {
         return rows;
     }
 
-    /** The chips are the ticked probes. */
+    /** The ticked probes' names, comma separated, as the read-only area shows them (tests). */
+    String tickedProbesText() {
+        return probeArea.getText();
+    }
+
+    /** Unselect all: no probe ticked, so no probing (the popup's item; package-private for the test). */
+    void untickAllProbes() {
+        tickedProbes.clear();
+        refreshProbeChips();
+    }
+
+    /** The area lists the ticked probes (the name is from the days it was a strip of chips). */
     private void refreshProbeChips() {
-        List<ChipPanel.Chip> chips = new ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (ProbeRow row : probeRows()) {
-            if (tickedProbes.contains(row.key())) chips.add(new ChipPanel.Chip(row.key(), row.label(), null));
+            if (tickedProbes.contains(row.key())) names.add(row.label());
         }
-        probeChips.setChips(chips);
-        form.setServiceDetection(!chips.isEmpty()); // -sV mirrors the chips both ways, as applyTo does
+        probeArea.setText(String.join(", ", names));
+        probeCount.setText(names.isEmpty() ? "" : names.size() == 1 ? "1 probe" : names.size() + " probes");
+        form.setServiceDetection(!names.isEmpty()); // -sV mirrors the ticks both ways, as applyTo does
         // an empty Ports field means the ticked probes' ports (2026-10-31): say which
         form.setPortsPlaceholder(ProbeSelection.portsPlaceholder(tickedDefinitions()));
     }
@@ -520,7 +549,7 @@ public class ScanPanel extends JPanel {
         saveAs.setEnabled(!tickedProbes.isEmpty());
         saveAs.addActionListener(_ -> saveTickedAsGroup());
         menu.add(saveAs);
-        JComponent anchor = probeChips;
+        JComponent anchor = addProbe;
         menu.show(anchor, 0, anchor.getHeight());
     }
 
@@ -636,6 +665,20 @@ public class ScanPanel extends JPanel {
             probeTicked(sync);
         });
         menu.add(all);
+        // Unselect all (2026-11-25, the maintainer: "there is no option to do unselect all"):
+        // every tick off, groups' included; a check item that never stays ticked, so the menu
+        // stays open like the others and the next picks follow in the same visit
+        JCheckBoxMenuItem none = stayOpen(GUIUtil.applyProp(new JCheckBoxMenuItem(), NSAppUtil.ProbeMenu.NONE));
+        none.setEnabled(!tickedProbes.isEmpty());
+        sync.add(() -> {
+            none.setSelected(false);
+            none.setEnabled(!tickedProbes.isEmpty());
+        });
+        none.addActionListener(_ -> {
+            untickAllProbes();
+            for (Runnable r : sync) r.run();
+        });
+        menu.add(none);
         for (ProbeRow row : rows) {
             JCheckBoxMenuItem item = stayOpen(new JCheckBoxMenuItem(row.label(), tickedProbes.contains(row.key())));
             item.setName(NSAppUtil.ProbeMenu.MENU.getName() + "." + row.key());

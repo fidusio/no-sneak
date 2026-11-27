@@ -796,6 +796,23 @@ button still navigates here) nor a stored report open on its card — then
   line above it ("make the target text area equal to the length of the Targets line above
   it"): head and area share a MigLayout size group (`sgx targets`), the head's width winning;
   the Command area stays at 80 characters.
+- **The ticked probes are a read-only area, not chips** (2026-11-25; the maintainer: "when I
+  select too many probes … it's taking a lot of space in the GUI … replace it with a small
+  read-only text area … inside the selection I want to do unselect all"). The `ChipPanel`
+  in the form's probe slot is replaced by a small panel `ScanPanel` builds: the *Add probe*
+  button and a muted count (*1 probe*, *18 probes*, nothing when none) on one line, and under
+  it gui-audio's `TextAreaWidget(2)`, not editable, mono, listing the ticked probes' names
+  comma separated in catalog order (`probeArea`, `probeCount`, `addProbe`;
+  `ScanPage.PROBES_AREA` / `PROBES_COUNT` / `ADD_PROBE`; `PROBES_EMPTY` is gone, its text is
+  the area's placeholder, *none · no probing*). Two rows that scroll, so the form keeps its
+  height with every probe ticked. There is no × per probe any more: a probe is unticked in
+  the popup, which opens under the button and has an **Unselect all** item right under *All*
+  (`ProbeMenu.NONE`, `untickAllProbes()`; a check item that never stays ticked, so the popup
+  stays open; greyed with nothing ticked). `refreshProbeChips` kept its name and now fills
+  the area. `ScanProbeAreaTest` (a real store, both themes): the names listed, read-only, the
+  height unchanged with all 18 ticked, every tick in the run, Unselect all = no probing; with
+  `-Drender.dir` it paints the page. The popup item itself was not clicked in the running
+  app. Everything below that says "chips" describes these ticks.
 - **The Add probe popup is multi-select** (2026-11-10; "when I select a probe make it multi
   select"): a click on a check item (a probe, *All*, a group) leaves the popup open
   (`CheckBoxMenuItem.doNotCloseOnMouseClick`, `ScanPanel.stayOpen`) and every other item

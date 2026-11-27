@@ -258,6 +258,18 @@
 > fixed size, it's still getting shrunk"): as wide as the wider label needs, under both labels
 > and in a narrow window; the link beside it gives way (`UnlockPanelSignButtonTest`). The
 > **Open / Create button** the same ("do the same for the open button").
+> **2026-11-25, uncommitted — the ticked probes are a read-only area** ("when I select too
+> many probes … it's taking a lot of space in the GUI … replace it with a small read-only
+> text area … there is no option to do unselect all"): the strip of chips on the Scan form
+> is gui-audio's `TextAreaWidget`, two rows that scroll, listing the ticked names, with *Add
+> probe* and a count (*18 probes*) above it; a probe is unticked in the popup, which has an
+> **Unselect all** item under *All* (`ScanPanel.probeArea` / `untickAllProbes`,
+> `ScanPage.PROBES_AREA`, `ProbeMenu.NONE`, `ScanProbeAreaTest`). Where the notes above say
+> "chips", read "ticks".
+> **2026-11-26 — OS detection explored, not implemented:** `PLAN-os-detection.md` records the
+> options, what the engine already has (TTL in `xlogistx-net`, the capture open for the whole
+> scan), the passive SYN-ACK fingerprint idea and its cost at scan time, and the open
+> questions. No decision taken; nmap's active `-O` stays rejected.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

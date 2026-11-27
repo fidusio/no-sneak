@@ -1255,8 +1255,9 @@ public class NSAppUtil {
         PAGE("scanPage", "", "The scan set-up, its probes and the run's result"),
         SUBTITLE("scanPage.subtitle", "Scan the targets hosts and see which ports and services are exposed.", null),
         NEW_SCAN("scanPage.newScan", "New scan", "Start over: clear the targets, ports, name, options, probes and the last result"),
-        PROBES_EMPTY("scanPage.probes.empty", "none · no probing (tick Service detection for all)", null),
-        ADD_PROBE("scanPage.probes.add", "Add probe", null),
+        PROBES_AREA("scanPage.probes.area", "none · no probing", "The probes this scan runs. Read-only: tick and untick them under Add probe, or tick Service detection for all"),
+        PROBES_COUNT("scanPage.probes.count", "", null),
+        ADD_PROBE("scanPage.probes.add", "Add probe", "Tick or untick probes and groups, or unselect all"),
         SESSION_ENDED_DIALOG("scanPage.sessionEnded.dialog", "Scan", null),
         USAGE_DIALOG("scanPage.usage.dialog", "Usage", null),
         SEND_TO_CHAT_DIALOG("scanPage.sendToChat.dialog", "Send to chat", null);
@@ -1288,7 +1289,8 @@ public class NSAppUtil {
         MENU("probeMenu", "", null),
         SECTION_PROBES("probeMenu.probes", "Probes", null),
         EMPTY_PROBES("probeMenu.probes.empty", "No probes yet", null),
-        ALL("probeMenu.all", "All", null);
+        ALL("probeMenu.all", "All", null),
+        NONE("probeMenu.none", "Unselect all", "Untick every probe");
 
         private final GetNameDescriptionDisplay gndd;
 

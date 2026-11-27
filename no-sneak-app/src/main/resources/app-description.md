@@ -36,22 +36,23 @@ option, filter segment and tab carries the same kind of tooltip.
   as CIDR blocks; pick one and it is added to the targets, *Refresh* at the bottom reads the
   networks again after one came up), ports, a name, the options (*Service detection*, *Host discovery only*,
   *Skip ping*, *Live hosts only*, *Open ports only*), a timing segment T0 to T5 (each says what
-  it sets when you rest the pointer on it), the probe chips and the **command** they all build.
+  it sets when you rest the pointer on it), the probes and the **command** they all build.
   The command is the truth: edit it and the form follows; change the form and the command is
   reprinted. Its box is two lines high and wraps, so a long list of targets stays readable;
   Enter runs the scan, Shift+Enter starts a new line. *Host discovery only* and *Ports* are exclusive — the last one you touched wins,
   and a note under the command says when typed ports are not scanned. **Leave Ports empty and
   the ticked probes decide**: the scan covers the ports they declare (ssh and https ticked:
-  22, 2222, 443, 8443), and the field's placeholder names them; with no chip it is 1-1024. Type
+  22, 2222, 443, 8443), and the field's placeholder names them; with no probe ticked it is 1-1024. Type
   a range (`1-2048`) and every port of it is scanned, with the probes on each open one.
-- **Probes are the chips.** *Add probe* ticks your probes into the run (the popup stays open while
-  you tick several; click outside it when you are done); a chip's
-  × removes it. The popup's **Groups** section ticks a saved group of probes in one go (its
+- **Probes.** *Add probe* ticks your probes into the run (the popup stays open while
+  you tick several; click outside it when you are done); the ticked ones are listed in the
+  small read-only box under the button, which scrolls when there are many. Untick a probe in
+  the popup; **Unselect all**, under *All*, unticks every one. The popup's **Groups** section ticks a saved group of probes in one go (its
   tooltip lists the members; unticking it removes just those), and **Save ticked as group…** at
-  the bottom keeps the chips as they stand under a name — the chips stay individual probes, and
-  the report records the probes, never the group. **No chip means no probing** — the scan then reports open ports only. The
-  *Service detection* box is the shortcut: ticking it with no chips selects every probe,
-  unticking it clears them. The **Match** segment beside the chips says what happens once a
+  the bottom keeps the ticked probes as they stand under a name — they stay individual probes, and
+  the report records the probes, never the group. **No probe ticked means no probing** — the scan then reports open ports only. The
+  *Service detection* box is the shortcut: ticking it with no probe ticked selects every probe,
+  unticking it clears them. The **Match** segment under the options says what happens once a
   probe has identified an open port: *First* (the default) stops the others, *All* lets every
   probe finish and keeps each identification — the host detail lists them.
 - **The result** sits under the form: the counts (hosts up, open ports, TLS endpoints, PQC
@@ -62,7 +63,7 @@ option, filter segment and tab carries the same kind of tooltip.
   *Copy* takes the JSON, the text icon beside it the command the scan ran with, *Send to
   assistant* attaches the report to the open chat, *Scan again* puts the command back in the
   form. *Stop* ends a running scan and keeps the partial report, marked as not saved. **New
-  scan**, at the top right of the page, clears the form, the chips and the result so the next
+  scan**, at the top right of the page, clears the form, the probes and the result so the next
   scan starts from nothing; the previous report is already in Scan History if it completed.
   **Targets** is a box three lines high that wraps and scrolls, so a long list of addresses
   stays readable; separate targets with spaces or line breaks, press Enter to run
