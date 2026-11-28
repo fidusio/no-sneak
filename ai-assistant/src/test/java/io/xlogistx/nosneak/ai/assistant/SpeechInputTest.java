@@ -36,11 +36,11 @@ public class SpeechInputTest {
 
     /** A {@link SpeechInput} whose microphone produces silence and whose engine always answers {@code says}. */
     public static SpeechInput fake(Path modelsDir, boolean supported, String says) {
-        return new SpeechInput(modelsDir, () -> supported, (model, listener) ->
+        return new SpeechInput(modelsDir, () -> supported, (model, language, listener) ->
                 SpeechToTextFactory.create(new Transcriber() {
                     @Override
                     public String transcribe(float[] samples, int offset, int length) {
-                        return says;
+                        return says.replace("{language}", language);
                     }
 
                     @Override
@@ -197,6 +197,76 @@ public class SpeechInputTest {
         speech.close();
         assertEquals(SpeechToText.State.IDLE, speech.state(), "closed: the next start loads again");
     }
+
+    @Test
+    public void theLanguageIsEnglishUnlessAutoAndAChangeRebuildsTheSession(@TempDir Path dir) throws Exception {
+        assertEquals("en", SpeechInput.normalizeLanguage(null));
+        assertEquals("en", SpeechInput.normalizeLanguage("fr"), "only the two options exist");
+        assertEquals("auto", SpeechInput.normalizeLanguage(" AUTO "));
+
+        SpeechInput speech = fake(dir, true, "spoken in {language}");
+        speech.use(Files.write(dir.resolve("m.bin"), new byte[]{1}).toString());
+        assertEquals("en", speech.language(), "English is the default");
+        assertEquals("spoken in en", say(speech));
+
+        speech.setLanguage("auto");
+        assertEquals("auto", speech.language());
+        assertEquals("spoken in auto", say(speech), "the next utterance is on a session built for the new language");
+        speech.setLanguage("auto");
+        speech.setLanguage("en");
+        assertEquals("spoken in en", say(speech));
+        speech.close();
+    }
+
+    /** One utterance through the session: start, a moment of audio, stop, the text. */
+    private static String say(SpeechInput speech) throws Exception {
+        AtomicReference<String> heard = new AtomicReference<>();
+        CountDownLatch done = new CountDownLatch(1);
+        speech.start(new TranscriptListener() {
+            @Override
+            public void onTranscript(Transcript transcript) {
+                heard.set(transcript.text());
+                done.countDown();
+            }
+
+            @Override
+            public void onError(S2TException error) {
+                heard.set("error: " + error.getMessage());
+                done.countDown();
+            }
+        });
+        Thread.sleep(40);
+        speech.stop();
+        assertTrue(done.await(10, TimeUnit.SECONDS), "no transcript arrived");
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (speech.state() != SpeechToText.State.IDLE && System.currentTimeMillis() < deadline) Thread.sleep(5);
+        return heard.get();
+    }
+
+    @Test
+    public void modelsOfAnEarlierFolderAreMovedNotOverwritten(@TempDir Path dir) throws Exception {
+        Path old = Files.createDirectories(dir.resolve("old")), now = dir.resolve("store").resolve("speech-models");
+        Files.write(old.resolve("ggml-base.en.bin"), new byte[]{1, 2, 3});
+        Files.write(old.resolve("ggml-tiny.bin"), new byte[]{4});
+        Files.write(old.resolve("notes.txt"), new byte[]{5});
+        Files.createDirectories(now);
+        Files.write(now.resolve("ggml-tiny.bin"), new byte[]{9, 9});
+
+        assertEquals(1, SpeechInput.adopt(old, now), "the one model the new folder lacks");
+        assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(now.resolve("ggml-base.en.bin")));
+        assertFalse(Files.exists(old.resolve("ggml-base.en.bin")), "moved, not copied");
+        assertArrayEquals(new byte[]{9, 9}, Files.readAllBytes(now.resolve("ggml-tiny.bin")), "a model already there is left alone");
+        assertTrue(Files.exists(old.resolve("ggml-tiny.bin")));
+        assertTrue(Files.exists(old.resolve("notes.txt")), "only model files move");
+        assertEquals(0, SpeechInput.adopt(dir.resolve("nowhere"), now));
+        assertEquals(0, SpeechInput.adopt(old, now), "a second pass moves nothing");
+
+        SpeechInput speech = fake(now, true, "x");
+        assertTrue(speech.use(CATALOG_URL), "a stored catalog model resolves to the adopted file");
+        assertEquals(now.resolve("ggml-base.en.bin"), speech.model());
+    }
+
+    private static final String CATALOG_URL = SpeechInput.CATALOG.getFirst().url();
 
     @Test
     public void noModelOrNoEngineIsSaidPlainly(@TempDir Path dir) throws Exception {

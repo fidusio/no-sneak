@@ -617,7 +617,18 @@ public class ChatPanel extends JPanel {
         // the microphone beside it (2026-11-27), only where the platform has a speech engine
         micIcon = IconUtil.svgIcon("io/xlogistx/gui/icons/mic.svg", 16);
         micStopIcon = IconUtil.svgIcon("io/xlogistx/gui/icons/stop.svg", 16, UITokens.danger());
-        micButton = GUIUtil.applyProp(new JButton(micIcon), AIAssistantUtil.Composer.MIC);
+        // the tooltip is read from the engine each time it is shown, so the language picked in
+        // Settings is the one it names, never the one in force when this page was built
+        micButton = GUIUtil.applyProp(new JButton(micIcon) {
+            @Override
+            public String getToolTipText() {
+                String tip = super.getToolTipText();
+                if (tip == null || !tip.equals(AIAssistantUtil.Composer.MIC.getDescription())) return tip;
+                boolean auto = SpeechInput.LANGUAGE_AUTO.equals(ctx.getSpeech().language());
+                return tip + ". " + (auto ? AIAssistantUtil.Composer.MIC_LANGUAGE_AUTO
+                        : AIAssistantUtil.Composer.MIC_LANGUAGE_ENGLISH).getDisplayName();
+            }
+        }, AIAssistantUtil.Composer.MIC);
         micButton.putClientProperty("JButton.buttonType", "toolBarButton");
         micButton.setFocusable(false);
         micButton.setMargin(new Insets(0, 0, 0, 0));
@@ -770,6 +781,15 @@ public class ChatPanel extends JPanel {
             case TRANSCRIBING -> {
                 micIdle(false);
                 speechNote(AIAssistantUtil.Composer.SPEECH_TRANSCRIBING.getDisplayName(), false, true);
+            }
+            case CLOSED -> {
+                // the engine was rebuilt under this utterance (the model or the language changed in
+                // Settings): the utterance is over, nothing of it is sent, the next click starts
+                // on the new settings
+                speechActive = false;
+                sendAfterDictation = false;
+                micIdle(true);
+                speechNote(null, false, false);
             }
             default -> {
                 micIdle(true);

@@ -169,7 +169,7 @@ public class ChatPanelHistoryMarkerTest {
                 ChatPanel panel = onEDT(() -> {
                     if (theme.equals("light")) com.formdev.flatlaf.FlatLightLaf.setup();
                     else com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
-                    UIManager.put("defaultFont", new Font(com.formdev.flatlaf.fonts.roboto.FlatRobotoFont.FAMILY, Font.PLAIN, 13));
+                    UIManager.put("defaultFont", com.formdev.flatlaf.util.FontUtils.getCompositeFont(com.formdev.flatlaf.fonts.roboto.FlatRobotoFont.FAMILY, Font.PLAIN, 13));
                     AssistantContextTest.MemoryRepository repo = new AssistantContextTest.MemoryRepository();
                     AssistantContext ctx = new AssistantContext(null, repo);
                     ChatPanel p = new ChatPanel(ctx);

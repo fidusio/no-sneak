@@ -70,6 +70,7 @@ public class AppShell extends JPanel {
         // Settings page stored; nothing is downloaded here, a model not on disk leaves it unset
         assistantContext.setSpeech(ctx.speech());
         ctx.speech().use(AppPrefs.speechModel());
+        ctx.speech().setLanguage(AppPrefs.speechLanguage());
         assistantPanel = new AssistantPanel(assistantContext);
         subjectPanel = new SubjectPanel(ctx);
         subjectPanel.setOnAssistantTimeoutChange(assistantContext::setCallTimeoutSeconds);

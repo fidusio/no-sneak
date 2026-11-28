@@ -12,15 +12,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import org.zoxweb.server.http.OkHTTPCall;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -42,23 +47,48 @@ import java.util.function.BooleanSupplier;
  */
 public class SpeechInput implements AutoCloseable {
 
-    /** Builds the listening session over a model file; the seam tests use for a fake microphone and engine. */
+    /** Builds the listening session over a model file and a language; the seam tests use for a fake microphone and engine. */
     public interface SessionFactory {
-        SpeechToText create(Path model, TranscriptListener listener) throws S2TException;
+        SpeechToText create(Path model, String language, TranscriptListener listener) throws S2TException;
     }
+
+    /** English: the default, and what an English-only model ({@code .en}) speaks anyway. */
+    public static final String LANGUAGE_ENGLISH = "en";
+    /** The engine detects the language of each utterance; useful with a multilingual model. */
+    public static final String LANGUAGE_AUTO = "auto";
 
     /** Download progress: bytes so far and the total, -1 when the server did not say. */
     public interface Progress {
         void update(long done, long total);
     }
 
+    /**
+     * A model the application knows where to fetch (2026-11-27; the maintainer gave the four
+     * URLs: "use those options to download these models, and once they're downloaded you put
+     * them in a specific directory and the user can select them").
+     *
+     * @param megabytes the download's size, as whisper.cpp states it
+     */
+    public record Model(String name, String url, int megabytes, boolean multilingual) {
+    }
+
+    private static final String WHISPER_CPP = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
+    /** whisper.cpp's own ggml files; the English-only base model first, the one the microphone was built on. */
+    public static final List<Model> CATALOG = List.of(
+            new Model("ggml-base.en.bin", WHISPER_CPP + "ggml-base.en.bin", 142, false),
+            new Model("ggml-tiny.bin", WHISPER_CPP + "ggml-tiny.bin", 75, true),
+            new Model("ggml-base.bin", WHISPER_CPP + "ggml-base.bin", 142, true),
+            new Model("ggml-small.bin", WHISPER_CPP + "ggml-small.bin", 466, true));
+
     private final Path modelsDir;
     private final BooleanSupplier supported;
     private final SessionFactory factory;
+    private final List<Model> catalog;
 
     private volatile String source;
     private volatile Path model;
     private volatile TranscriptListener current;
+    private volatile String language = LANGUAGE_ENGLISH;
     private SpeechToText session;
 
     /** One listener for the life of the session, forwarding to whoever started the utterance. */
@@ -85,13 +115,82 @@ public class SpeechInput implements AutoCloseable {
     /** The real thing: the module's own platform check, microphone and engine; downloads under {@link #defaultModelsDir()}. */
     public SpeechInput() {
         this(defaultModelsDir(), SpeechInput::platformSupported,
-                (model, listener) -> SpeechToTextFactory.create(S2TConfig.builder().modelPath(model).build(), listener));
+                (model, language, listener) -> SpeechToTextFactory.create(
+                        S2TConfig.builder().modelPath(model).language(language).build(), listener));
+    }
+
+    /** The real engine with the models kept in a folder of the host's choosing (no-sneak: beside its store). */
+    public SpeechInput(Path modelsDir) {
+        this(modelsDir, SpeechInput::platformSupported,
+                (model, language, listener) -> SpeechToTextFactory.create(
+                        S2TConfig.builder().modelPath(model).language(language).build(), listener));
     }
 
     public SpeechInput(Path modelsDir, BooleanSupplier supported, SessionFactory factory) {
+        this(modelsDir, supported, factory, CATALOG);
+    }
+
+    /**
+     * Moves the model files ({@code .bin}) of one folder into another, leaving alone any name the
+     * target already has: how models downloaded into an earlier models folder follow the host to
+     * its new one instead of being downloaded again. Best effort; a file that cannot be moved
+     * stays where it is.
+     *
+     * @return how many files were moved
+     */
+    public static int adopt(Path from, Path to) {
+        if (from == null || to == null || !Files.isDirectory(from)) return 0;
+        int moved = 0;
+        try (Stream<Path> files = Files.list(from)) {
+            List<Path> models = files.filter(f -> Files.isRegularFile(f)
+                    && f.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".bin")).toList();
+            if (models.isEmpty()) return 0;
+            Files.createDirectories(to);
+            for (Path model : models) {
+                Path target = to.resolve(model.getFileName());
+                if (Files.exists(target)) continue;
+                try {
+                    Files.move(model, target);
+                    moved++;
+                } catch (IOException e) {
+                    // stays where it is; the list will offer it for download again
+                }
+            }
+        } catch (IOException e) {
+            // an unreadable folder has nothing to adopt
+        }
+        return moved;
+    }
+
+    /** @param catalog the models offered for download; a test points it at a local server */
+    public SpeechInput(Path modelsDir, BooleanSupplier supported, SessionFactory factory, List<Model> catalog) {
         this.modelsDir = modelsDir;
         this.supported = supported;
         this.factory = factory;
+        this.catalog = List.copyOf(catalog);
+    }
+
+    /** The models offered for download. */
+    public List<Model> catalog() {
+        return catalog;
+    }
+
+    /** Whether a catalog model has been downloaded into {@link #modelsDir()}. */
+    public boolean isDownloaded(Model model) {
+        return Files.isRegularFile(modelsDir.resolve(model.name()));
+    }
+
+    /** The {@code .bin} files in {@link #modelsDir()}, by name: the downloaded models, and any put there by hand. */
+    public List<Path> modelFiles() {
+        List<Path> out = new ArrayList<>();
+        if (!Files.isDirectory(modelsDir)) return out;
+        try (Stream<Path> files = Files.list(modelsDir)) {
+            files.filter(f -> Files.isRegularFile(f) && f.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".bin"))
+                    .sorted().forEach(out::add);
+        } catch (IOException e) {
+            // an unreadable folder lists nothing
+        }
+        return out;
     }
 
     /** {@code ~/.xlogistx/s2t/models}, beside the directory the module unpacks its native libraries into. */
@@ -125,6 +224,29 @@ public class SpeechInput implements AutoCloseable {
     /** The model file in use, or null when none is set or it is not on disk. */
     public Path model() {
         return model;
+    }
+
+    /** {@link #LANGUAGE_ENGLISH} or {@link #LANGUAGE_AUTO}. */
+    public String language() {
+        return language;
+    }
+
+    /**
+     * The language utterances are transcribed in (2026-11-27; the maintainer: "add two options,
+     * auto and English … English is the default one"): {@link #LANGUAGE_AUTO} lets the engine
+     * detect it, anything else is English. A change drops the session, since the language is
+     * fixed when the engine is built; the next {@link #start} builds it again. Blocks while a
+     * transcription runs.
+     */
+    public synchronized void setLanguage(String language) {
+        String next = normalizeLanguage(language);
+        if (next.equals(this.language)) return;
+        this.language = next;
+        closeSession();
+    }
+
+    public static String normalizeLanguage(String language) {
+        return language != null && LANGUAGE_AUTO.equalsIgnoreCase(language.trim()) ? LANGUAGE_AUTO : LANGUAGE_ENGLISH;
     }
 
     public static boolean isURL(String source) {
@@ -196,23 +318,27 @@ public class SpeechInput implements AutoCloseable {
         return model;
     }
 
-    /** Streams the URL into {@code target} through a {@code .part} file, so a broken download never reads as a model. */
+    /**
+     * A plain GET of the URL, streamed into {@code target} through a {@code .part} file, so a
+     * broken download never reads as a model. The client is OkHttp built by zoxweb's
+     * {@code OkHTTPCall.createOkHttpBuilder} (redirects followed, SSL checks on, 60 s per read);
+     * the body goes to disk as it arrives, because {@code OkHTTPCall.send} reads a whole
+     * response into memory and the largest model is close to half a gigabyte.
+     */
     static void download(URI uri, Path target, Progress progress) throws IOException {
         Files.createDirectories(target.getParent());
         Path part = target.resolveSibling(target.getFileName() + ".part");
-        HttpClient client = HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(20))
-                .build();
+        OkHttpClient client = OkHTTPCall.createOkHttpBuilder(null, true, null, 60, true, 0, 0).build();
         try {
-            HttpResponse<InputStream> response = client.send(
-                    HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream in = response.body()) {
-                if (response.statusCode() != 200)
-                    throw new IOException("The server answered " + response.statusCode() + " for " + uri);
-                long total = response.headers().firstValueAsLong("Content-Length").orElse(-1);
+            Request request = new Request.Builder().url(uri.toString()).get().build();
+            try (Response response = client.newCall(request).execute()) {
+                if (response.code() != 200)
+                    throw new IOException("The server answered " + response.code() + " for " + uri);
+                ResponseBody body = response.body();
+                if (body == null) throw new IOException("The download from " + uri + " was empty");
+                long total = body.contentLength();
                 long done = 0;
-                try (OutputStream out = Files.newOutputStream(part)) {
+                try (InputStream in = body.byteStream(); OutputStream out = Files.newOutputStream(part)) {
                     byte[] buffer = new byte[64 * 1024];
                     for (int n; (n = in.read(buffer)) >= 0; ) {
                         out.write(buffer, 0, n);
@@ -225,13 +351,16 @@ public class SpeechInput implements AutoCloseable {
                     throw new IOException("The download from " + uri + " stopped at " + done + " of " + total + " bytes");
             }
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("The download was interrupted", e);
+        } catch (javax.net.ssl.SSLException e) {
+            // the certificate check is never relaxed; say what to do instead of the raw PKIX text
+            throw new IOException("The certificate of " + uri.getHost() + " is not trusted by this application, so nothing"
+                    + " was downloaded. Download the file with a browser and pick it with Choose file.", e);
         } catch (IllegalArgumentException e) {
             throw new IOException("Not a usable URL: " + uri, e);
         } finally {
             Files.deleteIfExists(part);
+            client.dispatcher().executorService().shutdown();
+            client.connectionPool().evictAll();
         }
     }
 
@@ -246,7 +375,7 @@ public class SpeechInput implements AutoCloseable {
         if (!isSupported()) throw new S2TException("Speech to text is not available on this system");
         Path file = model;
         if (file == null) throw new S2TException("No speech model is set");
-        if (session == null) session = factory.create(file, relay);
+        if (session == null) session = factory.create(file, language, relay);
         current = listener;
         session.start();
     }
@@ -273,6 +402,7 @@ public class SpeechInput implements AutoCloseable {
 
     private void closeSession() {
         SpeechToText s = session;
+        TranscriptListener listening = current;
         session = null;
         current = null;
         if (s != null) {
@@ -280,6 +410,16 @@ public class SpeechInput implements AutoCloseable {
                 s.close();
             } catch (RuntimeException ignored) {
                 // closing is best effort: the session is gone either way
+            }
+            // whoever started an utterance on that session is told it is over (a model or a
+            // language changed in Settings while the chat was listening), or its microphone
+            // would stay on a session that no longer exists
+            if (listening != null) {
+                try {
+                    listening.onStateChange(SpeechToText.State.CLOSED);
+                } catch (RuntimeException ignored) {
+                    // a faulty listener must not stop the change
+                }
             }
         }
     }

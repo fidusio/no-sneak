@@ -458,6 +458,8 @@ public class AIAssistantUtil {
         SEND("composer.send", "Send", null),
         CLEAR("composer.clear", "", "Clear the prompt (what is attached stays)"),
         MIC("composer.mic", "", "Dictate: click, speak, then click again to put the text in the prompt"),
+        MIC_LANGUAGE_ENGLISH("composer.mic.language.english", "Language: English", null),
+        MIC_LANGUAGE_AUTO("composer.mic.language.auto", "Language: detected automatically", null),
         MIC_STOP("composer.mic.stop", "", "Stop listening and put what you said in the prompt"),
         SPEECH_STATUS("composer.speech.status", "", null),
         SPEECH_LOADING("composer.speech.loading", "Loading the speech model…", null),

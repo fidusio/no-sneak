@@ -445,64 +445,178 @@ public class SubjectPanel extends JPanel {
         return assistantBlock(AppPrefs.aiTimeoutSeconds(), seconds -> {
             AppPrefs.aiTimeoutSeconds(seconds);
             onAssistantTimeoutChange.accept(seconds);
-        }, ctx.speech(), AppPrefs.speechModel(), AppPrefs::speechModel);
+        }, ctx.speech(), AppPrefs.speechModel(), AppPrefs::speechModel, AppPrefs.speechLanguage(), AppPrefs::speechLanguage);
     }
+
+    /** The block with the speech model rows and the language on English, nothing stored for it. */
+    static JPanel assistantBlock(int seconds, IntConsumer onChange, SpeechInput speech, String speechModel, Consumer<String> storeSpeechModel) {
+        return assistantBlock(seconds, onChange, speech, speechModel, storeSpeechModel, SpeechInput.LANGUAGE_ENGLISH, _ -> {});
+    }
+
+    /** The speech language combo's component name ({@link NSAppUtil.SettingsPage#SPEECH_LANGUAGE}). */
+    static final String SPEECH_LANGUAGE = NSAppUtil.SettingsPage.SPEECH_LANGUAGE.getName();
 
     /** The block with the reply timeout alone, as it was before the speech model (2026-11-27). */
     static JPanel assistantBlock(int seconds, IntConsumer onChange) {
-        return assistantBlock(seconds, onChange, null, null, null);
+        return assistantBlock(seconds, onChange, null, null, null, null, null);
     }
 
     /** The speech model field's component name ({@link NSAppUtil.SettingsPage#SPEECH_MODEL}). */
     static final String SPEECH_MODEL = NSAppUtil.SettingsPage.SPEECH_MODEL.getName();
-    /** The Apply button's component name ({@link NSAppUtil.SettingsPage#SPEECH_APPLY}). */
-    static final String SPEECH_APPLY = NSAppUtil.SettingsPage.SPEECH_APPLY.getName();
+    /** The Download button's component name ({@link NSAppUtil.SettingsPage#SPEECH_DOWNLOAD}). */
+    static final String SPEECH_DOWNLOAD = NSAppUtil.SettingsPage.SPEECH_DOWNLOAD.getName();
     /** The speech status line's component name ({@link NSAppUtil.SettingsPage#SPEECH_STATUS}). */
     static final String SPEECH_STATUS = NSAppUtil.SettingsPage.SPEECH_STATUS.getName();
 
     /**
-     * The speech model rows of the Assistant block (2026-11-27; the maintainer: "inside the
-     * setting the user has to point to the model. The model could be URL or a file. If it's a
-     * file, you just load it. If it's URL, you download it and put it somewhere where the
-     * application is"): a field that takes a file path or a URL, <i>Choose file</i>, and
-     * <i>Apply</i>, which runs {@link SpeechInput#prepare} off the event thread (a file is
-     * checked, a URL downloaded once into the engine's models folder, with the progress on the
-     * status line) and stores the source only when that worked. Where the platform has no speech
-     * engine the rows are not built at all ({@link #assistantBlock}).
+     * One entry of the Speech model list.
+     *
+     * @param source  what is stored and handed to the engine: a catalog model's URL, a file's
+     *                path, or blank for <i>None</i>
+     * @param present the file is on disk, so picking the entry uses it at once
+     * @param size    megabytes to download for a catalog model that is not present, else 0
      */
-    private static void addSpeechRows(JPanel panel, SpeechInput speech, String stored, Consumer<String> store) {
+    record SpeechChoice(String label, String source, boolean present, int size) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    /**
+     * The Speech model list (2026-11-27): <i>None</i>, the models offered for download with
+     * whether each is on disk, any other {@code .bin} file found in the models folder, and the
+     * stored source when it is none of those (a file of the subject's, picked with Choose file).
+     */
+    static List<SpeechChoice> speechChoices(SpeechInput speech, String stored) {
+        List<SpeechChoice> out = new ArrayList<>();
+        out.add(new SpeechChoice(NSAppUtil.SettingsPage.SPEECH_CHOICE_NONE.getDisplayName(), "", true, 0));
+        Set<java.nio.file.Path> listed = new HashSet<>();
+        for (SpeechInput.Model m : speech.catalog()) {
+            boolean present = speech.isDownloaded(m);
+            listed.add(speech.modelsDir().resolve(m.name()));
+            out.add(new SpeechChoice(m.name() + " · "
+                    + (m.multilingual() ? NSAppUtil.SettingsPage.SPEECH_TAG_MULTILINGUAL : NSAppUtil.SettingsPage.SPEECH_TAG_ENGLISH).getDisplayName()
+                    + " · " + (present ? NSAppUtil.SettingsPage.SPEECH_TAG_DOWNLOADED.getDisplayName()
+                    : m.megabytes() + " MB, " + NSAppUtil.SettingsPage.SPEECH_TAG_NOT_DOWNLOADED.getDisplayName()),
+                    m.url(), present, present ? 0 : m.megabytes()));
+        }
+        for (java.nio.file.Path file : speech.modelFiles()) {
+            if (!listed.add(file)) continue;
+            out.add(new SpeechChoice(file.getFileName() + " · " + NSAppUtil.SettingsPage.SPEECH_TAG_FOLDER.getDisplayName(),
+                    file.toString(), true, 0));
+        }
+        if (stored != null && !stored.isBlank() && out.stream().noneMatch(c -> sameSource(speech, c.source(), stored))) {
+            java.nio.file.Path file = speech.localFile(stored);
+            boolean present = file != null && java.nio.file.Files.isRegularFile(file);
+            String name = file != null && file.getFileName() != null ? file.getFileName().toString() : stored.trim();
+            out.add(new SpeechChoice(name + " · " + (present ? NSAppUtil.SettingsPage.SPEECH_TAG_FILE
+                    : NSAppUtil.SettingsPage.SPEECH_TAG_MISSING).getDisplayName(), stored.trim(), present, 0));
+        }
+        return out;
+    }
+
+    /** Two sources are the same model when they stand for the same local file. */
+    private static boolean sameSource(SpeechInput speech, String a, String b) {
+        java.nio.file.Path fa = speech.localFile(a), fb = speech.localFile(b);
+        return fa != null && fb != null && fa.toAbsolutePath().normalize().equals(fb.toAbsolutePath().normalize());
+    }
+
+    /**
+     * The speech rows of the Assistant block (2026-11-27). First a field for a file path or a
+     * URL with Apply; the same day the maintainer gave four whisper.cpp URLs and asked for a
+     * list: "use those options to download these models, and once they're downloaded you put
+     * them in a specific directory and the user can select them". So: a <b>Speech model</b> list
+     * ({@link #speechChoices}), the <b>Language</b> box, <b>Download</b> and <b>Choose file</b>,
+     * and a status line. Picking an entry whose file is on disk uses and stores it at once;
+     * picking a model that is not downloaded changes nothing until Download has fetched it into
+     * the engine's models folder (progress on the status line), after which it is used, stored,
+     * and the list says <i>downloaded</i>. Choose file adds a file of the subject's as an entry.
+     * Everything that touches the engine runs off the event thread. Where the platform has no
+     * speech engine the rows are not built at all ({@link #assistantBlock}).
+     */
+    private static void addSpeechRows(JPanel panel, SpeechInput speech, String stored, Consumer<String> store,
+                                      String language, Consumer<String> storeLanguage) {
         panel.add(blockNote(NSAppUtil.SettingsPage.SPEECH_NOTE), "growx 0, gaptop 8");
 
-        JTextField field = GUIUtil.applyProp(new JTextField(stored != null ? stored : ""), NSAppUtil.SettingsPage.SPEECH_MODEL);
+        JComboBox<SpeechChoice> models = GUIUtil.applyProp(new JComboBox<>(), NSAppUtil.SettingsPage.SPEECH_MODEL);
         JLabel label = GUIUtil.applyProp(new JLabel(), NSAppUtil.SettingsPage.SPEECH_MODEL_LABEL);
-        label.setLabelFor(field);
+        label.setLabelFor(models);
         JPanel row = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
         row.setOpaque(false);
         row.add(label);
-        row.add(field, "width 372!");
+        row.add(models, "width 372!");
         panel.add(row, "growx 0");
 
+        // the language ("add two options, auto and English … English is the default one"):
+        // stored and handed to the engine at once, off the event thread, since a change waits for a
+        // transcription in flight before it drops the session
+        JComboBox<String> languages = GUIUtil.applyProp(new JComboBox<>(new String[]{
+                NSAppUtil.SettingsPage.SPEECH_LANGUAGE_ENGLISH.getDisplayName(),
+                NSAppUtil.SettingsPage.SPEECH_LANGUAGE_AUTO.getDisplayName()}), NSAppUtil.SettingsPage.SPEECH_LANGUAGE);
+        languages.setSelectedIndex(SpeechInput.LANGUAGE_AUTO.equals(SpeechInput.normalizeLanguage(language)) ? 1 : 0);
+        languages.addActionListener(_ -> {
+            String picked = languages.getSelectedIndex() == 1 ? SpeechInput.LANGUAGE_AUTO : SpeechInput.LANGUAGE_ENGLISH;
+            storeLanguage.accept(picked);
+            BackgroundTask.runCatching(panel, languages, () -> speech.setLanguage(picked), null);
+        });
+        JLabel languageLabel = GUIUtil.applyProp(new JLabel(), NSAppUtil.SettingsPage.SPEECH_LANGUAGE_LABEL);
+        languageLabel.setLabelFor(languages);
+        JPanel languageRow = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
+        languageRow.setOpaque(false);
+        languageRow.add(languageLabel);
+        languageRow.add(languages);
+        panel.add(languageRow, "growx 0");
+
+        JButton download = GUIUtil.applyProp(new JButton(), NSAppUtil.SettingsPage.SPEECH_DOWNLOAD);
         JButton choose = GUIUtil.applyProp(new JButton(), NSAppUtil.SettingsPage.SPEECH_CHOOSE);
-        JButton apply = GUIUtil.applyProp(new JButton(), NSAppUtil.SettingsPage.SPEECH_APPLY);
         WrapLabel status = GUIUtil.applyProp(new WrapLabel(" "), NSAppUtil.SettingsPage.SPEECH_STATUS);
         status.setWrapWidth(480);
         status.setForeground(UITokens.muted());
         JPanel actions = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
         actions.setOpaque(false);
+        actions.add(download, "wmin pref");
         actions.add(choose, "wmin pref");
-        actions.add(apply, "wmin pref");
         panel.add(actions, "growx 0");
         panel.add(status, "growx 0");
 
-        status.setText(speechStatusText(speech, stored));
-        status.setToolTipText(speech.model() != null ? speech.model().toString() : null);
+        // the source in force: what is stored, changed only by a pick or a download that worked
+        final String[] inForce = {stored != null ? stored.trim() : ""};
+        final boolean[] filling = {false};
+        JComponent[] controls = {models, download, choose};
 
-        Runnable run = () -> {
-            String source = field.getText().trim();
-            for (JComponent c : new JComponent[]{field, choose, apply}) c.setEnabled(false);
+        // (re)fills the list for what is on disk now and selects the entry of a source
+        Consumer<String> fill = select -> {
+            filling[0] = true;
+            try {
+                models.removeAllItems();
+                List<SpeechChoice> choices = speechChoices(speech, inForce[0]);
+                for (SpeechChoice c : choices) models.addItem(c);
+                SpeechChoice chosen = choices.getFirst();
+                for (SpeechChoice c : choices)
+                    if (!c.source().isBlank() && select != null && sameSource(speech, c.source(), select)) chosen = c;
+                models.setSelectedItem(chosen);
+                download.setEnabled(!chosen.present());
+            } finally {
+                filling[0] = false;
+            }
+        };
+        Runnable showInForce = () -> {
             status.setForeground(UITokens.muted());
-            status.setText((SpeechInput.isURL(source) ? NSAppUtil.SettingsPage.SPEECH_DOWNLOADING
-                    : NSAppUtil.SettingsPage.SPEECH_CHECKING).getDisplayName());
+            status.setText(speechStatusText(speech, inForce[0]));
+            status.setToolTipText(speech.model() != null ? speech.model().toString() : null);
+        };
+        fill.accept(inForce[0]);
+        showInForce.run();
+
+        // uses a source (a check for a file on disk, a download for a URL that is not) and, when
+        // that worked, stores it and shows the list as it now stands
+        Consumer<String> apply = source -> {
+            for (JComponent c : controls) c.setEnabled(false);
+            status.setForeground(UITokens.muted());
+            java.nio.file.Path local = speech.localFile(source);
+            boolean fetching = SpeechInput.isURL(source) && (local == null || !java.nio.file.Files.isRegularFile(local));
+            if (fetching) status.setText(NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName());
             new SwingWorker<java.nio.file.Path, Void>() {
                 private long shownMB = -1;
 
@@ -520,23 +634,40 @@ public class SubjectPanel extends JPanel {
 
                 @Override
                 protected void done() {
-                    for (JComponent c : new JComponent[]{field, choose, apply}) c.setEnabled(true);
+                    for (JComponent c : controls) c.setEnabled(true);
                     try {
                         get();
-                        store.accept(source);
-                        status.setForeground(UITokens.muted());
-                        status.setText(speechStatusText(speech, source));
-                        status.setToolTipText(speech.model() != null ? speech.model().toString() : null);
+                        inForce[0] = source == null ? "" : source.trim();
+                        store.accept(inForce[0]);
+                        fill.accept(inForce[0]);
+                        showInForce.run();
                     } catch (Exception e) {
                         Throwable cause = e instanceof java.util.concurrent.ExecutionException && e.getCause() != null ? e.getCause() : e;
+                        fill.accept(inForce[0]);
                         status.setForeground(UITokens.danger());
                         status.setText(cause.getMessage() != null ? cause.getMessage() : cause.toString());
                     }
                 }
             }.execute();
         };
-        apply.addActionListener(_ -> run.run());
-        field.addActionListener(_ -> run.run());
+
+        models.addActionListener(_ -> {
+            if (filling[0] || !(models.getSelectedItem() instanceof SpeechChoice choice)) return;
+            download.setEnabled(!choice.present());
+            if (choice.present()) {
+                if (!choice.source().equals(inForce[0])) apply.accept(choice.source());
+                else showInForce.run();
+            } else {
+                // not on disk: nothing changes until Download has fetched it
+                status.setForeground(UITokens.muted());
+                status.setText(NSAppUtil.SettingsPage.SPEECH_MISSING.getDisplayName() + " " + speech.modelsDir()
+                        + (choice.size() > 0 ? " (" + choice.size() + " MB)" : ""));
+                status.setToolTipText(null);
+            }
+        });
+        download.addActionListener(_ -> {
+            if (models.getSelectedItem() instanceof SpeechChoice choice && !choice.present()) apply.accept(choice.source());
+        });
         choose.addActionListener(_ -> {
             JFileChooser chooser = new JFileChooser();
             chooser.setDialogTitle(NSAppUtil.SettingsPage.SPEECH_CHOOSE_DIALOG.getDisplayName());
@@ -544,24 +675,24 @@ public class SubjectPanel extends JPanel {
             if (chooser.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) return;
             File picked = chooser.getSelectedFile();
             AppPrefs.fileDirectory(picked);
-            field.setText(picked.getAbsolutePath());
-            run.run();
+            apply.accept(picked.getAbsolutePath());
         });
     }
 
-    /** The speech status line: the model in use (its file name; the tooltip has the folder) with its size, a stored source not on disk yet, or none. */
+    /** The speech status line: the model in use (its file name; the tooltip has the folder) with its size, a stored model not on disk, or none. */
     static String speechStatusText(SpeechInput speech, String source) {
         java.nio.file.Path model = speech.model();
         if (model != null) {
             long mb = model.toFile().length() >> 20;
             return NSAppUtil.SettingsPage.SPEECH_READY.getDisplayName() + " " + model.getFileName() + " (" + mb + " MB)";
         }
-        return (source == null || source.isBlank() ? NSAppUtil.SettingsPage.SPEECH_NONE
-                : NSAppUtil.SettingsPage.SPEECH_MISSING).getDisplayName();
+        if (source == null || source.isBlank()) return NSAppUtil.SettingsPage.SPEECH_NONE.getDisplayName();
+        return NSAppUtil.SettingsPage.SPEECH_MISSING.getDisplayName() + " " + speech.modelsDir();
     }
 
     /** The block itself, in the Sync block's shape; a factory so a test can build and paint it on its own. */
-    static JPanel assistantBlock(int seconds, IntConsumer onChange, SpeechInput speech, String speechModel, Consumer<String> storeSpeechModel) {
+    static JPanel assistantBlock(int seconds, IntConsumer onChange, SpeechInput speech, String speechModel, Consumer<String> storeSpeechModel,
+                                 String speechLanguage, Consumer<String> storeSpeechLanguage) {
         JPanel panel = new JPanel(new MigLayout("wrap 1, insets 12, gapy 6", "[grow,fill]"));
 
         panel.add(title(NSAppUtil.SettingsPage.ASSISTANT_TITLE));
@@ -587,7 +718,8 @@ public class SubjectPanel extends JPanel {
 
         // only where the platform has a speech engine: elsewhere there is no microphone in the
         // chat, so no model to point at or download
-        if (speech != null && speech.isSupported()) addSpeechRows(panel, speech, speechModel, storeSpeechModel);
+        if (speech != null && speech.isSupported())
+            addSpeechRows(panel, speech, speechModel, storeSpeechModel, speechLanguage, storeSpeechLanguage);
 
         return panel;
     }

@@ -68,7 +68,7 @@ public class ChatPanelMicTest {
         await(() -> composer.getText().contains("2022"), "the text lands in the prompt");
         assertEquals("scan arcina-gw and port 2022", onEDT(composer::getText), "at the caret, a space before it, the marker dropped");
         await(() -> !status.isVisible(), "the status line clears");
-        assertEquals(AIAssistantUtil.Composer.MIC.getDescription(), onEDT(mic::getToolTipText));
+        assertTrue(onEDT(mic::getToolTipText).startsWith(AIAssistantUtil.Composer.MIC.getDescription()));
         assertTrue(onEDT(mic::isEnabled));
         render(panel, "chat-mic-done.png");
 
@@ -118,7 +118,7 @@ public class ChatPanelMicTest {
                 onEDT(() -> {
                     if (theme.equals("light")) com.formdev.flatlaf.FlatLightLaf.setup();
                     else com.formdev.flatlaf.themes.FlatMacDarkLaf.setup();
-                    UIManager.put("defaultFont", new Font(com.formdev.flatlaf.fonts.roboto.FlatRobotoFont.FAMILY, Font.PLAIN, 13));
+                    UIManager.put("defaultFont", com.formdev.flatlaf.util.FontUtils.getCompositeFont(com.formdev.flatlaf.fonts.roboto.FlatRobotoFont.FAMILY, Font.PLAIN, 13));
                     return null;
                 });
                 SpeechInput speech = SpeechInputTest.fake(dir, true, "x");
@@ -143,6 +143,113 @@ public class ChatPanelMicTest {
                 return null;
             });
         }
+    }
+
+    /**
+     * Auto language (2026-11-27; the maintainer: "if the text is in Arabic, you should be able
+     * to display it inside the prompt area"): what the engine returns in Arabic lands in the
+     * prompt unchanged and the prompt's font can draw it. With {@code -Drender.dir} the prompt
+     * and a sent bubble are painted under the app's light theme.
+     */
+    @Test
+    public void arabicIsShownInThePrompt(@TempDir Path dir) throws Exception {
+        String arabic = "افحص المنفذ 2022 على البوابة";
+        boolean render = System.getProperty("render.dir", System.getenv("RENDER_DIR")) != null;
+        LookAndFeel before = UIManager.getLookAndFeel();
+        try {
+            if (render) {
+                com.formdev.flatlaf.fonts.roboto.FlatRobotoFont.install();
+                com.formdev.flatlaf.FlatLaf.registerCustomDefaultsSource("themes");
+                onEDT(() -> {
+                    com.formdev.flatlaf.FlatLightLaf.setup();
+                    UIManager.put("defaultFont", com.formdev.flatlaf.util.FontUtils.getCompositeFont(com.formdev.flatlaf.fonts.roboto.FlatRobotoFont.FAMILY, Font.PLAIN, 13));
+                    return null;
+                });
+            }
+            SpeechInput speech = SpeechInputTest.fake(dir, true, " " + arabic + " ");
+            speech.use(Files.write(dir.resolve("m.bin"), new byte[]{1}).toString());
+            ChatPanel panel = panel(speech);
+            JButton mic = mic(panel);
+            JTextArea composer = onEDT(() -> find(panel, JTextArea.class, null));
+            click(mic);
+            await(() -> speech.state() == io.xlogistx.s2t.SpeechToText.State.LISTENING, "listening");
+            Thread.sleep(150);
+            click(mic);
+            await(() -> !composer.getText().isEmpty(), "the text lands in the prompt");
+            assertEquals(arabic, onEDT(composer::getText), "the Arabic text, as the engine gave it");
+            render(panel, "chat-mic-arabic.png");
+            if (render) assertEquals(-1, (int) onEDT(() -> composer.getFont().canDisplayUpTo(arabic)), "under the app's font the prompt can draw it");
+            if (render) {
+                JComponent bubble = onEDT(() -> AssistantUtil.chatBubble(arabic, true, null, null, null));
+                onEDT(() -> {
+                    bubble.setSize(420, 90);
+                    return null;
+                });
+                render(bubble, "chat-bubble-arabic.png");
+            }
+            speech.close();
+        } finally {
+            onEDT(() -> {
+                UIManager.put("defaultFont", null);
+                UIManager.setLookAndFeel(before);
+                return null;
+            });
+        }
+    }
+
+    /**
+     * A change made in Settings reaches the chat (2026-11-27; the maintainer: "make sure it gets
+     * updated inside the chat window … not keep stale the old one"): the page holds the
+     * application's one engine, so the next utterance is in the new language and the
+     * microphone's tooltip names it; and a change made while the chat is listening ends that
+     * utterance instead of leaving the microphone on an engine that is gone.
+     */
+    @Test
+    public void aLanguageChangedInSettingsIsTheOneTheChatUses(@TempDir Path dir) throws Exception {
+        SpeechInput speech = SpeechInputTest.fake(dir, true, "said in {language}");
+        speech.use(Files.write(dir.resolve("m.bin"), new byte[]{1}).toString());
+        ChatPanel panel = panel(speech);
+        JButton mic = mic(panel);
+        JTextArea composer = onEDT(() -> find(panel, JTextArea.class, null));
+        assertTrue(onEDT(mic::getToolTipText).endsWith(AIAssistantUtil.Composer.MIC_LANGUAGE_ENGLISH.getDisplayName()));
+
+        dictate(speech, mic);
+        await(() -> composer.getText().equals("said in en"), "English first");
+
+        speech.setLanguage("auto"); // what the Settings page's Language box does
+        assertTrue(onEDT(mic::getToolTipText).endsWith(AIAssistantUtil.Composer.MIC_LANGUAGE_AUTO.getDisplayName()), "the tooltip follows");
+        onEDT(() -> {
+            composer.setText("");
+            return null;
+        });
+        dictate(speech, mic);
+        await(() -> composer.getText().equals("said in auto"), "the next utterance is in the new language");
+
+        // changed while listening: the utterance ends, the microphone is itself again and works
+        onEDT(() -> {
+            composer.setText("");
+            return null;
+        });
+        click(mic);
+        await(() -> speech.state() == io.xlogistx.s2t.SpeechToText.State.LISTENING
+                && AIAssistantUtil.Composer.MIC_STOP.getDescription().equals(mic.getToolTipText()), "listening");
+        speech.setLanguage("en");
+        await(() -> mic.isEnabled() && mic.getToolTipText().startsWith(AIAssistantUtil.Composer.MIC.getDescription()), "the microphone is idle again");
+        JLabel status = onEDT(() -> find(panel, JLabel.class, AIAssistantUtil.Composer.SPEECH_STATUS.getName()));
+        assertFalse(onEDT(status::isVisible), "no Listening line left behind");
+        assertEquals("", onEDT(composer::getText), "nothing of the ended utterance arrives");
+        dictate(speech, mic);
+        await(() -> composer.getText().equals("said in en"), "and the next one is in English again");
+        speech.close();
+    }
+
+    /** One utterance: click, a moment of audio, click. */
+    private static void dictate(SpeechInput speech, JButton mic) throws Exception {
+        click(mic);
+        await(() -> speech.state() == io.xlogistx.s2t.SpeechToText.State.LISTENING
+                && AIAssistantUtil.Composer.MIC_STOP.getDescription().equals(mic.getToolTipText()), "listening");
+        Thread.sleep(150);
+        click(mic);
     }
 
     private static ChatPanel panel(SpeechInput speech) throws Exception {

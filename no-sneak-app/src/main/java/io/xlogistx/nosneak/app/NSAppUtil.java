@@ -1193,21 +1193,35 @@ public class NSAppUtil {
         REPLY_TIMEOUT_UNIT("settings.assistant.replyTimeout.unit", "seconds", null),
         SPEECH_NOTE("settings.assistant.speech.note", """
                 Speech model — the microphone in the chat's input box turns what you say into text \
-                on this machine, with a whisper model file (ggml, for example ggml-base.en.bin); \
-                nothing you say is sent anywhere. Give the model as a file on this machine, used \
-                where it is, or as a URL, downloaded once and kept in the application's folder. \
-                Apply checks the file or fetches the URL.""", null),
+                on this machine, with a whisper model file; nothing you say is sent anywhere. Pick a \
+                model in the list: one marked not downloaded is fetched by Download and kept in the \
+                speech-models folder beside your store, a downloaded one is used as soon as you pick it. Smaller \
+                models are faster, larger ones more accurate. Choose file uses a model file you \
+                already have. Language is English unless you pick Auto, which lets the engine detect \
+                it and needs a multilingual model.""", null),
         SPEECH_MODEL_LABEL("settings.assistant.speech.label", "Speech model", null),
-        SPEECH_MODEL("settings.assistant.speech.model", "File path or https:// URL of a ggml model",
-                "The whisper model the chat's microphone uses: a file on this machine or a URL to download"),
-        SPEECH_CHOOSE("settings.assistant.speech.choose", "Choose file", "Pick a model file on this machine"),
-        SPEECH_APPLY("settings.assistant.speech.apply", "Apply", "Check the file, or download the URL, and use it"),
+        SPEECH_MODEL("settings.assistant.speech.model", "",
+                "The whisper model the chat's microphone uses: one of the models offered for download, or a file of yours"),
+        SPEECH_LANGUAGE_LABEL("settings.assistant.speech.language.label", "Language", null),
+        SPEECH_LANGUAGE("settings.assistant.speech.language", "",
+                "English, or Auto to let the engine detect the language of what you say (Auto needs a multilingual model, not an English-only .en one)"),
+        SPEECH_LANGUAGE_ENGLISH("settings.assistant.speech.language.english", "English", null),
+        SPEECH_LANGUAGE_AUTO("settings.assistant.speech.language.auto", "Auto", null),
+        SPEECH_DOWNLOAD("settings.assistant.speech.download", "Download", "Fetch the picked model into the speech-models folder beside your store and use it"),
+        SPEECH_CHOOSE("settings.assistant.speech.choose", "Choose file", "Use a model file you already have on this machine"),
         SPEECH_STATUS("settings.assistant.speech.status", "", null),
         SPEECH_CHOOSE_DIALOG("settings.assistant.speech.choose.dialog", "Speech model", null),
+        SPEECH_CHOICE_NONE("settings.assistant.speech.choice.none", "None", null),
+        SPEECH_TAG_ENGLISH("settings.assistant.speech.tag.english", "English only", null),
+        SPEECH_TAG_MULTILINGUAL("settings.assistant.speech.tag.multilingual", "multilingual", null),
+        SPEECH_TAG_DOWNLOADED("settings.assistant.speech.tag.downloaded", "downloaded", null),
+        SPEECH_TAG_NOT_DOWNLOADED("settings.assistant.speech.tag.notDownloaded", "not downloaded", null),
+        SPEECH_TAG_FOLDER("settings.assistant.speech.tag.folder", "in the models folder", null),
+        SPEECH_TAG_FILE("settings.assistant.speech.tag.file", "your file", null),
+        SPEECH_TAG_MISSING("settings.assistant.speech.tag.missing", "not found", null),
         SPEECH_NONE("settings.assistant.speech.none", "No model set: the microphone in the chat says so when clicked", null),
-        SPEECH_READY("settings.assistant.speech.ready", "Ready:", null),
-        SPEECH_MISSING("settings.assistant.speech.missing", "Not on disk yet: Apply fetches it", null),
-        SPEECH_CHECKING("settings.assistant.speech.checking", "Checking…", null),
+        SPEECH_READY("settings.assistant.speech.ready", "In use:", null),
+        SPEECH_MISSING("settings.assistant.speech.missing", "Not downloaded yet: press Download to fetch it into", null),
         SPEECH_DOWNLOADING("settings.assistant.speech.downloading", "Downloading…", null),
         BACKUP_TITLE("settings.backup", "Backup", null),
         BACKUP_NOTE("settings.backup.note", """

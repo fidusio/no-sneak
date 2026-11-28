@@ -95,6 +95,7 @@ public class ChatPanelSendWhileDictatingTest {
         });
         click(rig.mic);
         await(() -> rig.speech.state() == SpeechToText.State.LISTENING, "listening");
+        Thread.sleep(150); // let the capture read something: an utterance with no audio is silence
 
         click(rig.send);
         assertTrue(rig.provider.sent.isEmpty() || rig.provider.sent.getFirst().contains("2022"), "nothing goes before the text has arrived");
@@ -102,7 +103,7 @@ public class ChatPanelSendWhileDictatingTest {
         assertEquals(List.of("scan arcina-gw and port 2022"), rig.provider.sent, "typed and said, one message");
         assertEquals(SpeechToText.State.IDLE, rig.speech.state(), "the microphone is off");
         assertEquals("", onEDT(rig.composer::getText), "sent, so the prompt is empty");
-        assertEquals(AIAssistantUtil.Composer.MIC.getDescription(), onEDT(rig.mic::getToolTipText));
+        assertTrue(onEDT(rig.mic::getToolTipText).startsWith(AIAssistantUtil.Composer.MIC.getDescription()));
         rig.speech.close();
     }
 

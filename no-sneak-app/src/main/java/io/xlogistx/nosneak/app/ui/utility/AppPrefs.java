@@ -38,6 +38,7 @@ public final class AppPrefs {
     static final String THEME = "ui.theme";
     static final String UI_FONT_SIZE = "ui.font.size";
     static final String SPEECH_MODEL = "ai.speech.model";
+    static final String SPEECH_LANGUAGE = "ai.speech.language";
 
     /** The reply timeout's default (the http library's own 40 s) and bounds, in seconds; the Settings spinner moves in tens. */
     public static final int AI_TIMEOUT_DEFAULT = 40, AI_TIMEOUT_MIN = 10, AI_TIMEOUT_MAX = 600;
@@ -92,6 +93,16 @@ public final class AppPrefs {
     public static void speechModel(String source) {
         if (source == null || source.isBlank()) PREFS.remove(SPEECH_MODEL);
         else PREFS.put(SPEECH_MODEL, source.trim());
+    }
+
+    /** The language the chat's microphone transcribes in: {@code en}, the default, or {@code auto}. */
+    public static String speechLanguage() {
+        return io.xlogistx.nosneak.ai.assistant.SpeechInput.normalizeLanguage(PREFS.get(SPEECH_LANGUAGE, null));
+    }
+
+    /** Records the speech language; anything but {@code auto} is English. */
+    public static void speechLanguage(String language) {
+        PREFS.put(SPEECH_LANGUAGE, io.xlogistx.nosneak.ai.assistant.SpeechInput.normalizeLanguage(language));
     }
 
     /** The theme to install; {@link NSAppUtil.Theme#LIGHT} when nothing is stored or the stored name is unknown. */

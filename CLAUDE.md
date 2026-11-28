@@ -278,14 +278,23 @@
 > dependency of `ai-assistant`), so the audio never leaves the machine. The icon shows only where
 > the module has a native library (Windows x86-64 today; asked of `NativePlatforms`, not of
 > `os.name`), and so does the Settings row. **Settings → Assistant → Speech model** takes a file path (used in place) or a URL
-> (downloaded once into `~/.xlogistx/s2t/models`), kept in `AppPrefs`. `SpeechInput` in
+> (downloaded once into the folder `speech-models` inside the store's directory since 2026-11-28, "they should be downloaded where the user selects to put his no-sneak database"; `~/.xlogistx/s2t/models` on the first day, whose files are moved over at the next start), kept in `AppPrefs`. `SpeechInput` in
 > `ai-assistant` holds the model and the one session; `AppContext.speech()` keeps it across a
 > theme switch and the frame closes it on exit (`ai-assistant/CLAUDE.md` → the dictation bullet;
 > `no-sneak-app/CLAUDE.md` → *SubjectPanel* → the Assistant block). gui-audio gained `mic.svg`:
 > install gui-audio and `xlogistx-s2t` from io-xlogistx first. **Send while listening** ("if I
 > click send and it is recording, you stop recording, you transcribe, and you do the send
 > automatically"): Send or Enter stops the microphone, waits for the text and sends, in one
-> step (`ChatPanel.sendAfterDictation`, `ChatPanelSendWhileDictatingTest`).
+> step (`ChatPanel.sendAfterDictation`, `ChatPanelSendWhileDictatingTest`). A **Language** combo
+> under the model field: English (default) or Auto. The **Speech model** itself is a list
+> since that day: the four whisper.cpp models (`ggml-base.en`, `tiny`, `base`, `small`) with a
+> **Download** button that fetches the picked one into the models folder (OkHttp, streamed), any
+> other file found there, and **Choose file** for a model elsewhere. On a machine whose HTTPS is
+> inspected by an antivirus the download is refused (Java does not trust its root) and says so. **The app's default font is a composite of
+> Roboto** since then (`FontUtils.getCompositeFont` in `NoSneakMain.installLookAndFeel`; "if the
+> text is in Arabic, you should be able to display it inside the prompt area"): Roboto has no
+> Arabic glyphs and a plain `new Font("Roboto")` drew none, so Arabic text in the prompt or a
+> bubble was not shown; the composite takes missing glyphs from the system's fonts.
 > **Same day, uncommitted — a history marker in the chat** ("sometimes there's a lot of stuff in
 > the past that I'm not interested in … add a marker from where the history could be sent";
 > then "add like a clear history regardless"): with *Send history* ticked, the conversation goes

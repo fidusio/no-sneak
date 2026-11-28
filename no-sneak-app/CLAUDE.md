@@ -501,7 +501,13 @@ Assistant block has a second part under the reply timeout (`addSpeechRows`): a n
 **Speech model** field (a file path or a URL, 372 px), **Choose file** and **Apply**, and a
 wrapped status line. Apply (also Enter in the field, and a picked file) runs
 `SpeechInput.prepare` on a `SwingWorker`: a file must exist and is used where it is; a URL is
-downloaded once into `~/.xlogistx/s2t/models` (the folder beside the one the speech module
+downloaded once into **`<store directory>/speech-models`** (2026-11-28; the maintainer: "they
+should be downloaded where the user selects to put his no-sneak database and file" —
+`AppContext.setSpeechModelsDirectory(AppPrefs.storeLocation())`, called by
+`AppFrame.storeOpened` before the shell is built; `AppContext.speechBeside` builds the engine on
+that folder and first moves in any `.bin` of `~/.xlogistx/s2t/models`, where the first day's
+version downloaded, so nothing is fetched twice; `SpeechModelsDirectoryTest`, on temporary
+folders only). It was `~/.xlogistx/s2t/models` at first (the folder beside the one the speech module
 unpacks its DLLs into), the line reading *Downloading… 43 of 141 MB*. Only a source that
 worked is stored (`AppPrefs.speechModel`, per installation; blank forgets it) and the line
 then reads *Ready: ggml-base.en.bin (141 MB)*, the full path in its tooltip; a refusal is
@@ -514,6 +520,46 @@ and `AppFrame.windowClosing` closes it. `assistantBlock(seconds, onChange)` stil
 block without these rows; the five-argument factory adds them. `SettingsSpeechModelTest` (3):
 Apply with a file and with a missing one, the stored source and the absent rows, and with
 `-Drender.dir` the block in both themes. Constants: `SettingsPage.SPEECH_*`.
+**The model is picked from a list (same day, superseding the field and Apply above;** the
+maintainer gave four whisper.cpp URLs: "use those options to download these models, and once
+they're downloaded you put them in a specific directory and the user can select them … it's
+basically like a get"**).** The rows are now a **Speech model** combo, the Language box,
+**Download** and **Choose file**, and the status line. The combo (`SubjectPanel.speechChoices`,
+entries are `SpeechChoice` records) lists *None*, the catalog (`SpeechInput.CATALOG`:
+`ggml-base.en.bin`, `ggml-tiny.bin`, `ggml-base.bin`, `ggml-small.bin`, each as
+*name · English only | multilingual · downloaded | N MB, not downloaded*), any other `.bin` found
+in the models folder (*in the models folder*), and the stored source when it is none of those
+(*your file*, or *not found*). Picking an entry whose file is on disk uses and stores it at once;
+picking one that is not downloaded changes nothing — the status reads *Not downloaded yet: press
+Download to fetch it into <folder>* — until **Download** has fetched it, after which it is in
+use, stored, and the list is refilled. What is stored is still one source string: a catalog
+model's URL (it resolves to its file in the models folder) or a file's path. The download is a
+GET through OkHttp built by zoxweb's `OkHTTPCall.createOkHttpBuilder`, streamed to disk
+(`SpeechInput.download`); `OkHTTPCall.send` itself reads a whole response into memory, too much
+for a 466 MB model. The certificate check is never relaxed: where it fails the status says the
+host's certificate is not trusted and to use a browser and Choose file. **That is the case on the
+dev box with Avast's HTTPS scanning on** (its root is in the Windows store, not in Java's): the
+real download of `ggml-tiny.bin` (77,691,713 bytes, 2.8 s, then loaded by the engine) was done
+with `-Djavax.net.ssl.trustStoreType=Windows-ROOT` on the command line; with Java's own store it
+was refused and left no file. `SettingsSpeechModelTest` (5) runs the list, the pick, the
+download and the folder's own file against a local server.
+**The default font is a composite (same day;** the maintainer, on Auto: "if the text is in
+Arabic, you should be able to display it inside the prompt area"**).** `installLookAndFeel` puts
+`FontUtils.getCompositeFont(FlatRobotoFont.FAMILY, PLAIN, 13)` under `defaultFont`, not
+`new Font(...)`: Roboto has no Arabic glyphs and a font built by family name has no fallback
+(`canDisplayUpTo` said 0 for an Arabic string), so the text was not drawn. FlatLaf's composite
+draws Latin in Roboto as before and takes the rest from the system's fonts; the size and
+`UIFontSize` are unchanged. It covers every page, not only the chat. A harness that installs the
+look itself must use the same call (ai-assistant's `ChatPanelMicTest.arabicIsShownInThePrompt`
+does, and paints the prompt and a bubble with `-Drender.dir`). Known and older than this change:
+`UnlockPanelSignButtonTest.theOpenButtonKeepsOneSizeAsOpenAndAsCreate` passes alone and fails
+(79 against 72) when run in one JVM after the other look-and-feel tests, with the old font too.
+**Language** (same day; the maintainer: "add two options, auto and English … English is the
+default one"): a combo under the model field, *English* and *Auto*, stored at once in
+`AppPrefs.speechLanguage` (`en` / `auto`; anything else reads as English) and handed to
+`SpeechInput.setLanguage` off the event thread; `AppShell` seeds it at start-up. The seven-argument
+`assistantBlock` takes the language and its store; the five-argument one is English with nothing
+stored. `SettingsSpeechModelTest.theLanguageIsEnglishByDefaultAndAutoIsStoredAndHandedToTheEngine`.
 
 The **Profile** screen is itself a nested `CardStack` (`profileCards`, built by
 `buildProfileArea`, a 480 px column like the Settings blocks) with a **profile** card and an

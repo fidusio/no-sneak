@@ -388,7 +388,7 @@ has chosen to use.
 >   utterance it belongs to (`speechRun`), so a late one is dropped. **`SpeechInput`** (root
 >   package, Swing-free) is the rest: `use(source)` takes a stored source without downloading
 >   (start-up), `prepare(source, progress)` checks a file or downloads a URL once into
->   `modelsDir()` (`~/.xlogistx/s2t/models`, through a `.part` file, JDK `HttpClient`,
+>   `modelsDir()` (the host's choice through `SpeechInput(Path)`: no-sneak keeps it beside its store; `~/.xlogistx/s2t/models` by default, and `adopt(from, to)` moves the `.bin` files of an earlier folder into a new one, through a `.part` file, JDK `HttpClient`,
 >   redirects followed, a short or empty body refused), `start(listener)` / `stop()` /
 >   `cancel()` / `close()` over one `SpeechToText` session created on the first start and kept;
 >   `clean(text)` drops the engine's markers (`[BLANK_AUDIO]`, `(wind blowing)`). The context
@@ -401,8 +401,35 @@ has chosen to use.
 >   Checked on the dev box with the real DLL, `ggml-base.en.bin` and the real microphone: the
 >   model loaded in 1.3 s and 1.3 s of room noise came back as *you* — whisper invents a word
 >   for near-silence, and `clean` cannot know. A spoken sentence was not tested (no one to
->   speak). Known limits, all the module's: English (`S2TConfig` default `en`), a CPU without
+>   speak). **Language (same day):** `SpeechInput.setLanguage` takes `LANGUAGE_ENGLISH` (`en`,
+>   the default) or `LANGUAGE_AUTO` (`auto`, the engine detects it per utterance; meant for a
+>   multilingual model); anything else is English. The language is fixed when the engine is
+>   built, so a change drops the session and the next start builds it again; the
+>   `SessionFactory` takes it (`create(model, language, listener)`). Run on the dev box with
+>   `ggml-base.en.bin`: `auto` did not fail on the English-only model. Text in another
+>   script goes into the prompt as the engine gave it (`clean` only drops ASCII markers);
+>   whether it is drawn is the host's font, which is why no-sneak-app's default font became a
+>   composite of Roboto that day. `ChatPanelMicTest.arabicIsShownInThePrompt` dictates an Arabic
+>   sentence through the fake engine. **A change in Settings reaches the chat (same day;** "make
+>   sure it gets updated inside the chat window … not keep stale the old one"**):** the chat and
+>   the Settings page hold the same `SpeechInput`, so the next utterance uses the new model or
+>   language; the microphone's tooltip is computed when shown and ends *Language: English* or
+>   *Language: detected automatically*; and `closeSession` now tells the utterance's listener
+>   `CLOSED`, which `ChatPanel.speechState` treats as the end of the utterance (microphone
+>   idle, status line cleared, a pending send dropped). Before that, a change made while the
+>   chat was listening left the stop icon on a session that no longer existed and every later
+>   Send waiting for it. `ChatPanelMicTest.aLanguageChangedInSettingsIsTheOneTheChatUses`.
+>   Arabic speech itself was not tested: no Arabic voice on
+>   the dev box. Text runs right to left inside its line but the box stays left-aligned. Known limits, all the
+>   module's: a CPU without
 >   AVX2 kills the process on the first transcription, the model path must be ASCII.
+>   **A catalog of models (same day):** `SpeechInput.CATALOG` holds the four whisper.cpp
+>   files the maintainer named (`Model(name, url, megabytes, multilingual)`), `catalog()` /
+>   `isDownloaded(model)` / `modelFiles()` let the host list them with what is on disk, and
+>   `download` is now a GET through OkHttp built by zoxweb's `OkHTTPCall.createOkHttpBuilder`
+>   (60 s per read, redirects followed, SSL checks on), streamed to the `.part` file; a failed
+>   certificate check is reported in plain words and nothing is written. A four-argument
+>   constructor takes the catalog, for a test's local server.
 >   **Send while dictating (same day;** the maintainer: "it should not be like mechanical … if
 >   I click send and it is recording, you stop recording, you transcribe, and you do the send
 >   automatically"**).** `onSend` (the button and Enter) checks `speechActive` — true from the

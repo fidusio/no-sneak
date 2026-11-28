@@ -156,9 +156,11 @@ option, filter segment and tab carries the same kind of tooltip.
 - **Settings** — *Appearance* picks the theme (Light or Dark; it applies at once and
   reloads the pages, so finish a scan first) and the text size of the controls (applies at once,
   Reset returns to the usual 13 points); both are kept for this installation. *Assistant* holds
-  the reply timeout and the **speech model** the chat's microphone uses: a whisper model file
-  (ggml) given as a file on this machine or as a URL, which is downloaded once; *Apply* checks or
-  fetches it (shown on Windows only, like the microphone). *Sync* refreshes the MAC vendor list (the Wireshark manufacturer file,
+  the reply timeout and the **speech model** the chat's microphone uses. Pick one in the list:
+  a model marked *not downloaded* is fetched by **Download** and kept in the
+  `speech-models` folder inside your store's directory; a downloaded one is used as soon as you pick it. Smaller models are faster,
+  larger ones more accurate. **Choose file** uses a model file you already have. **Language** is English unless you pick Auto, which lets the engine detect
+  the language and is meant for a multilingual model (shown on Windows only, like the microphone). *Sync* refreshes the MAC vendor list (the Wireshark manufacturer file,
   downloaded once at the first sign-in; the status bar shows its state); *Backup* writes the
   whole store to a zip archive and *Restore* reads one back — a backup carries your scan
   reports, which describe your network's layout, so keep it as safe as the store.

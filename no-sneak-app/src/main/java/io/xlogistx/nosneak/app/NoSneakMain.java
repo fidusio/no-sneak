@@ -107,7 +107,9 @@ public class NoSneakMain {
      */
     public static void installLookAndFeel(NSAppUtil.Theme theme) {
         theme.setup();
-        UIManager.put("defaultFont", new Font(FlatRobotoFont.FAMILY, Font.PLAIN, DEFAULT_FONT_SIZE));
+        // a composite of Roboto (2026-11-27): glyphs Roboto lacks, Arabic for one, come from the
+        // system's fonts, so dictated or pasted text in another script is drawn, not shown as boxes
+        UIManager.put("defaultFont", com.formdev.flatlaf.util.FontUtils.getCompositeFont(FlatRobotoFont.FAMILY, Font.PLAIN, DEFAULT_FONT_SIZE));
     }
 
     /**
@@ -173,6 +175,8 @@ public class NoSneakMain {
             try {
                 context = new AppContext(dsm);
                 context.setThemeSwitcher(this::applyTheme);
+                // the speech models live beside the store, in its directory
+                context.setSpeechModelsDirectory(AppPrefs.storeLocation());
                 built = new AppShell(context);
             } catch (RuntimeException | Error e) {
                 e.printStackTrace();
