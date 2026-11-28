@@ -37,6 +37,7 @@ public final class AppPrefs {
     static final String AI_TIMEOUT = "ai.timeout.seconds";
     static final String THEME = "ui.theme";
     static final String UI_FONT_SIZE = "ui.font.size";
+    static final String SPEECH_MODEL = "ai.speech.model";
 
     /** The reply timeout's default (the http library's own 40 s) and bounds, in seconds; the Settings spinner moves in tens. */
     public static final int AI_TIMEOUT_DEFAULT = 40, AI_TIMEOUT_MIN = 10, AI_TIMEOUT_MAX = 600;
@@ -79,6 +80,18 @@ public final class AppPrefs {
 
     public static int clampAiTimeout(int seconds) {
         return Math.max(AI_TIMEOUT_MIN, Math.min(AI_TIMEOUT_MAX, seconds));
+    }
+
+    /** The speech model the chat's microphone uses, as the subject gave it (a file path or a URL), or null. */
+    public static String speechModel() {
+        String source = PREFS.get(SPEECH_MODEL, null);
+        return source == null || source.isBlank() ? null : source;
+    }
+
+    /** Records the speech model's file path or URL; null or blank forgets it. */
+    public static void speechModel(String source) {
+        if (source == null || source.isBlank()) PREFS.remove(SPEECH_MODEL);
+        else PREFS.put(SPEECH_MODEL, source.trim());
     }
 
     /** The theme to install; {@link NSAppUtil.Theme#LIGHT} when nothing is stored or the stored name is unknown. */

@@ -1149,7 +1149,7 @@ public class NSAppUtil {
 
     /** The Settings page (2026-11-01 conversion): the Appearance (2026-11-02), Sync, Assistant, Backup and Restore blocks. */
     public enum SettingsPage implements GetNameDescriptionDisplay {
-        PAGE("settings", "Settings", "The look and text size, reference data this installation keeps up to date, the assistant's reply timeout, and the store's backup."),
+        PAGE("settings", "Settings", "The look and text size, reference data this installation keeps up to date, the assistant's reply timeout and speech model, and the store's backup."),
         APPEARANCE_TITLE("settings.appearance", "Appearance", null),
         APPEARANCE_NOTE("settings.appearance.note", """
                 Theme — Light or Dark, FlatLaf's own looks. A choice applies at once: the \
@@ -1191,6 +1191,24 @@ public class NSAppUtil {
                 + "; the default is " + io.xlogistx.nosneak.app.ui.utility.AppPrefs.AI_TIMEOUT_DEFAULT + "."),
         REPLY_TIMEOUT_LABEL("settings.assistant.replyTimeout.label", "Reply timeout", null),
         REPLY_TIMEOUT_UNIT("settings.assistant.replyTimeout.unit", "seconds", null),
+        SPEECH_NOTE("settings.assistant.speech.note", """
+                Speech model — the microphone in the chat's input box turns what you say into text \
+                on this machine, with a whisper model file (ggml, for example ggml-base.en.bin); \
+                nothing you say is sent anywhere. Give the model as a file on this machine, used \
+                where it is, or as a URL, downloaded once and kept in the application's folder. \
+                Apply checks the file or fetches the URL.""", null),
+        SPEECH_MODEL_LABEL("settings.assistant.speech.label", "Speech model", null),
+        SPEECH_MODEL("settings.assistant.speech.model", "File path or https:// URL of a ggml model",
+                "The whisper model the chat's microphone uses: a file on this machine or a URL to download"),
+        SPEECH_CHOOSE("settings.assistant.speech.choose", "Choose file", "Pick a model file on this machine"),
+        SPEECH_APPLY("settings.assistant.speech.apply", "Apply", "Check the file, or download the URL, and use it"),
+        SPEECH_STATUS("settings.assistant.speech.status", "", null),
+        SPEECH_CHOOSE_DIALOG("settings.assistant.speech.choose.dialog", "Speech model", null),
+        SPEECH_NONE("settings.assistant.speech.none", "No model set: the microphone in the chat says so when clicked", null),
+        SPEECH_READY("settings.assistant.speech.ready", "Ready:", null),
+        SPEECH_MISSING("settings.assistant.speech.missing", "Not on disk yet: Apply fetches it", null),
+        SPEECH_CHECKING("settings.assistant.speech.checking", "Checking…", null),
+        SPEECH_DOWNLOADING("settings.assistant.speech.downloading", "Downloading…", null),
         BACKUP_TITLE("settings.backup", "Backup", null),
         BACKUP_NOTE("settings.backup.note", """
                 Exports every record in this store — accounts and their API keys, scan reports, chats, \

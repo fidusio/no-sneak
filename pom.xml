@@ -144,6 +144,12 @@
                 <version>${xlogistx.version}</version>
             </dependency>
 
+            <dependency>
+                <groupId>io.xlogistx</groupId>
+                <artifactId>xlogistx-s2t</artifactId>
+                <version>${xlogistx.version}</version>
+            </dependency>
+
 
 
             <dependency>

@@ -333,6 +333,87 @@ has chosen to use.
 >   session-sized and the captures toolbar has no room for one at 1280 px wide. Note macOS
 >   needs Screen Recording permission for
 >   `Robot.createScreenCapture` — without it captures come back blank with no exception.
+> - **Send history can start at a marker (2026-11-27).** The maintainer: "when the user checks
+>   it, it will send the whole history … I wanna do it in a way where all send it from the
+>   beginning, or I can set a marker from where it sends it … sometimes there's a lot of stuff
+>   in the past that are not interested", then "add like a clear history regardless … instead
+>   of looking for where it was checked". **`panels/HistoryMarker`** (pure) holds the rules: the
+>   marker is a **count** of leading messages left out (0 = none, the chat's size = from the
+>   next prompt on), kept as the entry `history-start` on the `AIChat`'s own property bag, so
+>   it is saved with the chat and **no entity changed**; a count and not a message GUID because
+>   a prompt just sent has no GUID until the store has saved it. `startOf` clamps to the chat
+>   and reads an unreadable entry as none; `wire(chat, current, start)` is the
+>   `Human:` / `Assistant:` flattening that used to be inline in `onSend`, now skipping the
+>   first `start` messages (the prompt being sent always goes). In the conversation: every
+>   **user bubble but the first** carries a white flag icon after the copy icon
+>   (`ChatBubble.MARK`; a check and `ChatBubble.UNMARK` on the marked one; the eleven-argument
+>   `chatBubble` takes `onMark` and `marked`), a **rule** in the transcript sits above the
+>   marked message or after the last one (`ChatPage.HISTORY_MARKER`, *History is sent from
+>   here*, with an X = `HISTORY_MARKER_REMOVE`), and the options row has a second line —
+>   *Send history* · **Start history here** · **Clear history** · *Auto-copy code*, a
+>   `WrapLayout`, which is where the two boxes now live. `markHistory(start)` sets or removes
+>   the entry, **ticks Send history when a marker is set** (the marker does nothing without
+>   it), saves the chat off the EDT and redraws the transcript at the scroll position it had.
+>   *Clear history* removes the marker **and** unticks the box, wherever the marker is; the
+>   rule's X and the marked prompt's icon remove the marker alone. With a marker the box reads
+>   *Send history (from marker)* (`syncHistoryControls`). The tick itself is session
+>   state, so **a chat opened with a saved marker gets the box ticked** (`refreshPrompt`, when
+>   the chat differs from `drawnChat`; the maintainer, after a restart: "it still shows that the
+>   history is coming from 5 or 6 prompts before, but it's not active … it's kind of
+>   misleading"): what the rule says is what is sent. Unticked by hand, the marker stays and the
+>   rule reads *History marker, not in use: Send history is unticked* (`HISTORY_MARKER_OFF`; the
+>   box's listener redraws the transcript). A chat without a marker leaves the box as it was. Nothing is
+>   deleted, the transcript shows everything, *Chat as PDF* prints everything; a past turn's
+>   text attachments above the marker are not sent, since they travel with their turn. Pinned
+>   by `panels/HistoryMarkerTest` (2), `ChatPanelHistoryMarkerTest` (2; with `-Drender.dir`
+>   the page under both themes) and, on a real store, the app's `ChatHistoryMarkerStoreTest`.
+>   The flag was not clicked in the running app.
+> - **The prompt can be dictated (2026-11-27).** The maintainer: "add like a voice to speech
+>   inside the AI chat … add like an icon. If I click on it, it will start converting voice …
+>   initially this is only for Windows". A microphone button (`ChatPanel.MIC` =
+>   `composer.mic`, gui-audio's new `mic.svg`) sits after the clear X in the input box, both in
+>   one right-aligned flow. Click: `onMic` starts an utterance on a `SwingWorker` (the first
+>   one loads the model, about a second), the icon becomes a red `stop.svg` and a muted line
+>   under the input box (`Composer.SPEECH_STATUS`, in the composer bar's SOUTH, hidden while
+>   blank) reads *Listening…*; click again: `stop()`, *Transcribing…*, and the text goes in **at
+>   the caret** with a space before it when it follows a word (`insertDictation`; not
+>   `insertIntoComposer`, which starts a new paragraph). Nothing is sent. The text is not live:
+>   whisper transcribes the whole utterance after the stop; the module ends an utterance by
+>   itself at 60 s. A click with no model says *No speech model yet: set one under Account >
+>   Settings > Assistant*; no microphone, a bad model and an engine failure are shown on the
+>   same line in the danger colour; silence reads *Nothing was heard*. The button is **hidden
+>   where the platform has no engine** (`SpeechInput.isSupported()` → `NativePlatforms.current()`,
+>   so a platform built later in `xlogistx-s2t` needs no change here). `ChatPanel.reset()`
+>   (sign-out) cancels an utterance in flight, and every callback carries the number of the
+>   utterance it belongs to (`speechRun`), so a late one is dropped. **`SpeechInput`** (root
+>   package, Swing-free) is the rest: `use(source)` takes a stored source without downloading
+>   (start-up), `prepare(source, progress)` checks a file or downloads a URL once into
+>   `modelsDir()` (`~/.xlogistx/s2t/models`, through a `.part` file, JDK `HttpClient`,
+>   redirects followed, a short or empty body refused), `start(listener)` / `stop()` /
+>   `cancel()` / `close()` over one `SpeechToText` session created on the first start and kept;
+>   `clean(text)` drops the engine's markers (`[BLANK_AUDIO]`, `(wind blowing)`). The context
+>   holds one (`getSpeech` / `setSpeech`; the host hands in the application's, so a rebuilt set
+>   of pages does not load the model twice). Its constructor takes the models folder, the
+>   supported test and a `SessionFactory`, the seam `SpeechInputTest` (6) and
+>   `ChatPanelMicTest` (4) use for a fake microphone and engine; with `-Drender.dir` the latter
+>   paints the composer idle and listening under both FlatLaf themes (the host's theme files
+>   apply when it is run with no-sneak-app's test path plus this module's test classes).
+>   Checked on the dev box with the real DLL, `ggml-base.en.bin` and the real microphone: the
+>   model loaded in 1.3 s and 1.3 s of room noise came back as *you* — whisper invents a word
+>   for near-silence, and `clean` cannot know. A spoken sentence was not tested (no one to
+>   speak). Known limits, all the module's: English (`S2TConfig` default `en`), a CPU without
+>   AVX2 kills the process on the first transcription, the model path must be ASCII.
+>   **Send while dictating (same day;** the maintainer: "it should not be like mechanical … if
+>   I click send and it is recording, you stop recording, you transcribe, and you do the send
+>   automatically"**).** `onSend` (the button and Enter) checks `speechActive` — true from the
+>   microphone's click until its utterance has ended — and, when set, raises
+>   `sendAfterDictation`, stops a listening session and returns; `speechDone` puts the text in
+>   the prompt and then calls `onSend` again, so typed and said go out as one message. Silence
+>   still sends what was typed (an empty prompt sends nothing, as always); a failed utterance
+>   sends nothing and shows its reason; a Send pressed while the model is still loading stops
+>   the session the moment it starts listening; a reset drops the pending send with the
+>   utterance. `ChatPanelSendWhileDictatingTest` (3) drives it with a provider that records
+>   what reaches it.
 > - **A send has a reply timeout, and the host sets it (2026-10-31).** The maintainer: "the ai
 >   apis call sometimes they timeout can we set the timeout as parameter in setting". Every call
 >   goes out on zoxweb's shared `OkHttpClient`, whose 40 s read timeout is the right limit for a
@@ -530,7 +611,9 @@ split out of `AssistantPanel`, which is now just wiring:
 | `AssistantPanel` | Wiring only: builds the six page panels, the sidebar, and the top-level `CardStack` |
 | `AIAssistantUtil` | The module's UI descriptors (2026-11-01, the twin of the app's `NSAppUtil`): 20 enums implementing zoxweb's `GetNameDescriptionDisplay` — `Page` (moved here from `AssistantPanel`), `AssistantShell`, and one per page, editor, popup, bubble and table (`ChatPage`, `Composer`, `ChatBubble`, `ChatHistoryPage`, `ChatEditor`, `ChatHistoryColumn`, `SkillsPage`, `SkillEditor`, `SkillsColumn`, `ProvidersPage`, `ProviderKeyEditor`, `ProviderForm`, `ProvidersColumn`, `ProviderKeysColumn`, `CapturePage`, `CaptureColumn`, `CaptureAreaColumn`, `JobQueuePage`). Every component the module builds is named, worded and tooltipped through gui-audio's `GUIUtil.applyProp(component, ref)`; no panel holds a literal label, tooltip, placeholder, column header or dialog title. Each enum wraps a `GetNameDescriptionDisplayImpl`, whose constructor is `(name, description, displayName)` while the enum constructors are `(name, displayName, description)`. The public name constants tests find components by (`AssistantUtil.REUSE_PROMPT` = `bubble.reuse`, `ChatPanel.CLEAR_PROMPT` = `composer.clear`, `CapturePanel.HIDE_WINDOW` = `hide-window`) read the enum. The table models' `COL_*` are the column enums' ordinals and their `COLS` arrays are derived from them. `AIAssistantUtilTest` finds the enums by reflection and pins distinct non-blank names and the mapping |
 | `AssistantContext` | Swing-free state holder: injected services + current selection + caches + the session `CaptureAreaSet` + the `hideWindowOnCapture` preference (2026-10-29) + the `callTimeoutSeconds` the host sets and the one shared `OkHttpClient` built from it, pushed to every provider (2026-10-31) |
+| `panels/HistoryMarker` | Where a chat's history starts when Send history is ticked (2026-11-27): a count on the chat's property bag (`history-start`), and the `Human:` / `Assistant:` wire text from it on; pure, `HistoryMarkerTest` |
 | `ModelFilter` | The model-filter grammar: two `TokenMatcher`s (include / `!`exclude) over a typed pattern list, falling back to the built-in non-chat markers; the conversation combo's `Matcher` since 2026-10-28, no session state |
+| `SpeechInput` | Speech to text for the chat's microphone (2026-11-27), over io-xlogistx's `xlogistx-s2t`: whether the platform has an engine, the model as a file or a URL downloaded once, one listening session; Swing-free |
 | `AIAPIProvider` | The `AIProvider` implementation over `io.xlogistx.api.ai.AIAPI` (+ inner `ModelCatalog`) |
 | `AssistantCallback` | `ConsumerCallback<NVGenericMap>` — payload → `AIResponse` (stamped with the model and, since 2026-10-27, the provider id the request went to), persist, hop to the EDT |
 | `AssistantMDDecoder` | Provider payload → renderable markdown (see §10.1) |

@@ -73,6 +73,21 @@ public class AssistantContext {
      */
     private volatile OkHttpClient httpClient = buildHttpClient(DEFAULT_CALL_TIMEOUT_SECONDS);
 
+    /**
+     * Speech to text for the chat's microphone (2026-11-27). The host hands in the one it keeps
+     * for the life of the application ({@link #setSpeech}), so a rebuilt set of pages does not
+     * load the model a second time; a context built on its own gets its own.
+     */
+    private volatile SpeechInput speech = new SpeechInput();
+
+    public SpeechInput getSpeech() {
+        return speech;
+    }
+
+    public void setSpeech(SpeechInput speech) {
+        if (speech != null) this.speech = speech;
+    }
+
     public AssistantContext(AICredentialSource credentials, AIRepository repository) {
         this.credentials = credentials;
         this.repository = repository;

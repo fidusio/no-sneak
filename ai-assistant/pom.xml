@@ -18,6 +18,11 @@
             <groupId>io.xlogistx</groupId>
             <artifactId>xlogistx-gui-audio</artifactId>
         </dependency>
+        <!-- offline speech-to-text for the chat's microphone (2026-11-27); Windows x86-64 only today -->
+        <dependency>
+            <groupId>io.xlogistx</groupId>
+            <artifactId>xlogistx-s2t</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>

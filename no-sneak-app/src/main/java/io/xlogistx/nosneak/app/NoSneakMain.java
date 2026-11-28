@@ -28,7 +28,7 @@ import java.io.IOException;
 
 public class NoSneakMain {
 
-    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.0.7");
+    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.0.8");
     /** The H2 database name inside the installation directory; see {@link NoSneakStore}. */
     public static final String dbName = NoSneakStore.DB_NAME;
 
@@ -145,6 +145,7 @@ public class NoSneakMain {
                 @Override
                 public void windowClosing(WindowEvent e) {
                     if (ctx != null) {
+                        ctx.speech().close(); // the microphone and the loaded speech model
                         ctx.session().closeNio();
                         ctx.session().logout(); // ends the Shiro subject before the store goes
                     }

@@ -66,6 +66,10 @@ public class AppShell extends JPanel {
         AssistantContext assistantContext = new AssistantContext(new SessionAICredentialSource(ctx.session()), new AssistantStorage(ctx.session()));
         // the reply timeout of the Settings page, kept per installation (2026-10-31)
         assistantContext.setCallTimeoutSeconds(AppPrefs.aiTimeoutSeconds());
+        // the chat's microphone (2026-11-27): the application's one speech engine, on the model the
+        // Settings page stored; nothing is downloaded here, a model not on disk leaves it unset
+        assistantContext.setSpeech(ctx.speech());
+        ctx.speech().use(AppPrefs.speechModel());
         assistantPanel = new AssistantPanel(assistantContext);
         subjectPanel = new SubjectPanel(ctx);
         subjectPanel.setOnAssistantTimeoutChange(assistantContext::setCallTimeoutSeconds);

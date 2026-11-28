@@ -1,5 +1,6 @@
 package io.xlogistx.nosneak.app.ui.utility;
 
+import io.xlogistx.nosneak.ai.assistant.SpeechInput;
 import io.xlogistx.nosneak.app.NSAppUtil;
 import io.xlogistx.shiro.ds.ShiroDSDomainSecurityManager;
 
@@ -14,6 +15,11 @@ public class AppContext {
     private final Session session;
     private Navigator navigator;
     private Consumer<NSAppUtil.Theme> themeSwitcher = _ -> {};
+    /**
+     * Speech to text for the chat's microphone (2026-11-27), one for the life of the application:
+     * the pages are rebuilt on a theme switch, the loaded model is not.
+     */
+    private final SpeechInput speech = new SpeechInput();
 
     public AppContext(ShiroDSDomainSecurityManager domainSecurityManager) {
         session = new Session(domainSecurityManager);
@@ -24,6 +30,11 @@ public class AppContext {
      */
     public Session session() {
         return session;
+    }
+
+    /** @return the application's speech to text; the frame closes it on exit. */
+    public SpeechInput speech() {
+        return speech;
     }
 
     /**

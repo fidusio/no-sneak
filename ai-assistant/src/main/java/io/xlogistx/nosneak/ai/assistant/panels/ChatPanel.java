@@ -7,9 +7,14 @@ import io.xlogistx.nosneak.ai.assistant.AIAssistantUtil;
 import io.xlogistx.nosneak.ai.assistant.AssistantCallback;
 import io.xlogistx.nosneak.ai.assistant.AssistantContext;
 import io.xlogistx.nosneak.ai.assistant.ModelFilter;
+import io.xlogistx.nosneak.ai.assistant.SpeechInput;
 import io.xlogistx.nosneak.ai.assistant.AssistantMDDecoder;
 import io.xlogistx.nosneak.ai.assistant.AssistantUtil;
 import io.xlogistx.nosneak.ai.model.*;
+import io.xlogistx.s2t.S2TException;
+import io.xlogistx.s2t.SpeechToText;
+import io.xlogistx.s2t.Transcript;
+import io.xlogistx.s2t.TranscriptListener;
 import net.miginfocom.swing.MigLayout;
 import org.zoxweb.server.io.UByteArrayInputStream;
 import org.zoxweb.shared.security.AccessSecurityException;
@@ -85,6 +90,38 @@ public class ChatPanel extends JPanel {
     /** The clear X's component name: {@code AIAssistantUtil.Composer.CLEAR}. */
     public static final String CLEAR_PROMPT = AIAssistantUtil.Composer.CLEAR.getName();
     private JButton attachSkillButton;
+    /** History marker controls (2026-11-27): the next prompt starts a fresh context; the marker and the tick are taken off. */
+    private JButton startHistoryHere, clearHistory;
+    /**
+     * The chat the transcript was last drawn for. A chat that is opened with a saved history
+     * marker gets <i>Send history</i> ticked (2026-11-27, the maintainer after a restart: "it
+     * still shows that the history is coming from 5 or 6 prompts before, but it's not active …
+     * it's kind of misleading"): what the rule in the transcript says is what is sent.
+     */
+    private AIChat drawnChat;
+    /**
+     * Dictation (2026-11-27): the microphone at the right end of the input box. A click starts
+     * listening, a second click stops and the text lands in the prompt; hidden where the
+     * platform has no speech engine ({@link SpeechInput#isSupported()}).
+     */
+    private JButton micButton;
+    /** The microphone's component name: {@code AIAssistantUtil.Composer.MIC}. */
+    public static final String MIC = AIAssistantUtil.Composer.MIC.getName();
+    /** The line under the input box that says what the microphone is doing; hidden while it has nothing to say. */
+    private JLabel speechStatus;
+    private Icon micIcon, micStopIcon;
+    /** The utterance the callbacks belong to: one from a cancelled or reset utterance is ignored. */
+    private int speechRun;
+    /** True while {@link #speechStatus} shows progress (loading, listening, transcribing), which the next idle state clears. */
+    private boolean speechProgress;
+    /** True from the microphone's click until its utterance has ended (text, silence, failure or reset). */
+    private boolean speechActive;
+    /**
+     * Send was pressed while dictating (2026-11-27; the maintainer: "if I click send and it is
+     * recording, you stop recording, you transcribe, and you do the send automatically"): the
+     * utterance is stopped and the send runs once its text is in the prompt.
+     */
+    private boolean sendAfterDictation;
     private final List<AISkill> pendingSkills = new ArrayList<>();
 
     /**
@@ -482,14 +519,38 @@ public class ChatPanel extends JPanel {
         JLabel modelLabel = GUIUtil.applyProp(new JLabel(), AIAssistantUtil.ChatPage.MODEL);
         modelLabel.setForeground(UITokens.muted());
         // the two boxes follow the Model box, on the left (2026-11-14); they were at the right end
-        options = new JPanel(new MigLayout("insets 0, gapx 8", "[][][][][][]push"));
+        // since 2026-11-27 the boxes have a line of their own with the history marker's two
+        // buttons: Send history, Start history here, Clear history, Auto-copy code
+        startHistoryHere = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/flag.svg", 16)), AIAssistantUtil.ChatPage.HISTORY_START_HERE);
+        clearHistory = GUIUtil.applyProp(new JButton(new IconUtil.CancelIcon(16)), AIAssistantUtil.ChatPage.HISTORY_CLEAR);
+        for (JButton b : new JButton[]{startHistoryHere, clearHistory}) b.putClientProperty("JButton.buttonType", "toolBarButton");
+        startHistoryHere.addActionListener(_ -> {
+            AIChat chat = ctx.currentChat();
+            if (chat != null) markHistory(chat.getMessages().size());
+        });
+        clearHistory.addActionListener(_ -> {
+            sendFullHistory.setSelected(false);
+            markHistory(0);
+        });
+        // the rule in the transcript says whether the marker is in use, so it follows the box
+        sendFullHistory.addActionListener(_ -> {
+            if (HistoryMarker.isSet(ctx.currentChat())) redrawKeepingScroll(false);
+            else syncHistoryControls();
+        });
+        JPanel historyRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 8, 2));
+        historyRow.setOpaque(false);
+        historyRow.add(sendFullHistory);
+        historyRow.add(startHistoryHere);
+        historyRow.add(clearHistory);
+        historyRow.add(autoCopyCode);
+
+        options = new JPanel(new MigLayout("insets 0, gapx 8, gapy 4, wrap 4", "[][][][]push"));
         options.setOpaque(false);
         options.add(providerLabel);
         options.add(providerSelector, "wmin 160");
         options.add(modelLabel);
         options.add(modelSelector, "wmin 320");
-        options.add(sendFullHistory);
-        options.add(autoCopyCode);
+        options.add(historyRow, "span, growx, wmin 0, pad 0 -8 0 0");
 
         transcriptScroll = new JScrollPane(transcript,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -553,9 +614,25 @@ public class ChatPanel extends JPanel {
         clearButton.setVisible(false);
         clearButton.addActionListener(_ -> clearComposer());
 
+        // the microphone beside it (2026-11-27), only where the platform has a speech engine
+        micIcon = IconUtil.svgIcon("io/xlogistx/gui/icons/mic.svg", 16);
+        micStopIcon = IconUtil.svgIcon("io/xlogistx/gui/icons/stop.svg", 16, UITokens.danger());
+        micButton = GUIUtil.applyProp(new JButton(micIcon), AIAssistantUtil.Composer.MIC);
+        micButton.putClientProperty("JButton.buttonType", "toolBarButton");
+        micButton.setFocusable(false);
+        micButton.setMargin(new Insets(0, 0, 0, 0));
+        micButton.setPreferredSize(new Dimension(28, 28));
+        micButton.setVisible(ctx.getSpeech().isSupported());
+        micButton.addActionListener(_ -> onMic());
+
+        JPanel inputActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        inputActions.setOpaque(false);
+        inputActions.add(clearButton);
+        inputActions.add(micButton);
+
         JPanel clearHolder = new JPanel(new BorderLayout());
         clearHolder.setOpaque(false);
-        clearHolder.add(clearButton, BorderLayout.NORTH);
+        clearHolder.add(inputActions, BorderLayout.NORTH);
 
         JPanel inputBox = new JPanel(new BorderLayout(4, 0));
         inputBox.setBackground(composer.getBackground());
@@ -584,6 +661,10 @@ public class ChatPanel extends JPanel {
         pendingChips.setVisible(false);
         pendingChips.onRemove(this::dropPendingChip);
         composerBar.add(pendingChips, BorderLayout.NORTH);
+        // what the microphone is doing, under the input box; hidden while it has nothing to say
+        speechStatus = GUIUtil.applyProp(new JLabel(), AIAssistantUtil.Composer.SPEECH_STATUS);
+        speechStatus.setVisible(false);
+        composerBar.add(speechStatus, BorderLayout.SOUTH);
 
         composer.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e) {
@@ -617,6 +698,205 @@ public class ChatPanel extends JPanel {
         composer.requestFocusInWindow();
     }
 
+    /**
+     * The microphone was clicked (2026-11-27). Listening: stop, and the text follows. Idle: start
+     * an utterance off the event thread, since the first one loads the model. Every callback of
+     * the engine hops to the event thread and is dropped when it belongs to an older utterance.
+     */
+    private void onMic() {
+        SpeechInput speech = ctx.getSpeech();
+        if (speech.state() == SpeechToText.State.LISTENING) {
+            speech.stop();
+            return;
+        }
+        if (speech.model() == null) {
+            speechNote(AIAssistantUtil.Composer.SPEECH_NO_MODEL.getDisplayName(), true, false);
+            return;
+        }
+        final int run = ++speechRun;
+        speechActive = true;
+        sendAfterDictation = false;
+        micButton.setEnabled(false);
+        speechNote(AIAssistantUtil.Composer.SPEECH_LOADING.getDisplayName(), false, true);
+        TranscriptListener listener = new TranscriptListener() {
+            @Override
+            public void onTranscript(Transcript t) {
+                SwingUtilities.invokeLater(() -> speechDone(run, t.text(), null));
+            }
+
+            @Override
+            public void onError(S2TException error) {
+                SwingUtilities.invokeLater(() -> speechDone(run, null, error));
+            }
+
+            @Override
+            public void onStateChange(SpeechToText.State state) {
+                SwingUtilities.invokeLater(() -> speechState(run, state));
+            }
+        };
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                speech.start(listener);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    speechState(run, speech.state());
+                } catch (java.util.concurrent.ExecutionException e) {
+                    speechDone(run, null, e.getCause());
+                } catch (InterruptedException | java.util.concurrent.CancellationException e) {
+                    speechDone(run, null, e);
+                }
+            }
+        }.execute();
+    }
+
+    /** The microphone follows the session: a stop icon while listening, off while the engine works, itself again when idle. */
+    private void speechState(int run, SpeechToText.State state) {
+        if (run != speechRun) return;
+        switch (state) {
+            case LISTENING -> {
+                micButton.setIcon(micStopIcon);
+                micButton.setToolTipText(AIAssistantUtil.Composer.MIC_STOP.getDescription());
+                micButton.setEnabled(true);
+                speechNote(AIAssistantUtil.Composer.SPEECH_LISTENING.getDisplayName(), false, true);
+                // Send was pressed while the model was still loading: nothing to wait for
+                if (sendAfterDictation) ctx.getSpeech().stop();
+            }
+            case TRANSCRIBING -> {
+                micIdle(false);
+                speechNote(AIAssistantUtil.Composer.SPEECH_TRANSCRIBING.getDisplayName(), false, true);
+            }
+            default -> {
+                micIdle(true);
+                if (speechProgress) speechNote(null, false, false);
+            }
+        }
+    }
+
+    /** An utterance ended: its text goes into the prompt, or the line under the input box says why there is none. */
+    private void speechDone(int run, String text, Throwable error) {
+        if (run != speechRun) return;
+        // a Send pressed while dictating runs now, with what was said in the prompt; a failed
+        // utterance sends nothing, so the reason is read first
+        boolean send = sendAfterDictation;
+        speechActive = false;
+        sendAfterDictation = false;
+        micIdle(true);
+        if (error != null) {
+            String reason = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
+            speechNote(AIAssistantUtil.Composer.SPEECH_FAILED.getDisplayName() + " " + reason, true, false);
+            return;
+        }
+        String said = SpeechInput.clean(text);
+        if (said.isEmpty()) {
+            speechNote(AIAssistantUtil.Composer.SPEECH_NOTHING.getDisplayName(), false, false);
+        } else {
+            speechNote(null, false, false);
+            insertDictation(said);
+        }
+        if (send) onSend();
+    }
+
+    private void micIdle(boolean enabled) {
+        micButton.setIcon(micIcon);
+        micButton.setToolTipText(AIAssistantUtil.Composer.MIC.getDescription());
+        micButton.setEnabled(enabled);
+    }
+
+    /** Sets or clears (null) the line under the input box. */
+    private void speechNote(String text, boolean failure, boolean progress) {
+        speechProgress = progress && text != null;
+        speechStatus.setText(text == null ? "" : text);
+        speechStatus.setForeground(failure ? UITokens.danger() : UITokens.muted());
+        speechStatus.setVisible(text != null);
+        speechStatus.getParent().revalidate();
+    }
+
+    /** Dictated text goes in at the caret like typing: a space before it when it follows a word, nothing sent. */
+    private void insertDictation(String text) {
+        String existing = composer.getText();
+        int caret = Math.max(0, Math.min(composer.getCaretPosition(), existing.length()));
+        boolean glue = caret > 0 && !Character.isWhitespace(existing.charAt(caret - 1));
+        String piece = glue ? " " + text : text;
+        composer.insert(piece, caret);
+        composer.setCaretPosition(caret + piece.length());
+        composer.requestFocusInWindow();
+    }
+
+    /** Sign-out or reset: an utterance in flight is discarded and its callbacks are ignored. */
+    private void cancelDictation() {
+        speechRun++;
+        speechActive = false;
+        sendAfterDictation = false;
+        ctx.getSpeech().cancel();
+        if (micButton != null) {
+            micIdle(true);
+            speechNote(null, false, false);
+        }
+    }
+
+    /**
+     * Puts the chat's history marker at message {@code start} (2026-11-27), or takes it off (0):
+     * the entry on the chat's property bag is set and saved, <i>Send history</i> is ticked when a
+     * marker is set (it does nothing without the tick), and the transcript is drawn again with
+     * the rule in its new place, at the scroll position it had.
+     */
+    private void markHistory(int start) {
+        AIChat chat = ctx.currentChat();
+        if (chat == null) return;
+        HistoryMarker.set(chat, start);
+        if (HistoryMarker.isSet(chat)) sendFullHistory.setSelected(true);
+        BackgroundTask.runCatching(this, null, () -> ctx.saveChat(chat), null);
+        redrawKeepingScroll(start >= chat.getMessages().size());
+    }
+
+    /** Draws the transcript again where it was scrolled to, or at its end. */
+    private void redrawKeepingScroll(boolean toEnd) {
+        int at = transcriptScroll.getVerticalScrollBar().getValue();
+        refreshPrompt();
+        // after the scroll-to-bottom each redrawn bubble queued
+        if (!toEnd) SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> transcriptScroll.getVerticalScrollBar().setValue(at)));
+    }
+
+    /** The rule in the transcript that shows where the history starts, with an X that removes the marker. */
+    private void addHistoryMarker() {
+        // unticked, the marker is kept but nothing before the new prompt is sent: the rule says so
+        JLabel label = GUIUtil.applyProp(new JLabel(), sendFullHistory.isSelected()
+                ? AIAssistantUtil.ChatPage.HISTORY_MARKER : AIAssistantUtil.ChatPage.HISTORY_MARKER_OFF);
+        label.setForeground(UITokens.muted());
+        JButton remove = GUIUtil.applyProp(new JButton(new IconUtil.CancelIcon(14)), AIAssistantUtil.ChatPage.HISTORY_MARKER_REMOVE);
+        remove.putClientProperty("JButton.buttonType", "toolBarButton");
+        remove.setFocusable(false);
+        remove.setMargin(new Insets(0, 0, 0, 0));
+        remove.addActionListener(_ -> markHistory(0));
+        JPanel row = new JPanel(new MigLayout("insets 0, gapx 8", "[grow,fill][][][grow,fill]"));
+        row.setOpaque(false);
+        row.add(new JSeparator());
+        row.add(label);
+        row.add(remove);
+        row.add(new JSeparator());
+        transcript.add(row, "growx, wmin 0");
+    }
+
+    /** The box says when a marker narrows it; Clear history is offered while there is a marker or a tick. */
+    private void syncHistoryControls() {
+        AIChat chat = ctx.currentChat();
+        boolean marker = HistoryMarker.isSet(chat);
+        GetNameDescriptionDisplay ref = marker ? AIAssistantUtil.ChatPage.SEND_HISTORY_FROM_MARKER : AIAssistantUtil.ChatPage.SEND_HISTORY;
+        sendFullHistory.setText(ref.getDisplayName());
+        sendFullHistory.setToolTipText(ref.getDescription());
+        if (startHistoryHere != null) {
+            startHistoryHere.setEnabled(chat != null && chat.getMessages().size() > 0
+                    && HistoryMarker.startOf(chat) < chat.getMessages().size());
+            clearHistory.setEnabled(marker || sendFullHistory.isSelected());
+        }
+    }
+
     private void refreshPrompt() {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(this::refreshPrompt);
@@ -624,24 +904,35 @@ public class ChatPanel extends JPanel {
         }
 
         AIChat chat = ctx.currentChat();
+        // a chat opened with a saved marker: Send history on, so the marker is in force
+        if (chat != drawnChat && HistoryMarker.isSet(chat)) sendFullHistory.setSelected(true);
+        drawnChat = chat;
         syncProviderSelector(chat);
         fillModels(ctx, modelSelector, chat != null ? chat.getProvider() : null, ALL_MODELS);
 
         transcript.removeAll();
         if (chat != null) {
             modelSelector.setSelectedItem(chat.getModel());
+            // the history marker (2026-11-27): a rule above the message the history starts from,
+            // or after the last one when the next prompt starts a fresh context
+            int start = HistoryMarker.startOf(chat);
+            int index = 0;
             for (NVEntity e : chat.getMessages().values()) {
                 AIMessage m = (AIMessage) e;
+                if (start > 0 && index == start) addHistoryMarker();
                 AIRequest req = m.getAIRequest();
                 if (req != null && req.getContent() != null) {
-                    addMessage(req.getContent(), true, null, null, null, null);
+                    addMessage(req.getContent(), true, null, null, null, null, index);
                     addAttachments(req);
                 }
                 AIResponse res = m.getAIResponse();
                 if (res != null && res.getContent() != null)
                     addMessage(res.getContent(), false, history.replyMeta(res), latencyOf(res), inTokensOf(res), outTokensOf(res));
+                index++;
             }
+            if (start > 0 && index == start) addHistoryMarker();
         }
+        syncHistoryControls();
         // removeAll took the conditional entries with it; put the still-pending ones back last
         pendingViews.clear();
         refreshPendingPanel();
@@ -735,6 +1026,13 @@ public class ChatPanel extends JPanel {
 
         if (sendButton == null || !sendButton.isEnabled()) return;
 
+        // dictating (2026-11-27): stop the microphone and send when its text has arrived
+        if (speechActive) {
+            sendAfterDictation = true;
+            if (ctx.getSpeech().state() == SpeechToText.State.LISTENING) ctx.getSpeech().stop();
+            return;
+        }
+
         final List<AISource> sources = new ArrayList<>(pendingSources);
         final List<AISource> imageSources = sources.stream().filter(AISource::isImage).toList();
         final List<AISource> textSources = sources.stream().filter(s -> !s.isImage()).toList();
@@ -780,7 +1078,7 @@ public class ChatPanel extends JPanel {
         // the pending entries become the sent turn: out with the conditional views, in with the
         // message and its attachments as part of the chat
         removePendingViews();
-        addMessage(text, true, null, null, null, null);
+        addMessage(text, true, null, null, null, null, chat.getMessages().size() - 1);
         addAttachments(sources);
 
         composer.setText("");
@@ -789,24 +1087,8 @@ public class ChatPanel extends JPanel {
         StringBuilder sb = new StringBuilder();
 
         if (sendFullHistory.isSelected()) {
-
-            for (NVEntity e : chat.getMessages().values()) {
-                AIMessage m = (AIMessage) e;
-                AIRequest req = m.getAIRequest();
-                AIResponse res = m.getAIResponse();
-                if (req != null && req.getContent() != null) {
-                    sb.append("Human: ").append(req.getContent()).append("\n\n");
-                    // an earlier turn's text attachments are part of the chat and go with it;
-                    // the current turn's (m == msg) travel in the source block below instead
-                    if (m != msg) {
-                        String past = SourceSupport.block(textSourcesOf(req));
-                        if (!past.isEmpty()) sb.append(past).append("\n\n");
-                    }
-                }
-                if (res != null && res.getContent() != null)
-                    sb.append("Assistant: ").append(res.getContent()).append("\n\n");
-            }
-            sb.append("Assistant:");
+            // from the history marker on (2026-11-27), the whole conversation without one
+            sb.append(HistoryMarker.wire(chat, msg, HistoryMarker.startOf(chat)));
         } else {
             sb.append(text);
         }
@@ -962,6 +1244,12 @@ public class ChatPanel extends JPanel {
 
     /** @param who the reply's {@code provider · model} line ({@link ChatHistoryModel#replyMeta}); null for a user bubble */
     private void addMessage(String response, boolean user, String who, Integer latency, Integer inTokens, Integer outTokens) {
+        addMessage(response, user, who, latency, inTokens, outTokens, -1);
+    }
+
+    /** @param index the message's place in the chat, for a prompt that can carry the history marker; -1 for none */
+    private void addMessage(String response, boolean user, String who, Integer latency, Integer inTokens, Integer outTokens, int index) {
+        final boolean marked = user && index > 0 && index == HistoryMarker.startOf(ctx.currentChat());
         Map<String, Runnable> saveAs = null;
         if (!user && !saveTargets.isEmpty()) {
             saveAs = new LinkedHashMap<>();
@@ -983,7 +1271,9 @@ public class ChatPanel extends JPanel {
                 user ? null : () -> {
                     if (onSaveAsSkill != null) onSaveAsSkill.accept(response);
                 }, saveAs,
-                user ? () -> insertIntoComposer(response) : null);
+                user ? () -> insertIntoComposer(response) : null,
+                // the first prompt carries no flag: history from it on is the whole conversation
+                user && index > 0 ? () -> markHistory(marked ? 0 : index) : null, marked);
         String cons = user
                 ? "wmin 0, wmax 60%, alignx trailing"
                 : "growx, wmin 0, wmax 92%, alignx leading";
@@ -1566,6 +1856,7 @@ public class ChatPanel extends JPanel {
         pendingSkills.clear();
         tickedAreas.clear();
         clearPendingSources();
+        cancelDictation();
         composer.setText("");
         history.reset();
         returnToConversation = false;

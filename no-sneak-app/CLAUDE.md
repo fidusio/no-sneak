@@ -494,6 +494,27 @@ value, reports a change in seconds, keeps the bounds and the step, and an out-of
 value is clamped before the spinner sees it (`AppPrefs.clampAiTimeout`); with `-Drender.dir`
 the test paints the block to `settings-assistant.png`. The OS preferences are never written by a test.
 
+**Speech model (2026-11-27;** the maintainer, on the chat's microphone: "inside the setting the
+user has to point to the model. The model could be URL or a file. If it's a file, you just
+load it. If it's URL, you download it and put it somewhere where the application is"**).** The
+Assistant block has a second part under the reply timeout (`addSpeechRows`): a note, a
+**Speech model** field (a file path or a URL, 372 px), **Choose file** and **Apply**, and a
+wrapped status line. Apply (also Enter in the field, and a picked file) runs
+`SpeechInput.prepare` on a `SwingWorker`: a file must exist and is used where it is; a URL is
+downloaded once into `~/.xlogistx/s2t/models` (the folder beside the one the speech module
+unpacks its DLLs into), the line reading *Downloading… 43 of 141 MB*. Only a source that
+worked is stored (`AppPrefs.speechModel`, per installation; blank forgets it) and the line
+then reads *Ready: ggml-base.en.bin (141 MB)*, the full path in its tooltip; a refusal is
+shown in the danger colour and nothing is stored. **Where the platform has no speech engine the
+rows are not built at all** (the maintainer: "it is also hidden in the setting as well");
+the block is then the reply timeout alone. `AppContext.speech()` is the application's one `SpeechInput`:
+`AppShell` hands it to the assistant's context and calls `use(AppPrefs.speechModel())` (no
+download at start-up; a URL whose file is gone reads *Not on disk yet: Apply fetches it*),
+and `AppFrame.windowClosing` closes it. `assistantBlock(seconds, onChange)` still builds the
+block without these rows; the five-argument factory adds them. `SettingsSpeechModelTest` (3):
+Apply with a file and with a missing one, the stored source and the absent rows, and with
+`-Drender.dir` the block in both themes. Constants: `SettingsPage.SPEECH_*`.
+
 The **Profile** screen is itself a nested `CardStack` (`profileCards`, built by
 `buildProfileArea`, a 480 px column like the Settings blocks) with a **profile** card and an
 **editAddress** detail card. Re-laid out on 2026-10-27 in the Settings page's shape. The same day

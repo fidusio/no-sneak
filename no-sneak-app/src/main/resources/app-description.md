@@ -108,7 +108,11 @@ option, filter segment and tab carries the same kind of tooltip.
     anywhere, `gpt*` is a pattern, `!mini` excludes, `*` shows everything the provider
     discovered, audio and embedding models included);
   - **Send history** sends the whole conversation with each message, unticked only the new
-    message goes; **Auto-copy code** puts the fenced code of every reply on the clipboard;
+    message goes. To leave old turns out, set a **marker**: the flag icon on one of your
+    prompts sends the history from that prompt on, and a line in the conversation shows where;
+    **Start history here** puts the marker after the last message, so the next prompt starts
+    fresh; **Clear history** removes the marker and unticks the box in one click. Nothing is
+    deleted from the chat. **Auto-copy code** puts the fenced code of every reply on the clipboard;
   - the **+** button attaches to the next message: skills (an *md* skill goes with the message,
     a *prompt* skill is pasted into the composer), images from disk, and the **capture areas**
     to shoot when you press Send; what is attached shows as chips above the input box, each
@@ -117,6 +121,12 @@ option, filter segment and tab carries the same kind of tooltip.
     until it is sent;
   - the **copy icon** on a past prompt puts its text back in the composer to send it again,
     the **×** inside the input box empties the prompt;
+  - the **microphone** inside the input box dictates the prompt (Windows only for now): click it,
+    speak, click it again, and what you said is put in the prompt for you to review and send.
+    Or press **Send** while it is still listening: it stops, the text is added and the message
+    goes in one step.
+    It runs on this machine, nothing you say is sent anywhere; it needs a speech model, set
+    once under *Settings*;
   - every reply has *Copy*, a *PDF* button, **Save as skill** and **Save as probe**;
     **Chat as PDF** in the head prints the whole conversation, attachments included;
   - **Edit** renames the chat or rebinds its provider and model; **All chats** returns to the
@@ -145,7 +155,10 @@ option, filter segment and tab carries the same kind of tooltip.
   later.
 - **Settings** — *Appearance* picks the theme (Light or Dark; it applies at once and
   reloads the pages, so finish a scan first) and the text size of the controls (applies at once,
-  Reset returns to the usual 13 points); both are kept for this installation. *Sync* refreshes the MAC vendor list (the Wireshark manufacturer file,
+  Reset returns to the usual 13 points); both are kept for this installation. *Assistant* holds
+  the reply timeout and the **speech model** the chat's microphone uses: a whisper model file
+  (ggml) given as a file on this machine or as a URL, which is downloaded once; *Apply* checks or
+  fetches it (shown on Windows only, like the microphone). *Sync* refreshes the MAC vendor list (the Wireshark manufacturer file,
   downloaded once at the first sign-in; the status bar shows its state); *Backup* writes the
   whole store to a zip archive and *Restore* reads one back — a backup carries your scan
   reports, which describe your network's layout, so keep it as safe as the store.

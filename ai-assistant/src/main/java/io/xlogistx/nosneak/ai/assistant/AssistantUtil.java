@@ -71,9 +71,24 @@ public class AssistantUtil {
     public static JComponent chatBubble(String markdown, String who, boolean user, Integer latency,
                                         Integer inTokens, Integer outTokens, Runnable onSaveAsSkill,
                                         Map<String, Runnable> saveAs, Runnable onReuse) {
+        return chatBubble(markdown, who, user, latency, inTokens, outTokens, onSaveAsSkill, saveAs, onReuse, null, false);
+    }
+
+    /**
+     * @param onMark what a click on the user bubble's flag icon does (2026-11-27): the host puts
+     *               the chat's history marker on this message, or takes it off when
+     *               {@code marked}. User bubbles only; null = no icon. The button is named
+     *               {@code ChatBubble.MARK} or, on the marked message, {@code ChatBubble.UNMARK}.
+     * @param marked this message is where the history starts
+     */
+    public static JComponent chatBubble(String markdown, String who, boolean user, Integer latency,
+                                        Integer inTokens, Integer outTokens, Runnable onSaveAsSkill,
+                                        Map<String, Runnable> saveAs, Runnable onReuse,
+                                        Runnable onMark, boolean marked) {
 
         boolean targets = !user && saveAs != null && !saveAs.isEmpty();
         boolean reuse = user && onReuse != null && markdown != null;
+        boolean mark = user && onMark != null && markdown != null;
         MDViewerPanel mdViewerPanel = new MDViewerPanel();
         mdViewerPanel.setMarkdown(markdown);
 
@@ -92,7 +107,7 @@ public class AssistantUtil {
         Bubble bubble = new Bubble(bg);
         bubble.add(pane, BorderLayout.CENTER);
         String detail = user ? null : detailLine(who, latency, inTokens, outTokens);
-        if (detail != null || (!user && onSaveAsSkill != null) || targets || reuse) {
+        if (detail != null || (!user && onSaveAsSkill != null) || targets || reuse || mark) {
             JPanel south = new JPanel(new FlowLayout(user ? FlowLayout.RIGHT : FlowLayout.LEFT, 8, 0));
             south.setOpaque(false);
             south.setBorder(BorderFactory.createEmptyBorder(0, 12, 6, 12));
@@ -133,6 +148,17 @@ public class AssistantUtil {
                 reusePrompt.setFocusable(false);
                 reusePrompt.addActionListener(_ -> onReuse.run());
                 south.add(reusePrompt);
+            }
+            if (mark) {
+                JButton markHistory = GUIUtil.applyProp(
+                        new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/" + (marked ? "check" : "flag") + ".svg", 16, Color.WHITE)),
+                        marked ? AIAssistantUtil.ChatBubble.UNMARK : AIAssistantUtil.ChatBubble.MARK);
+                markHistory.putClientProperty("JButton.buttonType", "borderless");
+                markHistory.setOpaque(false);
+                markHistory.setContentAreaFilled(false);
+                markHistory.setFocusable(false);
+                markHistory.addActionListener(_ -> onMark.run());
+                south.add(markHistory);
             }
             if (!user && markdown != null) {
                 JButton copyMarkdown = GUIUtil.applyProp(new JButton(new IconUtil.CopyIcon(16)), AIAssistantUtil.ChatBubble.COPY);

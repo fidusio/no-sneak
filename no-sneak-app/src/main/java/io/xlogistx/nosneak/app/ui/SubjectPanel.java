@@ -6,6 +6,7 @@ import io.xlogistx.gui.GUIUtil;
 import io.xlogistx.gui.IconUtil;
 import io.xlogistx.gui.WrapLabel;
 import io.xlogistx.gui.*;
+import io.xlogistx.nosneak.ai.assistant.SpeechInput;
 import io.xlogistx.nosneak.app.NoSneakMain;
 import io.xlogistx.nosneak.app.ui.utility.*;
 import net.miginfocom.swing.MigLayout;
@@ -444,11 +445,123 @@ public class SubjectPanel extends JPanel {
         return assistantBlock(AppPrefs.aiTimeoutSeconds(), seconds -> {
             AppPrefs.aiTimeoutSeconds(seconds);
             onAssistantTimeoutChange.accept(seconds);
+        }, ctx.speech(), AppPrefs.speechModel(), AppPrefs::speechModel);
+    }
+
+    /** The block with the reply timeout alone, as it was before the speech model (2026-11-27). */
+    static JPanel assistantBlock(int seconds, IntConsumer onChange) {
+        return assistantBlock(seconds, onChange, null, null, null);
+    }
+
+    /** The speech model field's component name ({@link NSAppUtil.SettingsPage#SPEECH_MODEL}). */
+    static final String SPEECH_MODEL = NSAppUtil.SettingsPage.SPEECH_MODEL.getName();
+    /** The Apply button's component name ({@link NSAppUtil.SettingsPage#SPEECH_APPLY}). */
+    static final String SPEECH_APPLY = NSAppUtil.SettingsPage.SPEECH_APPLY.getName();
+    /** The speech status line's component name ({@link NSAppUtil.SettingsPage#SPEECH_STATUS}). */
+    static final String SPEECH_STATUS = NSAppUtil.SettingsPage.SPEECH_STATUS.getName();
+
+    /**
+     * The speech model rows of the Assistant block (2026-11-27; the maintainer: "inside the
+     * setting the user has to point to the model. The model could be URL or a file. If it's a
+     * file, you just load it. If it's URL, you download it and put it somewhere where the
+     * application is"): a field that takes a file path or a URL, <i>Choose file</i>, and
+     * <i>Apply</i>, which runs {@link SpeechInput#prepare} off the event thread (a file is
+     * checked, a URL downloaded once into the engine's models folder, with the progress on the
+     * status line) and stores the source only when that worked. Where the platform has no speech
+     * engine the rows are not built at all ({@link #assistantBlock}).
+     */
+    private static void addSpeechRows(JPanel panel, SpeechInput speech, String stored, Consumer<String> store) {
+        panel.add(blockNote(NSAppUtil.SettingsPage.SPEECH_NOTE), "growx 0, gaptop 8");
+
+        JTextField field = GUIUtil.applyProp(new JTextField(stored != null ? stored : ""), NSAppUtil.SettingsPage.SPEECH_MODEL);
+        JLabel label = GUIUtil.applyProp(new JLabel(), NSAppUtil.SettingsPage.SPEECH_MODEL_LABEL);
+        label.setLabelFor(field);
+        JPanel row = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
+        row.setOpaque(false);
+        row.add(label);
+        row.add(field, "width 372!");
+        panel.add(row, "growx 0");
+
+        JButton choose = GUIUtil.applyProp(new JButton(), NSAppUtil.SettingsPage.SPEECH_CHOOSE);
+        JButton apply = GUIUtil.applyProp(new JButton(), NSAppUtil.SettingsPage.SPEECH_APPLY);
+        WrapLabel status = GUIUtil.applyProp(new WrapLabel(" "), NSAppUtil.SettingsPage.SPEECH_STATUS);
+        status.setWrapWidth(480);
+        status.setForeground(UITokens.muted());
+        JPanel actions = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
+        actions.setOpaque(false);
+        actions.add(choose, "wmin pref");
+        actions.add(apply, "wmin pref");
+        panel.add(actions, "growx 0");
+        panel.add(status, "growx 0");
+
+        status.setText(speechStatusText(speech, stored));
+        status.setToolTipText(speech.model() != null ? speech.model().toString() : null);
+
+        Runnable run = () -> {
+            String source = field.getText().trim();
+            for (JComponent c : new JComponent[]{field, choose, apply}) c.setEnabled(false);
+            status.setForeground(UITokens.muted());
+            status.setText((SpeechInput.isURL(source) ? NSAppUtil.SettingsPage.SPEECH_DOWNLOADING
+                    : NSAppUtil.SettingsPage.SPEECH_CHECKING).getDisplayName());
+            new SwingWorker<java.nio.file.Path, Void>() {
+                private long shownMB = -1;
+
+                @Override
+                protected java.nio.file.Path doInBackground() throws Exception {
+                    return speech.prepare(source, (done, total) -> {
+                        long mb = done >> 20;
+                        if (mb == shownMB) return;
+                        shownMB = mb;
+                        String text = NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName() + " " + mb
+                                + (total > 0 ? " of " + (total >> 20) : "") + " MB";
+                        SwingUtilities.invokeLater(() -> status.setText(text));
+                    });
+                }
+
+                @Override
+                protected void done() {
+                    for (JComponent c : new JComponent[]{field, choose, apply}) c.setEnabled(true);
+                    try {
+                        get();
+                        store.accept(source);
+                        status.setForeground(UITokens.muted());
+                        status.setText(speechStatusText(speech, source));
+                        status.setToolTipText(speech.model() != null ? speech.model().toString() : null);
+                    } catch (Exception e) {
+                        Throwable cause = e instanceof java.util.concurrent.ExecutionException && e.getCause() != null ? e.getCause() : e;
+                        status.setForeground(UITokens.danger());
+                        status.setText(cause.getMessage() != null ? cause.getMessage() : cause.toString());
+                    }
+                }
+            }.execute();
+        };
+        apply.addActionListener(_ -> run.run());
+        field.addActionListener(_ -> run.run());
+        choose.addActionListener(_ -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle(NSAppUtil.SettingsPage.SPEECH_CHOOSE_DIALOG.getDisplayName());
+            chooser.setCurrentDirectory(AppPrefs.fileDirectory());
+            if (chooser.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) return;
+            File picked = chooser.getSelectedFile();
+            AppPrefs.fileDirectory(picked);
+            field.setText(picked.getAbsolutePath());
+            run.run();
         });
     }
 
+    /** The speech status line: the model in use (its file name; the tooltip has the folder) with its size, a stored source not on disk yet, or none. */
+    static String speechStatusText(SpeechInput speech, String source) {
+        java.nio.file.Path model = speech.model();
+        if (model != null) {
+            long mb = model.toFile().length() >> 20;
+            return NSAppUtil.SettingsPage.SPEECH_READY.getDisplayName() + " " + model.getFileName() + " (" + mb + " MB)";
+        }
+        return (source == null || source.isBlank() ? NSAppUtil.SettingsPage.SPEECH_NONE
+                : NSAppUtil.SettingsPage.SPEECH_MISSING).getDisplayName();
+    }
+
     /** The block itself, in the Sync block's shape; a factory so a test can build and paint it on its own. */
-    static JPanel assistantBlock(int seconds, IntConsumer onChange) {
+    static JPanel assistantBlock(int seconds, IntConsumer onChange, SpeechInput speech, String speechModel, Consumer<String> storeSpeechModel) {
         JPanel panel = new JPanel(new MigLayout("wrap 1, insets 12, gapy 6", "[grow,fill]"));
 
         panel.add(title(NSAppUtil.SettingsPage.ASSISTANT_TITLE));
@@ -471,6 +584,10 @@ public class SubjectPanel extends JPanel {
         row.add(spinner);
         row.add(GUIUtil.applyProp(new JLabel(), NSAppUtil.SettingsPage.REPLY_TIMEOUT_UNIT));
         panel.add(row, "growx 0");
+
+        // only where the platform has a speech engine: elsewhere there is no microphone in the
+        // chat, so no model to point at or download
+        if (speech != null && speech.isSupported()) addSpeechRows(panel, speech, speechModel, storeSpeechModel);
 
         return panel;
     }

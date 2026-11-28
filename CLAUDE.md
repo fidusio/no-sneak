@@ -270,6 +270,32 @@
 > options, what the engine already has (TTL in `xlogistx-net`, the capture open for the whole
 > scan), the passive SYN-ACK fingerprint idea and its cost at scan time, and the open
 > questions. No decision taken; nmap's active `-O` stays rejected.
+> **2026-11-27, uncommitted — dictation in the chat** ("add like a voice to speech inside the AI
+> chat … initially this is only for Windows"; then "inside the setting the user has to point to
+> the model. The model could be URL or a file"): a **microphone icon** in the chat's input box —
+> click, speak, click again, and the text lands in the prompt at the caret; nothing is sent by
+> itself. The engine is io-xlogistx's **`xlogistx-s2t`** (whisper.cpp through FFM, offline; a new
+> dependency of `ai-assistant`), so the audio never leaves the machine. The icon shows only where
+> the module has a native library (Windows x86-64 today; asked of `NativePlatforms`, not of
+> `os.name`), and so does the Settings row. **Settings → Assistant → Speech model** takes a file path (used in place) or a URL
+> (downloaded once into `~/.xlogistx/s2t/models`), kept in `AppPrefs`. `SpeechInput` in
+> `ai-assistant` holds the model and the one session; `AppContext.speech()` keeps it across a
+> theme switch and the frame closes it on exit (`ai-assistant/CLAUDE.md` → the dictation bullet;
+> `no-sneak-app/CLAUDE.md` → *SubjectPanel* → the Assistant block). gui-audio gained `mic.svg`:
+> install gui-audio and `xlogistx-s2t` from io-xlogistx first. **Send while listening** ("if I
+> click send and it is recording, you stop recording, you transcribe, and you do the send
+> automatically"): Send or Enter stops the microphone, waits for the text and sends, in one
+> step (`ChatPanel.sendAfterDictation`, `ChatPanelSendWhileDictatingTest`).
+> **Same day, uncommitted — a history marker in the chat** ("sometimes there's a lot of stuff in
+> the past that I'm not interested in … add a marker from where the history could be sent";
+> then "add like a clear history regardless"): with *Send history* ticked, the conversation goes
+> from the marker on instead of from the beginning. A **flag icon** on every prompt but the first
+> sets it there, a rule in the transcript (*History is sent from here*, with an X) shows it,
+> **Start history here** puts it after the last message, and **Clear history** takes off the
+> marker and the tick in one click. No message is deleted and the stored chat is unchanged; the
+> marker is the entry `history-start` on the chat's property bag, so no entity changed
+> (`HistoryMarker` in `ai-assistant`; `ai-assistant/CLAUDE.md` → the history marker bullet).
+> gui-audio gained `flag.svg`.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
