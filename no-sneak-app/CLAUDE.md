@@ -536,7 +536,10 @@ use, stored, and the list is refilled. What is stored is still one source string
 model's URL (it resolves to its file in the models folder) or a file's path. The download is a
 GET through OkHttp built by zoxweb's `OkHTTPCall.createOkHttpBuilder`, streamed to disk
 (`SpeechInput.download`); `OkHTTPCall.send` itself reads a whole response into memory, too much
-for a 466 MB model. The certificate check is never relaxed: where it fails the status says the
+for a 466 MB model. **Since 2026-11-29 the download is `OkHTTPCall.send` itself**: zoxweb-core's
+message config now takes an output stream and a `ProgressMonitor`, so the body is streamed to
+the `.part` file by the call; the monitor hears each chunk's size (a delta) and the Settings
+worker keeps the sum for its *N of M MB* line (`ai-assistant/CLAUDE.md` → the dictation bullet). The certificate check is never relaxed: where it fails the status says the
 host's certificate is not trusted and to use a browser and Choose file. **That is the case on the
 dev box with Avast's HTTPS scanning on** (its root is in the Windows store, not in Java's): the
 real download of `ggml-tiny.bin` (77,691,713 bytes, 2.8 s, then loaded by the engine) was done

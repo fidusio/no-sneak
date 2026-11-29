@@ -305,6 +305,15 @@
 > marker is the entry `history-start` on the chat's property bag, so no entity changed
 > (`HistoryMarker` in `ai-assistant`; `ai-assistant/CLAUDE.md` → the history marker bullet).
 > gui-audio gained `flag.svg`.
+> **2026-11-28/29, uncommitted — the speech model download runs on zoxweb-core's `OkHTTPCall`**
+> ("use a progress monitor class from zoxweb core", then "OkHTTPCall can take an external output
+> stream … and a progress monitor. I want you to use this inside the speech download"):
+> `SpeechInput.Progress` is deleted, and `SpeechInput.download` is an `HTTPMessageConfigInterface`
+> with the `.part` file as its output stream and the caller's `ProgressMonitor` attached, sent
+> with `OkHTTPCall.send`. The monitor hears deltas (each chunk's size) and the observers sum
+> them. Install zoxweb-core 2.4.1 from source first: the stream, the monitor, `ProgressMonitor`
+> and `OkHTTPCall` sending deltas are uncommitted there; see `ai-assistant/CLAUDE.md` → the
+> dictation bullet.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

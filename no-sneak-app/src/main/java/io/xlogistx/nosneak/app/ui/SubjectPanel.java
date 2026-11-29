@@ -619,10 +619,13 @@ public class SubjectPanel extends JPanel {
             if (fetching) status.setText(NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName());
             new SwingWorker<java.nio.file.Path, Void>() {
                 private long shownMB = -1;
+                /** Bytes so far: the monitor reports each chunk's size, the sum is kept here. */
+                private long done;
 
                 @Override
                 protected java.nio.file.Path doInBackground() throws Exception {
-                    return speech.prepare(source, (done, total) -> {
+                    return speech.prepare(source, (delta, total) -> {
+                        done += delta;
                         long mb = done >> 20;
                         if (mb == shownMB) return;
                         shownMB = mb;

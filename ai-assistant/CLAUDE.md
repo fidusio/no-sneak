@@ -430,6 +430,36 @@ has chosen to use.
 >   (60 s per read, redirects followed, SSL checks on), streamed to the `.part` file; a failed
 >   certificate check is reported in plain words and nothing is written. A four-argument
 >   constructor takes the catalog, for a test's local server.
+>   **The download's progress is zoxweb-core's `ProgressMonitor` (2026-11-28;** the maintainer:
+>   "use a progress monitor class from zoxweb core instead"**).** The module's own
+>   `SpeechInput.Progress` is deleted; `prepare(source, ProgressMonitor)` and `download` report
+>   through `org.zoxweb.shared.util.ProgressMonitor.update(long, long)`.
+>   **The download itself is zoxweb's `OkHTTPCall` since 2026-11-29** (the maintainer:
+>   "OkHTTPCall can take an external output stream to write the result to the output stream, and
+>   it also can take a progress monitor. I want you to use this inside the speech download, not
+>   what you wrote"): `download` builds an `HTTPMessageConfigInterface` (GET, certificate check
+>   on, `setHTTPErrorAsException(false)` so a refusal is worded here), attaches the `.part`
+>   file with `setOutputStream(out, false)` (the stream is opened and closed by `download`, so
+>   the file can be moved or deleted afterwards) and the monitor with `setProgressMonitor`,
+>   and runs `OkHTTPCall.send(client, config)`; the hand-written OkHttp request and copy loop
+>   are gone. The maintainer then dropped the client `download` built for itself
+>   (`createOkHttpBuilder`, 60 s per read): the call is `OkHTTPCall.send(config)`, on zoxweb's
+>   shared checked client (raised by the maintainer to 60 s to connect and per read the same
+>   day, `DEFAULT_TIMEOUT_60_SECOND`; no limit on the whole call), so
+>   nothing is built or shut down per download; the two lines are left commented out. The status check (anything but 200), the empty-body check and the
+>   stopped-short check (the `.part` file's size against the size the call announced) are
+>   unchanged. **The monitor hears deltas, as `ProgressMonitor` defines:** each call carries
+>   the bytes of one chunk (at most 8K) and the total, -1 when the server did not say, and
+>   **the observer keeps the sum** (the Settings page's worker for its *N of M MB* line;
+>   `SpeechInputTest` adds them up over a 200 KB body, many chunks, so a running sum would
+>   fail it). The maintainer, 2026-11-29: "OkHTTPCall to send deltas and sum them in the
+>   observers". The zoxweb-core source on this machine still sent the running sum that day
+>   (`monitor.update(totalRead, total)`), so `OkHTTPCall.sendRequest`, the javadoc of
+>   `setProgressMonitor` and `OkHTTPCallOutputStreamTest` (`progressMonitorReportsDeltas`,
+>   8/8) were changed there to deltas and the 2.4.1 jar reinstalled; the maintainer kept that
+>   change and set the rule: code against a `ProgressMonitor` works on deltas only, and
+>   nothing in zoxweb-core is changed without telling them first.
+>   All of it is uncommitted in zoxweb-core: install its 2.4.1 jar from source first.
 >   **Send while dictating (same day;** the maintainer: "it should not be like mechanical … if
 >   I click send and it is recording, you stop recording, you transcribe, and you do the send
 >   automatically"**).** `onSend` (the button and Enter) checks `speechActive` — true from the

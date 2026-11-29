@@ -1,15 +1,15 @@
 package io.xlogistx.nosneak.ai.assistant;
 
-import io.xlogistx.s2t.S2TConfig;
-import io.xlogistx.s2t.S2TException;
-import io.xlogistx.s2t.SpeechToText;
-import io.xlogistx.s2t.SpeechToTextFactory;
-import io.xlogistx.s2t.Transcript;
-import io.xlogistx.s2t.TranscriptListener;
+import io.xlogistx.s2t.*;
 import io.xlogistx.s2t.platform.NativePlatforms;
+import org.zoxweb.server.http.OkHTTPCall;
+import org.zoxweb.shared.http.HTTPMessageConfig;
+import org.zoxweb.shared.http.HTTPMessageConfigInterface;
+import org.zoxweb.shared.http.HTTPMethod;
+import org.zoxweb.shared.http.HTTPResponseData;
+import org.zoxweb.shared.util.ProgressMonitor;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.nio.file.Files;
@@ -19,14 +19,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Stream;
-
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-import okhttp3.ResponseBody;
-import org.zoxweb.server.http.OkHTTPCall;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * Speech to text for the chat's microphone (2026-11-27; the maintainer: "add like a voice to
@@ -56,11 +51,6 @@ public class SpeechInput implements AutoCloseable {
     public static final String LANGUAGE_ENGLISH = "en";
     /** The engine detects the language of each utterance; useful with a multilingual model. */
     public static final String LANGUAGE_AUTO = "auto";
-
-    /** Download progress: bytes so far and the total, -1 when the server did not say. */
-    public interface Progress {
-        void update(long done, long total);
-    }
 
     /**
      * A model the application knows where to fetch (2026-11-27; the maintainer gave the four
@@ -299,10 +289,14 @@ public class SpeechInput implements AutoCloseable {
      * {@link #modelsDir()} unless a file of its name is already there. A blank source unsets the
      * model. Blocking.
      *
+     * @param progress hears a download as zoxweb's {@link ProgressMonitor} defines it and
+     *                 {@code OkHTTPCall} reports it: the bytes written since the previous call (a
+     *                 delta the observer sums, not a running sum) and the download's size, -1
+     *                 when the server did not say; may be null
      * @return the model file, or null for a blank source
      * @throws IOException a missing file, a refused or failed download
      */
-    public Path prepare(String source, Progress progress) throws IOException {
+    public Path prepare(String source, ProgressMonitor progress) throws IOException {
         if (source == null || source.isBlank()) {
             use(null);
             return null;
@@ -320,36 +314,41 @@ public class SpeechInput implements AutoCloseable {
 
     /**
      * A plain GET of the URL, streamed into {@code target} through a {@code .part} file, so a
-     * broken download never reads as a model. The client is OkHttp built by zoxweb's
-     * {@code OkHTTPCall.createOkHttpBuilder} (redirects followed, SSL checks on, 60 s per read);
-     * the body goes to disk as it arrives, because {@code OkHTTPCall.send} reads a whole
-     * response into memory and the largest model is close to half a gigabyte.
+     * broken download never reads as a model. The call is zoxweb's {@code OkHTTPCall} over an
+     * {@code HTTPMessageConfigInterface} (2026-11-29; the maintainer: "OkHTTPCall can take an
+     * external output stream to write the result to … and it also can take a progress monitor. I
+     * want you to use this inside the speech download"): the {@code .part} file is the message's
+     * output stream, so the body goes to disk as it arrives and the largest model, close to half a
+     * gigabyte, is never held in memory, and the caller's monitor is the message's progress
+     * monitor. The call picks zoxweb's shared client for a checked connection (redirects
+     * followed, SSL checks on, 60 s to connect and per read), so no client is built or shut down
+     * here.
      */
-    static void download(URI uri, Path target, Progress progress) throws IOException {
+    static void download(URI uri, Path target, ProgressMonitor progress) throws IOException {
         Files.createDirectories(target.getParent());
         Path part = target.resolveSibling(target.getFileName() + ".part");
-        OkHttpClient client = OkHTTPCall.createOkHttpBuilder(null, true, null, 60, true, 0, 0).build();
+        //OkHttpClient client = OkHTTPCall.createOkHttpBuilder(null, true, null, 60, true, 0, 0).build();
         try {
-            Request request = new Request.Builder().url(uri.toString()).get().build();
-            try (Response response = client.newCall(request).execute()) {
-                if (response.code() != 200)
-                    throw new IOException("The server answered " + response.code() + " for " + uri);
-                ResponseBody body = response.body();
-                if (body == null) throw new IOException("The download from " + uri + " was empty");
-                long total = body.contentLength();
-                long done = 0;
-                try (InputStream in = body.byteStream(); OutputStream out = Files.newOutputStream(part)) {
-                    byte[] buffer = new byte[64 * 1024];
-                    for (int n; (n = in.read(buffer)) >= 0; ) {
-                        out.write(buffer, 0, n);
-                        done += n;
-                        if (progress != null) progress.update(done, total);
-                    }
-                }
-                if (done == 0) throw new IOException("The download from " + uri + " was empty");
-                if (total >= 0 && done != total)
-                    throw new IOException("The download from " + uri + " stopped at " + done + " of " + total + " bytes");
+            // the size the server announced, as the call reports it (-1 when it did not)
+            AtomicLong announced = new AtomicLong(-1);
+            HTTPResponseData response;
+            try (OutputStream out = Files.newOutputStream(part)) {
+                HTTPMessageConfigInterface get = HTTPMessageConfig.createAndInit(uri.toString(), null, HTTPMethod.GET);
+                // a refusal comes back as a response, to be worded here
+                get.setHTTPErrorAsException(false);
+                get.setOutputStream(out, false).setProgressMonitor((delta, total) -> {
+                    announced.set(total);
+                    if (progress != null) progress.update(delta, total);
+                });
+                response = OkHTTPCall.send(get);
             }
+            if (response == null) throw new IOException("Nothing was downloaded from " + uri);
+            if (response.getStatus() != 200)
+                throw new IOException("The server answered " + response.getStatus() + " for " + uri);
+            long done = Files.size(part);
+            if (done == 0) throw new IOException("The download from " + uri + " was empty");
+            if (announced.get() >= 0 && done != announced.get())
+                throw new IOException("The download from " + uri + " stopped at " + done + " of " + announced.get() + " bytes");
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
         } catch (javax.net.ssl.SSLException e) {
             // the certificate check is never relaxed; say what to do instead of the raw PKIX text
@@ -359,8 +358,8 @@ public class SpeechInput implements AutoCloseable {
             throw new IOException("Not a usable URL: " + uri, e);
         } finally {
             Files.deleteIfExists(part);
-            client.dispatcher().executorService().shutdown();
-            client.connectionPool().evictAll();
+//            client.dispatcher().executorService().shutdown();
+//            client.connectionPool().evictAll();
         }
     }
 
