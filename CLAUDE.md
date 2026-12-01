@@ -310,10 +310,21 @@
 > stream … and a progress monitor. I want you to use this inside the speech download"):
 > `SpeechInput.Progress` is deleted, and `SpeechInput.download` is an `HTTPMessageConfigInterface`
 > with the `.part` file as its output stream and the caller's `ProgressMonitor` attached, sent
-> with `OkHTTPCall.send`. The monitor hears deltas (each chunk's size) and the observers sum
-> them. Install zoxweb-core 2.4.1 from source first: the stream, the monitor, `ProgressMonitor`
-> and `OkHTTPCall` sending deltas are uncommitted there; see `ai-assistant/CLAUDE.md` → the
+> with `OkHTTPCall.send`. Since 2026-11-30 the monitor is `ProgressMonitor<Long>.update(current, max)`: it hears the
+> running sum of bytes and the size (-1 when unknown), the observers sum nothing (the earlier
+> deltas rule is gone). Install zoxweb-core 2.4.1 from source first: the stream, the monitor,
+> the generic `ProgressMonitor` and `OkHTTPCall` sending running sums are uncommitted there; see `ai-assistant/CLAUDE.md` → the
 > dictation bullet.
+> **2026-11-30, uncommitted — Open SSH on a scanned host** ("if one of the scans has an SSH
+> port open, I want to be able to run it using JSSH"): a host the scan found an SSH port on has
+> an **Open SSH** button in its detail pane (and a double-click on an SSH row); it opens
+> **JSSH**, the maintainer's SSH client (`sshclient` project, `io.xlogistx:jssh`, a new
+> dependency of `no-sneak-app`; install it from that project first), with its Connect dialog
+> filled with the host and the port the scan detected. The subject signs in there by hand:
+> NoSneak hands over no credential and starts no connection by itself. Hosts without SSH are
+> offered nothing; JSSH is closed on sign out and on exit (`no-sneak-app/CLAUDE.md` →
+> *ScanPanel* → *Open SSH*). **Tools → SSH** in the menu bar (a new Tools menu between View and
+> Help) opens JSSH with no host chosen, for a connection on the fly.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

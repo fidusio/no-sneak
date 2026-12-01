@@ -184,6 +184,10 @@ public class ScanPanel extends JPanel {
         this.resultView = new ScanResultView(ScanPanel::copyToClipboard, this::setSendToChat);
         this.storedView = new ScanResultView(ScanPanel::copyToClipboard, this::setSendToChat);
         this.storedView.onRerun(() -> rerunScan(selectedScan, false));
+        // a host with an SSH port opens in JSSH, on the port the scan found (2026-11-30); the
+        // subject signs in there, nothing of theirs is handed over
+        this.resultView.onOpenSsh(io.xlogistx.jssh.JSSHMain::open);
+        this.storedView.onOpenSsh(io.xlogistx.jssh.JSSHMain::open);
         // the form's Discovered hosts only box follows the hosts of the result on the page (2026-11-10)
         this.resultView.onReportChange(r -> form.setDiscoveredHosts(r != null ? r.discoveredTargets() : null));
 

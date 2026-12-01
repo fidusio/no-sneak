@@ -144,10 +144,10 @@ public class SpeechInputTest {
             SpeechInput speech = fake(models, true, "x");
             AtomicLong last = new AtomicLong(), total = new AtomicLong();
 
-            // a ProgressMonitor hears deltas and the observer keeps the sum; 200 KB is many of
-            // OkHTTPCall's 8K chunks, so a monitor fed running sums would end far above the length
-            Path model = speech.prepare(base + "tiny.bin", (delta, of) -> {
-                last.addAndGet(delta);
+            // a ProgressMonitor hears the running sum, nothing is added up here; 200 KB is many of
+            // OkHTTPCall's 8K chunks, so a monitor fed deltas would end far below the length
+            Path model = speech.prepare(base + "tiny.bin", (current, of) -> {
+                last.set(current);
                 total.set(of);
             });
             assertEquals(models.resolve("tiny.bin"), model);

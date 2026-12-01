@@ -52,6 +52,8 @@ public class MenuBarFactory {
     private JMenuBar menuBar;
     private JDialog about;
     private JDialog description;
+    /** What Tools → SSH runs: JSSH's window, no host chosen. A field so a test can record the click. */
+    Runnable sshLauncher = io.xlogistx.jssh.JSSHMain::open;
 
     public MenuBarFactory(AppContext ctx) {
         this.ctx = ctx;
@@ -91,6 +93,13 @@ public class MenuBarFactory {
         // view.addSeparator();
         // view.add(page(NSAppUtil.Screen.ACL));
 
+        // Tools → SSH (2026-11-30, "so we can start it directly … on the fly"): JSSH's window
+        // with no host chosen; a scanned host's Open SSH button is the other way in
+        JMenu tools = GUIUtil.applyProp(new JMenu(), NSAppUtil.MenuBar.TOOLS);
+        JMenuItem ssh = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.TOOLS_SSH);
+        ssh.addActionListener(_ -> sshLauncher.run());
+        tools.add(ssh);
+
         JMenuItem aboutItem = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.ABOUT);
         aboutItem.addActionListener(_ -> showAbout());
         JMenuItem appHelp = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.HELP_ITEM);
@@ -100,6 +109,7 @@ public class MenuBarFactory {
 
         menuBar.add(file);
         menuBar.add(view);
+        menuBar.add(tools);
         menuBar.add(help);
 
         return menuBar;

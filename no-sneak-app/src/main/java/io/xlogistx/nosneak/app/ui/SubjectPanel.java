@@ -18,7 +18,9 @@ import org.zoxweb.shared.security.APIKey;
 import org.zoxweb.shared.security.CredentialInfo;
 import org.zoxweb.shared.security.PrincipalIdentifier;
 import org.zoxweb.shared.security.SubjectAPIKey;
+import org.zoxweb.shared.util.Const;
 import org.zoxweb.shared.util.GetNameDescriptionDisplay;
+import org.zoxweb.shared.util.PercentConverter;
 import org.zoxweb.shared.util.NVGenericMap;
 import org.zoxweb.shared.util.NVPair;
 
@@ -618,19 +620,16 @@ public class SubjectPanel extends JPanel {
             boolean fetching = SpeechInput.isURL(source) && (local == null || !java.nio.file.Files.isRegularFile(local));
             if (fetching) status.setText(NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName());
             new SwingWorker<java.nio.file.Path, Void>() {
-                private long shownMB = -1;
-                /** Bytes so far: the monitor reports each chunk's size, the sum is kept here. */
-                private long done;
+                private String shown;
 
                 @Override
                 protected java.nio.file.Path doInBackground() throws Exception {
-                    return speech.prepare(source, (delta, total) -> {
-                        done += delta;
-                        long mb = done >> 20;
-                        if (mb == shownMB) return;
-                        shownMB = mb;
-                        String text = NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName() + " " + mb
-                                + (total > 0 ? " of " + (total >> 20) : "") + " MB";
+                    // the monitor reports the bytes so far for every chunk: the line is
+                    // refreshed only when what it says changes
+                    return speech.prepare(source, (current, total) -> {
+                        String text = speechDownloadText(current, total);
+                        if (text.equals(shown)) return;
+                        shown = text;
                         SwingUtilities.invokeLater(() -> status.setText(text));
                     });
                 }
@@ -682,12 +681,34 @@ public class SubjectPanel extends JPanel {
         });
     }
 
+    /** A byte count in the unit that fits it: bytes under 1 KB, whole KB under 1 MB, whole MB from there. */
+    static String sizeText(long bytes) {
+        if (bytes < Const.SizeInBytes.K.SIZE) return bytes + " B";
+        if (bytes < Const.SizeInBytes.M.SIZE) return bytes / Const.SizeInBytes.K.SIZE + " KB";
+        return bytes / Const.SizeInBytes.M.SIZE + " MB";
+    }
+
+    /**
+     * The status line of a download in progress: <i>Downloading… 37% of 141 MB</i> when the
+     * server announced the size, <i>Downloading… 512 KB</i> when it did not. A percentage and a
+     * size in its own unit, so a file of any size shows its progress (whole megabytes showed
+     * <i>0 of 0 MB</i> for anything under one).
+     *
+     * @param current the bytes written so far
+     * @param total   the download's size, not positive when unknown
+     */
+    static String speechDownloadText(long current, long total) {
+        String head = NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName() + " ";
+        return total > 0 ? head + new PercentConverter(0, total).iPercent(current) + "% of " + sizeText(total)
+                : head + sizeText(current);
+    }
+
     /** The speech status line: the model in use (its file name; the tooltip has the folder) with its size, a stored model not on disk, or none. */
     static String speechStatusText(SpeechInput speech, String source) {
         java.nio.file.Path model = speech.model();
         if (model != null) {
-            long mb = model.toFile().length() >> 20;
-            return NSAppUtil.SettingsPage.SPEECH_READY.getDisplayName() + " " + model.getFileName() + " (" + mb + " MB)";
+            return NSAppUtil.SettingsPage.SPEECH_READY.getDisplayName() + " " + model.getFileName()
+                    + " (" + sizeText(model.toFile().length()) + ")";
         }
         if (source == null || source.isBlank()) return NSAppUtil.SettingsPage.SPEECH_NONE.getDisplayName();
         return NSAppUtil.SettingsPage.SPEECH_MISSING.getDisplayName() + " " + speech.modelsDir();

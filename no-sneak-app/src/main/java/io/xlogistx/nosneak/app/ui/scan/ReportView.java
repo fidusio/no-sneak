@@ -53,6 +53,16 @@ public final class ReportView {
             return tls != null && !"NONE".equalsIgnoreCase(tls);
         }
 
+        /**
+         * An open TCP port the scan reports as {@code ssh} (2026-11-30): the name the ssh probe
+         * gave it on whatever port it answered, or the engine's well-known name for port 22 when
+         * nothing was probed. The ports an SSH session can be opened on.
+         */
+        public boolean isSsh() {
+            return isOpen() && (protocol == null || "tcp".equalsIgnoreCase(protocol))
+                    && service != null && "ssh".equalsIgnoreCase(service.trim());
+        }
+
         /** {@code 443/tcp}. */
         public String portLabel() {
             return port + "/" + (protocol != null ? protocol : "tcp");
@@ -97,6 +107,13 @@ public final class ReportView {
         public List<Port> tlsPorts() {
             List<Port> out = new ArrayList<>();
             for (Port p : ports) if (p.hasTls()) out.add(p);
+            return out;
+        }
+
+        /** The ports of this host an SSH session can be opened on, in report order; empty when it has none. */
+        public List<Port> sshPorts() {
+            List<Port> out = new ArrayList<>();
+            for (Port p : ports) if (p.isSsh()) out.add(p);
             return out;
         }
 

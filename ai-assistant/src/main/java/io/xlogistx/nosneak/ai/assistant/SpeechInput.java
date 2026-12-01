@@ -290,13 +290,13 @@ public class SpeechInput implements AutoCloseable {
      * model. Blocking.
      *
      * @param progress hears a download as zoxweb's {@link ProgressMonitor} defines it and
-     *                 {@code OkHTTPCall} reports it: the bytes written since the previous call (a
-     *                 delta the observer sums, not a running sum) and the download's size, -1
+     *                 {@code OkHTTPCall} reports it: the bytes written so far (a running sum, not
+     *                 a delta, so the observer adds nothing up) and the download's size, -1
      *                 when the server did not say; may be null
      * @return the model file, or null for a blank source
      * @throws IOException a missing file, a refused or failed download
      */
-    public Path prepare(String source, ProgressMonitor progress) throws IOException {
+    public Path prepare(String source, ProgressMonitor<Long> progress) throws IOException {
         if (source == null || source.isBlank()) {
             use(null);
             return null;
@@ -324,7 +324,7 @@ public class SpeechInput implements AutoCloseable {
      * followed, SSL checks on, 60 s to connect and per read), so no client is built or shut down
      * here.
      */
-    static void download(URI uri, Path target, ProgressMonitor progress) throws IOException {
+    static void download(URI uri, Path target, ProgressMonitor<Long> progress) throws IOException {
         Files.createDirectories(target.getParent());
         Path part = target.resolveSibling(target.getFileName() + ".part");
         //OkHttpClient client = OkHTTPCall.createOkHttpBuilder(null, true, null, 60, true, 0, 0).build();
@@ -336,9 +336,9 @@ public class SpeechInput implements AutoCloseable {
                 HTTPMessageConfigInterface get = HTTPMessageConfig.createAndInit(uri.toString(), null, HTTPMethod.GET);
                 // a refusal comes back as a response, to be worded here
                 get.setHTTPErrorAsException(false);
-                get.setOutputStream(out, false).setProgressMonitor((delta, total) -> {
+                get.setOutputStream(out, false).setProgressMonitor((current, total) -> {
                     announced.set(total);
-                    if (progress != null) progress.update(delta, total);
+                    if (progress != null) progress.update(current, total);
                 });
                 response = OkHTTPCall.send(get);
             }

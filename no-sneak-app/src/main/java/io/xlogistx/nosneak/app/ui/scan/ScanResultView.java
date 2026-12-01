@@ -159,6 +159,16 @@ public class ScanResultView extends JPanel {
         Tables.width(services, 2, 140);
         Tables.width(services, 3, 300);
         Tables.width(services, 4, 200);
+        // a double-click on an SSH row opens a session on that host and port (2026-11-30)
+        services.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                int row = services.rowAtPoint(e.getPoint());
+                if (e.getClickCount() != 2 || row < 0) return;
+                ServicesModel.Row r = servicesModel.at(services.convertRowIndexToModel(row));
+                openSsh(r.host(), r.port());
+            }
+        });
         JScrollPane servicesScroll = new JScrollPane(services);
         servicesScroll.setBorder(BorderFactory.createEmptyBorder());
         tab(tabs, NSAppUtil.ScanResultTab.SERVICES, servicesScroll);
@@ -290,7 +300,22 @@ public class ScanResultView extends JPanel {
             JLabel addr = GUIUtil.applyProp(new JLabel(h.address()), NSAppUtil.HostDetail.ADDRESS);
             addr.setFont(UITokens.mono(3f));
             addr.setFont(addr.getFont().deriveFont(Font.BOLD));
-            detail.add(addr);
+            // Open SSH follows the address, only on a host the scan found an SSH port on (2026-11-30)
+            List<ReportView.Port> sshPorts = h.sshPorts();
+            if (onOpenSsh != null && !sshPorts.isEmpty()) {
+                JPanel head = GUIUtil.applyProp(new JPanel(new MigLayout("insets 0, gapx 12", "[][]push")), NSAppUtil.HostDetail.HEAD);
+                head.setOpaque(false);
+                head.add(addr);
+                JButton ssh = GUIUtil.applyProp(new JButton(), NSAppUtil.HostDetail.SSH_OPEN);
+                ssh.addActionListener(_ -> {
+                    if (sshPorts.size() == 1) openSsh(h, sshPorts.get(0));
+                    else sshMenu(h, sshPorts).show(ssh, 0, ssh.getHeight());
+                });
+                head.add(ssh);
+                detail.add(head);
+            } else {
+                detail.add(addr);
+            }
             String sub = (h.hostname() != null ? h.hostname() + " · " : "") + h.openPorts().size() + " open ports"
                     + (h.latencyMs() >= 0 ? " · " + h.latencyMs() + " ms" : "");
             JLabel subLabel = GUIUtil.applyProp(new JLabel(sub), NSAppUtil.HostDetail.SUBTITLE);
@@ -316,6 +341,13 @@ public class ScanResultView extends JPanel {
             Tables.width(ports, 0, 80);
             Tables.width(ports, 1, 100);
             Tables.width(ports, 2, 200);
+            ports.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    int row = ports.rowAtPoint(e.getPoint());
+                    if (e.getClickCount() == 2 && row >= 0) openSsh(h, pm.at(ports.convertRowIndexToModel(row)));
+                }
+            });
             JPanel portsBox = new JPanel(new BorderLayout());
             portsBox.setOpaque(false);
             portsBox.add(ports.getTableHeader(), BorderLayout.NORTH);
@@ -371,6 +403,40 @@ public class ScanResultView extends JPanel {
         }
         detail.revalidate();
         detail.repaint();
+    }
+
+    // ---- SSH ----
+
+    private BiConsumer<String, Integer> onOpenSsh;
+
+    /**
+     * Gives the view something to open an SSH session with (2026-11-30): {@code launcher}
+     * receives the host's address and the port. With one, a host the scan found an SSH port on
+     * ({@link ReportView.Port#isSsh}) gets an <b>Open SSH</b> button after its address — a menu
+     * of the ports when it has several — and a double-click on an SSH row of the detail pane's
+     * Ports table or of the Services tab opens that port. Nothing is offered on a host without
+     * one. Null takes the button away.
+     */
+    public void onOpenSsh(BiConsumer<String, Integer> launcher) {
+        this.onOpenSsh = launcher;
+        showHost(selectedHost());
+    }
+
+    /** Hands the launcher the host and the port, when the port is an SSH one; anything else is ignored. */
+    void openSsh(ReportView.Host h, ReportView.Port p) {
+        if (onOpenSsh == null || h == null || p == null || !p.isSsh()) return;
+        onOpenSsh.accept(h.address(), p.port());
+    }
+
+    /** One item per SSH port of the host, {@code 22/tcp}, each opening that port. */
+    JPopupMenu sshMenu(ReportView.Host h, List<ReportView.Port> sshPorts) {
+        JPopupMenu menu = GUIUtil.applyProp(new JPopupMenu(), NSAppUtil.HostDetail.SSH_MENU);
+        for (ReportView.Port p : sshPorts) {
+            JMenuItem item = new JMenuItem(p.portLabel());
+            item.addActionListener(_ -> openSsh(h, p));
+            menu.add(item);
+        }
+        return menu;
     }
 
     private static String cert(ReportView.Port p) {
@@ -493,6 +559,10 @@ public class ScanResultView extends JPanel {
             fireTableDataChanged();
         }
 
+        Row at(int row) {
+            return rows.get(row);
+        }
+
         public int getRowCount() {
             return rows.size();
         }
@@ -523,6 +593,10 @@ public class ScanResultView extends JPanel {
 
         PortsModel(List<ReportView.Port> rows) {
             this.rows = rows;
+        }
+
+        ReportView.Port at(int row) {
+            return rows.get(row);
         }
 
         public int getRowCount() {

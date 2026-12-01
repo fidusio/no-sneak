@@ -168,6 +168,23 @@ class SettingsSpeechModelTest {
     }
 
     @Test
+    void theDownloadLineShowsProgressForAFileOfAnySize() {
+        String head = NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName() + " ";
+        // under a megabyte: whole megabytes said "0 of 0 MB" from start to end
+        assertEquals(head + "0% of 500 KB", SubjectPanel.speechDownloadText(0, 512_000));
+        assertEquals(head + "50% of 500 KB", SubjectPanel.speechDownloadText(256_000, 512_000));
+        assertEquals(head + "100% of 500 KB", SubjectPanel.speechDownloadText(512_000, 512_000));
+        assertEquals(head + "100% of 900 B", SubjectPanel.speechDownloadText(900, 900));
+        // a model: the percentage moves, the size is in megabytes
+        assertEquals(head + "37% of 141 MB", SubjectPanel.speechDownloadText(55_000_000L, 148_000_000L));
+        assertEquals(head + "99% of 141 MB", SubjectPanel.speechDownloadText(147_999_999L, 148_000_000L));
+        // no size announced: what arrived so far, in its own unit
+        assertEquals(head + "300 B", SubjectPanel.speechDownloadText(300, -1));
+        assertEquals(head + "200 KB", SubjectPanel.speechDownloadText(204_800, -1));
+        assertEquals(head + "12 MB", SubjectPanel.speechDownloadText(12L << 20, 0));
+    }
+
+    @Test
     void theRowsAreAbsentWithoutAnEngine(@TempDir Path dir) throws Exception {
         JPanel off = onEDT(() -> SubjectPanel.assistantBlock(40, _ -> {}, speech(dir, false), null, _ -> {}));
         assertNull(find(off, SubjectPanel.SPEECH_MODEL), "no engine: no speech rows at all");

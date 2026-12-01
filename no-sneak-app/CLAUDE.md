@@ -538,8 +538,8 @@ GET through OkHttp built by zoxweb's `OkHTTPCall.createOkHttpBuilder`, streamed 
 (`SpeechInput.download`); `OkHTTPCall.send` itself reads a whole response into memory, too much
 for a 466 MB model. **Since 2026-11-29 the download is `OkHTTPCall.send` itself**: zoxweb-core's
 message config now takes an output stream and a `ProgressMonitor`, so the body is streamed to
-the `.part` file by the call; the monitor hears each chunk's size (a delta) and the Settings
-worker keeps the sum for its *N of M MB* line (`ai-assistant/CLAUDE.md` → the dictation bullet). The certificate check is never relaxed: where it fails the status says the
+the `.part` file by the call; the monitor hears the bytes written so far (a running sum, since
+2026-11-30; no longer a delta) and the Settings worker shows it as is (`ai-assistant/CLAUDE.md` → the dictation bullet). **The line is a percentage and a size in its own unit since 2026-11-30** (the maintainer: "it's written in a very crooked way. What if the max is less than a megabyte?"): *Downloading… 37% of 141 MB* when the server announced the size, *Downloading… 512 KB* when it did not (`SubjectPanel.speechDownloadText`, zoxweb's `PercentConverter`; `sizeText` picks B, KB or MB from `Const.SizeInBytes`), refreshed when its text changes. Before, both numbers were whole megabytes (`>> 20`), so a download under one megabyte read *0 of 0 MB* from start to end; the *Ready: name (size)* line uses `sizeText` too (`SettingsSpeechModelTest.theDownloadLineShowsProgressForAFileOfAnySize`). The certificate check is never relaxed: where it fails the status says the
 host's certificate is not trusted and to use a browser and Choose file. **That is the case on the
 dev box with Avast's HTTPS scanning on** (its root is in the Windows store, not in Java's): the
 real download of `ggml-tiny.bin` (77,691,713 bytes, 2.8 s, then loaded by the engine) was done
@@ -947,6 +947,29 @@ button still navigates here) nor a stored report open on its card — then
   enum `NSAppUtil.ScanResultTab` (2026-10-27, in `NSAppUtil` since 2026-11-01): title and tooltip through a `ComponentRef` per tab,
   `tab(Tab)` hands the content back. Nothing here grades:
   `grade.Grade` in the core wrote the letter per port; the view only picks the worst per host.
+- **Open SSH (2026-11-30).** "If one of the scans has an SSH port open, I want to be able to run
+  it using JSSH … start a connection for the SSH that contains the port and host." A host the
+  scan found an SSH port on has an **Open SSH** button after its address in the detail pane
+  (`HostDetail.SSH_OPEN`; a menu of the ports, `22/tcp`, when it has several), and a double-click
+  on an SSH row of the pane's Ports table or of the Services tab does the same. A host without
+  one is offered nothing. An SSH port is `ReportView.Port.isSsh()`: an **open TCP port whose
+  `service` is `ssh`** — the name the ssh probe gave it on whatever port it answered, or the
+  engine's well-known name for port 22 when nothing was probed (so SSH on an unusual port needs
+  the probe); `Host.sshPorts()` lists them. The view knows no SSH client: `ScanPanel` gives both
+  views a launcher (`ScanResultView.onOpenSsh`), **`io.xlogistx.jssh.JSSHMain::open`** — JSSH, the
+  maintainer's Swing SSH client (the `sshclient` project, artifact `io.xlogistx:jssh`, a
+  dependency of this module; install it from that project first). It shows JSSH's one window
+  and its Connect dialog filled with the host's address and the port the scan detected; the
+  subject types their own credentials there. NoSneak passes no user name, holds no credential
+  and starts no connection by itself: host keys and profiles are JSSH's own (`~/.jssh`). The
+  frame closes JSSH and its sessions on **sign out** and on exit (`JSSHMain.close()` in
+  `NoSneakMain.AppFrame`); closing the JSSH window never ends NoSneak. It works on a stored
+  report too. `ReportViewTest.theSshPortsOfAHostAreTheOpenOnesReportedAsSsh`,
+  `ScanResultViewSshTest` (a recording launcher, so no window opens). **Tools → SSH** (same
+  day, "from the menu item, like tools and SSH there, so we can start it directly … on the
+  fly"): a **Tools** menu between View and Help whose **SSH** item opens JSSH's window with no
+  host chosen (`JSSHMain.open()`), for a connection to any host; `MenuBar.TOOLS` /
+  `TOOLS_SSH`, `MenuBarFactory.sshLauncher`, `MenuBarToolsSshTest`.
 
 **History / stored report (Phase 4, same day; board 3).** A `JTable` over
 `Session.getAllScanResults()` — Scan (name), Command (mono, muted), When, Hosts up, Open ports —

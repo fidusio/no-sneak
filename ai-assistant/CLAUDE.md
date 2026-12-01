@@ -459,6 +459,12 @@ has chosen to use.
 >   8/8) were changed there to deltas and the 2.4.1 jar reinstalled; the maintainer kept that
 >   change and set the rule: code against a `ProgressMonitor` works on deltas only, and
 >   nothing in zoxweb-core is changed without telling them first.
+>   **Superseded 2026-11-30: the maintainer changed `ProgressMonitor` itself.** It is now
+>   generic with one method, `ProgressMonitor<Long>.update(current, max)`: `current` is the
+>   running sum of bytes written so far (not a delta) and `max` the announced size, -1 when the
+>   server did not say. `OkHTTPCall` sends that; `prepare`/`download` take a
+>   `ProgressMonitor<Long>` and pass the values through, and the observers (the Settings
+>   worker, `SpeechInputTest`) keep no sum. Everything above about deltas is history.
 >   All of it is uncommitted in zoxweb-core: install its 2.4.1 jar from source first.
 >   **Send while dictating (same day;** the maintainer: "it should not be like mechanical … if
 >   I click send and it is recording, you stop recording, you transcribe, and you do the send

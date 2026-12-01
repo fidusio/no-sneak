@@ -167,6 +167,34 @@ public class ReportViewTest {
         assertEquals(List.of(), ReportView.parse("{}").discoveredTargets());
     }
 
+    /**
+     * 2026-11-30: an SSH session is offered on the open TCP ports the scan reports as ssh, whatever
+     * their number, and on nothing else.
+     */
+    @Test
+    void theSshPortsOfAHostAreTheOpenOnesReportedAsSsh() {
+        String json = """
+                {"hosts": [
+                  {"host": "10.0.0.5", "up": true, "ports": [
+                    {"port": 22, "protocol": "tcp", "state": "open", "service": "ssh"},
+                    {"port": 2222, "protocol": "tcp", "state": "open", "service": "SSH",
+                     "probe": {"probe": "ssh", "service": "ssh"}},
+                    {"port": 2200, "protocol": "tcp", "state": "closed", "service": "ssh"},
+                    {"port": 22, "protocol": "udp", "state": "open", "service": "ssh"},
+                    {"port": 443, "protocol": "tcp", "state": "open", "service": "https"},
+                    {"port": 8022, "protocol": "tcp", "state": "open"}
+                  ]},
+                  {"host": "10.0.0.6", "up": true, "ports": [
+                    {"port": 80, "protocol": "tcp", "state": "open", "service": "http"}
+                  ]}
+                ]}
+                """;
+        ReportView.Report r = ReportView.parse(json);
+        List<ReportView.Port> ssh = r.hosts().get(0).sshPorts();
+        assertEquals(List.of(22, 2222), ssh.stream().map(ReportView.Port::port).toList());
+        assertTrue(r.hosts().get(1).sshPorts().isEmpty(), "a host without ssh offers none");
+    }
+
     @Test
     void refusesWhatIsNotAReport() {
         assertThrows(IllegalArgumentException.class, () -> ReportView.parse("not json"));
