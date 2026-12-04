@@ -214,7 +214,11 @@ public class UnlockPanel extends JPanel {
             FontMetrics fm = getFontMetrics(getFont());
             int widest = 0;
             for (String label : labels) widest = Math.max(widest, fm.stringWidth(label));
-            size.width += Math.max(0, widest - fm.stringWidth(getText() == null ? "" : getText()));
+            // what the widest label needs, or the look and feel's own minimum when that is larger
+            // (FlatLaf never makes a button narrower than 72: adding the difference between the
+            // labels to an already widened "Open" gave 79 against 72 for "Create")
+            Insets in = getInsets();
+            size.width = Math.max(size.width, widest + in.left + in.right);
             return size;
         }
 

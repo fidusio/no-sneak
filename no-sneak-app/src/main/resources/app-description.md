@@ -97,6 +97,43 @@ option, filter segment and tab carries the same kind of tooltip.
   probes in a checklist; **Edit** and **Delete** sit beside the selected group's name; a group
   stores probe names, so it keeps working across edits and says what no longer exists.
 
+### SSH
+
+- **Scripts** — scripts you keep in your store, to send to an SSH session you opened. **New
+  script** writes one in the editor (name, description, the path it is installed at, its
+  permissions, the text); **Import files** copies one or several script files from this computer,
+  each named after its file (a file whose name you already have, an empty one, a binary or one
+  over 1 MB is skipped and said). Connect to a host with **Open SSH** and sign in there; the
+  session then shows in the **SSH sessions** list. Pick one session there, or several with Ctrl
+  or Shift to send to all of them at the same time. Select one or several scripts and press
+  **Run** (each is typed into the session's terminal, line by line) or **Install** (each is
+  written as a file on the server at its install path; a path that does not start with `/` is
+  under the login's home folder). A confirmation names the scripts and every picked session first.
+  On a session the scripts go one after the other; the first one that fails stops the rest for
+  that session, and the other sessions carry on. What a script
+  prints stays in the SSH terminal: NoSneak does not read it or keep it.
+- **SSH Logins** — the logins you keep for remote hosts: a login name with a password, or with
+  a key pair. **Generate key pair** makes a new pair here (Ed25519, RSA or EC); **New password
+  login** stores a password; **Import key** reads an existing private key file (OpenSSH, PEM or
+  PuTTY `.ppk`, asking for its passphrase when it has one); the public key comes from the same
+  file, so a key a server already accepts works there at once. The password or the private key is sealed in your
+  store and is never shown. **A login is tied to no host:** select a login, type a **Host** (and
+  a port, 22 when empty) and press **Connect**; the SSH client opens the session and the host
+  accepts the login or refuses it, and a refusal is shown as the host gave it. Nothing is tried
+  by itself and no second login is tried after a refusal. A key login shows its **public key**
+  line, with a copy button. **Publish key** adds that line to the authorized keys of the
+  account an open session is signed in to (sign in there with a password first), after a
+  confirmation; keys already on the server are kept. It is for a Linux or Unix server. **Open
+  SSH** on a scanned host offers your logins as well as typing the login by hand.
+- **SSH Hosts** — the hosts you keep to connect to: a label, a host name or address, and a port
+  (22 when empty). **New host** adds one; Edit and Delete follow the selected host's label.
+  **A host is tied to no login:** select a host, pick one of your logins in the **Login** box
+  (or *Type the login in the SSH client*) and press **Connect**. A refusal is shown as the
+  host gave it. Hosts can be put in **groups**: *New group* takes a name and the hosts you
+  tick, and a host can be in several. The Group box shows one group's hosts, and **Connect
+  group** signs in to all of them with the picked login after one confirmation that names
+  each host. Each host is tried once; a host that refuses is listed with its reason.
+
 ### Assistant
 
 - **Chat** — the list of your chats is the page: open one to continue it, or **New chat** by
@@ -172,6 +209,13 @@ It looks, and it reports: TLS handshakes, certificates, service banners, host li
 not break into anything — no exploiting what it finds, no password guessing, no flooding a target,
 nothing built to hide from a log. Traffic leaves under this machine's own address. Point it at
 endpoints you own, administer, or have permission to test.
+
+The SSH pages are the one place it acts on a host. Scripts sends a script or a file to an SSH
+session you opened, or to several you picked, only when you confirm it for those sessions, and never reads what the shell
+answers. SSH Logins opens a session with a login you stored, to the one host you picked, when
+you press Connect; SSH Hosts does the same for the hosts of a group you built, once you
+confirm the list. Nothing is sent or connected after a scan on its own, no login is tried
+on hosts you did not list, and no password is guessed.
 
 ## Your data stays yours
 

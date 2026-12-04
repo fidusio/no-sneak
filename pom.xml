@@ -152,11 +152,6 @@
 
 
 
-            <dependency>
-                <groupId>org.zoxweb</groupId>
-                <artifactId>xlogistx-datastore</artifactId>
-                <version>${xlogistx.datastore.version}</version>
-            </dependency>
 
             <dependency>
                 <groupId>org.zoxweb</groupId>

@@ -53,7 +53,7 @@ public class MenuBarFactory {
     private JDialog about;
     private JDialog description;
     /** What Tools → SSH runs: JSSH's window, no host chosen. A field so a test can record the click. */
-    Runnable sshLauncher = io.xlogistx.jssh.JSSHMain::open;
+    Runnable sshLauncher = () -> io.xlogistx.jssh.JSSHMain.controller().open();
 
     public MenuBarFactory(AppContext ctx) {
         this.ctx = ctx;
@@ -78,6 +78,10 @@ public class MenuBarFactory {
         view.add(page(NSAppUtil.Screen.SCAN));
         view.add(page(NSAppUtil.Screen.SCAN_HISTORY));
         view.add(page(NSAppUtil.Screen.PROBES));
+        view.addSeparator();
+        view.add(page(NSAppUtil.Screen.SCRIPTS));
+        view.add(page(NSAppUtil.Screen.SSH_LOGINS));
+        view.add(page(NSAppUtil.Screen.SSH_HOSTS));
         view.addSeparator();
         view.add(page(NSAppUtil.MenuBar.VIEW_CHAT.getDisplayName(), NSAppUtil.Screen.CHAT));
         view.add(page(NSAppUtil.Screen.CAPTURE));

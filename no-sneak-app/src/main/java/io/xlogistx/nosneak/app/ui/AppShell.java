@@ -57,6 +57,9 @@ public class AppShell extends JPanel {
     private final ScanPanel scanPanel;
     private final SubjectPanel subjectPanel;
     private final SubjectSecManagerPanel managerPanel;
+    private final ScriptsPanel scriptsPanel;
+    private final SshLoginsPanel sshLoginsPanel;
+    private final SshHostsPanel sshHostsPanel;
 
     public AppShell(AppContext ctx) {
         setLayout(new BorderLayout());
@@ -85,6 +88,14 @@ public class AppShell extends JPanel {
                 "PROBE-DEFINITION.md, the contract a probe file follows: attach it when asking for a probe",
                 ProbeDefinitionLoader::probeDefinition);
         managerPanel = new SubjectSecManagerPanel(ctx);
+        // the SSH scripts (2026-12-02): sent to a session the subject opened in JSSH, through its controller
+        scriptsPanel = new ScriptsPanel(ctx, io.xlogistx.jssh.JSSHMain.controller());
+        // the SSH logins (2026-12-02): the subject's remote credentials, and connecting with one
+        sshLoginsPanel = new SshLoginsPanel(ctx, io.xlogistx.jssh.JSSHMain.controller(),
+                new io.xlogistx.nosneak.app.ui.ssh.SshLauncher(ctx.session(), io.xlogistx.jssh.JSSHMain.controller()));
+        // the SSH hosts (2026-12-02): the hosts the subject keeps, and connecting to one with a picked login
+        sshHostsPanel = new SshHostsPanel(ctx, io.xlogistx.jssh.JSSHMain.controller(),
+                new io.xlogistx.nosneak.app.ui.ssh.SshLauncher(ctx.session(), io.xlogistx.jssh.JSSHMain.controller()));
 
         // the navigator adds each panel to the content host as a card the first time a screen
         // names it (2026-10-27); a route is a ComponentRef over that panel keyed by the Screen
@@ -92,6 +103,9 @@ public class AppShell extends JPanel {
         navigator.register(Screen.SCAN, scanPanel, () -> scanPanel.show(ScanPanel.SECTION_SCAN));
         navigator.register(Screen.SCAN_HISTORY, scanPanel, () -> scanPanel.show(ScanPanel.SECTION_HISTORY));
         navigator.register(Screen.PROBES, scanPanel, () -> scanPanel.show(ScanPanel.SECTION_PROBES));
+        navigator.register(Screen.SCRIPTS, scriptsPanel, scriptsPanel::showPage);
+        navigator.register(Screen.SSH_LOGINS, sshLoginsPanel, sshLoginsPanel::showPage);
+        navigator.register(Screen.SSH_HOSTS, sshHostsPanel, sshHostsPanel::showPage);
         navigator.register(Screen.CHAT, assistantPanel, () -> assistantPanel.showPage(AIAssistantUtil.Page.CHAT));
         navigator.register(Screen.CAPTURE, assistantPanel, () -> assistantPanel.showPage(AIAssistantUtil.Page.CAPTURE));
         navigator.register(Screen.SKILLS, assistantPanel, () -> assistantPanel.showPage(AIAssistantUtil.Page.SKILLS));
@@ -198,6 +212,11 @@ public class AppShell extends JPanel {
         item(Screen.SCAN, "scan");
         item(Screen.SCAN_HISTORY, "clock");
         item(Screen.PROBES, "flask");
+
+        section(NSAppUtil.Shell.SECTION_SSH);
+        item(Screen.SCRIPTS, "file");
+        item(Screen.SSH_LOGINS, "lock");
+        item(Screen.SSH_HOSTS, "list");
 
         section(NSAppUtil.Shell.SECTION_ASSISTANT);
         item(Screen.CHAT, "chat");

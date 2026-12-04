@@ -28,7 +28,7 @@ import java.io.IOException;
 
 public class NoSneakMain {
 
-    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.1.2");
+    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.1.3");
     /** The H2 database name inside the installation directory; see {@link NoSneakStore}. */
     public static final String dbName = NoSneakStore.DB_NAME;
 
@@ -146,7 +146,7 @@ public class NoSneakMain {
             addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent e) {
-                    io.xlogistx.jssh.JSSHMain.close(); // the SSH window and its sessions, if one was opened
+                    io.xlogistx.jssh.JSSHMain.controller().close(); // the SSH window and its sessions, if one was opened
                     if (ctx != null) {
                         ctx.speech().close(); // the microphone and the loaded speech model
                         ctx.session().closeNio();
@@ -207,7 +207,7 @@ public class NoSneakMain {
             if ((boolean) e.getNewValue()) loadMacVendorsThenShow();
             else {
                 // the SSH sessions were opened by the subject who is leaving (2026-11-30)
-                io.xlogistx.jssh.JSSHMain.close();
+                io.xlogistx.jssh.JSSHMain.controller().close();
                 showSignedIn(false);
             }
         };

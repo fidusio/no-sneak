@@ -186,8 +186,13 @@ public class ScanPanel extends JPanel {
         this.storedView.onRerun(() -> rerunScan(selectedScan, false));
         // a host with an SSH port opens in JSSH, on the port the scan found (2026-11-30); the
         // subject signs in there, nothing of theirs is handed over
-        this.resultView.onOpenSsh(io.xlogistx.jssh.JSSHMain::open);
-        this.storedView.onOpenSsh(io.xlogistx.jssh.JSSHMain::open);
+        // through JSSH's controller since 2026-12-02: the one way NoSneak drives JSSH. A subject
+        // who keeps SSH logins picks one of them or the Connect dialog; with none it is the dialog
+        io.xlogistx.nosneak.app.ui.ssh.SshLauncher sshLauncher =
+                new io.xlogistx.nosneak.app.ui.ssh.SshLauncher(ctx.session(), io.xlogistx.jssh.JSSHMain.controller());
+        java.util.function.BiConsumer<String, Integer> openSsh = (host, port) -> sshLauncher.open(this, host, port);
+        this.resultView.onOpenSsh(openSsh);
+        this.storedView.onOpenSsh(openSsh);
         // the form's Discovered hosts only box follows the hosts of the result on the page (2026-11-10)
         this.resultView.onReportChange(r -> form.setDiscoveredHosts(r != null ? r.discoveredTargets() : null));
 

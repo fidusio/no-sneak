@@ -189,9 +189,7 @@ io.xlogistx.nosneak.app
 ├── NoSneakMain.java               ← entry point; ds.location/ds.store-password (+ subject=/password=) or the unlock screen; AppFrame swaps unlock ↔ shell, loads the MAC vendors after login (2026-10-25); installs the stored theme + text size before the unlock screen and rebuilds the pages on a theme switch (installLookAndFeel / applyTheme, 2026-11-02)
 ├── NoSneakStore.java              ← vault + encrypted H2 + shiro.ini: create (H2PSetup) / open (attached manager) / secure / bootstrap / grantAppUser / setRegistrarPassword (2026-10-21)
 ├── NSAppUtil.java                 ← the UI descriptors (2026-11-01): 36 enums, one per panel/feature/table, each wrapping zoxweb GetNameDescriptionDisplayImpl; EVERY component the app builds (every panel, label, button, field, tab, column, dialog title) has a constant here and gui-audio's GUIUtil.applyProp(component, ref) maps it on; the page enum Screen, ScanResultTab, AclView, ProbeLibraryColumn live here too (NSAppUtilTest finds the enums by reflection)
-├── tools/                         ← moved here from no-sneak-core on 2026-11-03 (not engine code)
-│   ├── DMTool.java                ← subject admin CLI (add-subject, add-api-key, login, delete-subject, update-password); key=value args
-│   └── NSCoreUtil.java            ← DMTool's cached DomainSecurityManager (ShiroDSDomainSecurityManager over XlogistxMongoDataStore — the deprecated Mongo path; the reason for the xlogistx-datastore dependency)
+│                                  (the tools/ package, DMTool and NSCoreUtil over the Mongo store, was deleted on 2026-12-02 with the xlogistx-datastore dependency: Mongo is out of scope, the store is H2 and maybe PostgreSQL later)
 └── ui/                            ← UI (screens, menu, session/access wiring)
     ├── AppShell.java              ← the signed-in window: HeaderBar + SideNavPanel + CardLayout host (2026-10-24), mounts ai-assistant's AssistantPanel
     ├── UnlockPanel.java           ← the pre-auth screen (2026-10-24): step 1 open/create the store, step 2 sign in / register; replaced LoginPanel + DataStoreSetupPanel. 2026-10-29: every step-1 input has a tooltip and a warning row under the vault password says it is NOT RECOVERABLE (`Form.VAULT_PASSWORD_WARNING`). 2026-11-03: a Text size row (FontSizeWidget + Reset, `UnlockPage.TEXT_SIZE*`) in the right pane's top-right corner, under the scrolling card, so a size that reads too small is fixed before sign-in. 2026-11-12: a store that does not open is reported as a wrapped reason under the store form (`storeFailure`, `storeFailureReason`, `breakLongWords`; every `Throwable` caught, a host failure too), so the screen keeps its shape (`UnlockPanelStoreFailureTest`). 2026-11-18: both steps' buttons are left-aligned ("in the login window left align the buttons"): Open under the store form's left edge, and Sign in first with the sign-in / register link after it (they were at the right end, the link on the left), and the Text size row sits at the top-left of the right pane (it was in the top-right corner; "on the top where the font and size, make them left aligned"). Same day the Sign in / Register button got one fixed size ("make the sign in and register button fixed size, it's still getting shrunk"): `signButton` reports as its preferred and minimum width what the wider of its two labels needs at the current font, so it does not change when the mode flips and the link beside it (`wmin 0`) is what gives way; then the Open / Create button the same ("do the same for the open button"), both being a `UnlockPanel.FixedSizeButton` built with their labels (`UnlockPanelSignButtonTest`)
@@ -969,7 +967,13 @@ button still navigates here) nor a stored report open on its card — then
   day, "from the menu item, like tools and SSH there, so we can start it directly … on the
   fly"): a **Tools** menu between View and Help whose **SSH** item opens JSSH's window with no
   host chosen (`JSSHMain.open()`), for a connection to any host; `MenuBar.TOOLS` /
-  `TOOLS_SSH`, `MenuBarFactory.sshLauncher`, `MenuBarToolsSshTest`.
+  `TOOLS_SSH`, `MenuBarFactory.sshLauncher`, `MenuBarToolsSshTest`. **Since 2026-12-02 every
+  JSSH call goes through its controller** (`JSSHMain.controller()`, an
+  `io.xlogistx.jssh.control.SSHClientController`; jssh 1.3.9): `open(host, port, null)` from
+  both result views, `open()` from Tools → SSH, `close()` on sign out and on exit. The
+  behaviour is the same as before; the static `JSSHMain.open` / `close` are no longer called
+  from this module. It is step 1 of the SSH control plan
+  (https://claude.ai/artifact/Qpqfxm4TgftdijDjARZjL3); scripts and SSH logins are not built.
 
 **History / stored report (Phase 4, same day; board 3).** A `JTable` over
 `Session.getAllScanResults()` — Scan (name), Command (mono, muted), When, Hosts up, Open ports —
@@ -1219,6 +1223,188 @@ chip in the strip, export / import.
 > scanPanel::saveProbeFromEditor)`, which puts **probe** in the skill editor's "Save as" combo —
 > choosing it routes the editor's content here instead of to the skill store; on success the
 > navigator shows `PROBES`.
+
+### `ScriptsPanel`
+The **Scripts** page (2026-12-02, step 2 of the SSH control plan,
+https://claude.ai/artifact/Qpqfxm4TgftdijDjARZjL3; the maintainer: "copy the script from the
+file system into the no sneak DB, so we can select 1 or 2 or 3 scripts to inject into the SSH
+session"). Sidebar section **SSH** (`Shell.SECTION_SSH`, between Scan and Assistant), screen
+`Screen.SCRIPTS`, route `scriptsPanel::showPage`; the View menu lists it too. Built as
+`new ScriptsPanel(ctx, JSSHMain.controller())`: the controller is a constructor argument so
+`ScriptsPanelTest` drives the page with a recording one and no SSH window opens.
+
+- **A script is a `DataContent` row, no new entity** (`ui.ssh.ScriptModel`, pure):
+  `canonical_id` = `ssh-script` on every one (what the read filters on), `name` (unique among
+  the subject's scripts, at most 60 characters), `description`, `data` = the text as UTF-8,
+  `full_name` = the install path (`scripts/<name>` when left empty), `source_id` = the imported
+  file's name or `nosneak`, and the property `permissions` (octal text, default `0755`).
+  `Session.saveScript` / `deleteScript` / `getAllScripts` are the probe methods' shape;
+  `saveScript` and `deleteScript` refuse a `DataContent` that is not marked as a script, so they
+  cannot touch the MAC vendor row. `getAllScripts` is **not** projected: bodies are small and
+  the page shows them.
+- **The page** is a table page like API Keys: head (*New script*, *Import files*), a bar
+  (search, count), a **send bar** (the *SSH session* combo, *Run*, *Install*, an *Open SSH*
+  link), a status line, then the table (Name · Install path · Mode · Size · Description,
+  multi-select) beside a detail stack — a how-to with nothing selected, the script's facts and
+  its text read-only for one row, the names and paths for several. Edit and Delete follow the
+  name; a double-click edits.
+- **The editor** is a card of the panel: Name, Description, Install path, Permissions, the text
+  in a mono area, Save / Cancel; `ScriptModel.validate` refuses inline (no name, a taken name,
+  an empty text, a path that names no file, a mode that is not octal).
+- **Import files** (`importFiles`, a multi-select chooser on `AppPrefs.fileDirectory`): each
+  file becomes a script named after it. A file is skipped with its reason, and nothing is
+  overwritten, when the name exists, it is empty, over 1 MB, or has a NUL byte.
+- **Sessions** come from the controller: `refreshSessions()` fills the **list** (a multi-select
+  `JList` since 2026-12-04; the maintainer: "select multi-SSH session, not one. So it will send
+  simultaneously") from `sessions()`, keeps the picks by id, else takes `currentSession()`; a
+  session that opens later is not picked by itself. The panel listens to the
+  controller only while it is in a window (`addNotify` / `removeNotify`), so a theme switch's
+  rebuilt shell leaves no listener behind.
+- **Run / Install** (`send(install)`): enabled with at least one row selected and a session
+  picked; one confirmation (`ScriptModel.confirmText`: what, how many, every picked session by name,
+  and for Install each path and mode), then **the picked sessions are served at the same
+  time**, and on each session the scripts go **one after the other** — `run(sessionId,
+  text)` or the **text** form of `install` (it stores LF line breaks on a non-Windows server,
+  so a script imported from a Windows file still runs). The first failure stops the rest for that
+  session only and is shown with the controller's message (*Sent to 2 of 3 sessions. Stopped
+  on admin@host at name: reason*). The page opens no connection, holds no credential
+  and never reads the terminal: success means delivered.
+- **Sign out** empties the table, the editor and the status line (`resetPanel`).
+- Strings: `NSAppUtil.ScriptsPage`, `ScriptEditor`, `ScriptColumn`. Tests: `ScriptModelTest`
+  (5, the pure rules), `ScriptsPanelTest` (2, a real store and a fake controller: per-subject
+  storage, import, the editor's refusal and save, Run of two, Install of one with its path and
+  mode, no send without the confirmation, a failure stops the rest, sign out; renders in both
+  themes with `-Drender.dir`). **Not done:** a run against a real server from the running
+  app.
+
+### `SshLoginsPanel`
+The **SSH Logins** page (2026-12-02, step 3 of the SSH control plan). Sidebar section **SSH**,
+screen `Screen.SSH_LOGINS`, route `sshLoginsPanel::showPage`; built as `new SshLoginsPanel(ctx,
+JSSHMain.controller(), new SshLauncher(ctx.session(), JSSHMain.controller()))`.
+
+- **A login is zoxweb-core's `SubjectCredential`** (`org.zoxweb.shared.security`, created that
+  day on the maintainer's request; `PropertyImpl`; a `CredentialInfo` with a mandatory `credential_status` since the maintainer's
+  change of 2026-12-03, which `Session.saveSubjectCredential` sets to `ACTIVE` when a row has
+  none; its class is not registered with the security manager (`addCredentialType`), so the realm
+  never treats it as a login to NoSneak and `SubjectAPIKey` is untouched): `name` = the label
+  (unique among the subject's logins), `subject_id` = the login name on the remote host,
+  `credential_type` = `PASSWORD` or `PUBLIC_KEY`, `secret` = a `byte[]` under
+  `FilterType.ENCRYPT` (the password as UTF-8, or the private key as PKCS#8), `public_data` =
+  the public key as X.509 bytes, `algorithm` = `PKInfo`'s canonical form (`EdDSA:Ed25519`).
+  **A login names no host** (the maintainer: "they should not be tied to a host"): no host,
+  port or host list is kept anywhere, on the row or its property bag.
+- **`Session`**: `saveSubjectCredential` / `deleteSubjectCredential` /
+  `getSubjectCredential(guid)` / `getAllSubjectCredentials()`, through the subject view of the
+  store. **The list is a projected read without `secret`**, so nothing on screen holds a
+  password or a private key; `saveSubjectCredential` refuses a row with no secret (a listed
+  row would write that absence over the stored one), so an edit reads the whole row first.
+- **`ui.ssh.SshLoginModel`** (pure): which credentials are SSH logins (a password, or a key
+  whose algorithm is RSA, EC on a NIST curve, or Ed25519; an ML-KEM or ML-DSA row is left
+  out), the table (Label · Login name · Kind · Algorithm · Description), `validate`,
+  `validateEndpoint`, `keyComment`, and **`publishScript`**: one line that adds a public key
+  line to `~/.ssh/authorized_keys` once (`grep -qxF … || echo … >>`), creating the folder and
+  the file private when missing; it refuses a line with any character outside a public key
+  line's alphabet, so nothing typed in a label can reach a shell.
+- **The key work is in io-xlogistx's `OPSecUtil`** (moved there the same day on the
+  maintainer's word, "move it to OPSecUtil"; the app's `ui.ssh.SshKeys` is deleted):
+  `generateKeyPairInto(sc, PKInfo)` (zoxweb's `CryptoUtil.generateKeyPair`, Bouncy Castle),
+  `importSSHPrivateKeyInto(sc, keyFile, passphrase)` (a private key file, OpenSSH or PEM),
+  `toPKCS8PEM(sc)` (PKCS#8 PEM in a wipeable `byte[]`, what JSSH's `connect` takes),
+  `toPublicKey(sc)`, `toSSHPublicKeyLine(sc, comment)` and `sshKeyAlgorithm(publicKey)`. The
+  SSH forms are read and written with MINA SSHD, the library JSSH logs in with, so what is
+  written is what JSSH reads. An imported EC key is re-encoded with its curve by name and its
+  public point inside: the form a key file gives was refused by the SSH client's PEM reader,
+  and the import proves the stored form reads back before anything is saved. Install
+  `xlogistx-opsec` from io-xlogistx first: the methods are uncommitted there.
+  **PuTTY `.ppk` files are imported too** (same day; the maintainer: "add ppk import support,
+  use Mina if it's already supporting it"): `importSSHPrivateKeyInto` sends a file whose first
+  line starts `PuTTY-User-Key-File-` (`isPuttyKeyFile`) to MINA's `PuttyKeyUtils`, from the
+  `sshd-putty` module, a new dependency of opsec (managed in io-xlogistx's parent pom at
+  `apache-ssh.version`, 2.16.0). It reads version 2 and version 3 (Argon2) files. The page
+  asks for a passphrase when the file's `Encryption:` line is not `none`.
+  `SshLoginModelTest.aPuttyKeyFileIsImported` runs it on five sample files from MINA SSHD's
+  own tests (`src/test/resources/ssh-keys`, Apache License 2.0; throw-away keys): Ed25519,
+  RSA and EC P-256 plain, a version 2 file under a passphrase and a version 3 Argon2id one.
+- **`ui.ssh.SshLauncher`**: `connect(guid, host, port)` (blocking, off the event thread) reads
+  the whole row, hands the secret to the controller's `connect` (a `char[]` password or a
+  `BytesArray` private key, both copied by JSSH before the call returns) and wipes its copies;
+  `open(parent, host, port)` is **Open SSH on a scanned host** (`ScanPanel` uses it for both
+  result views): with no stored login it is the Connect dialog as before; with some, a chooser
+  lists them and *Type the login in the SSH client*. One pick, one connection; a refusal is a
+  message with the host's reason, and no other login is tried.
+- **The page** is a table page: head (*Generate key pair*, *New password login*, *Import
+  key*), search and count, a **Connect bar** (Host, Port, Connect: the selected login to the
+  typed host), a **publish bar** (the open sessions, *Publish key*), a status line, the table
+  beside a detail stack (a how-to; the login's facts, and for a key its public line with
+  *Copy public key*). The editor card has four modes: a new password, a key pair to generate
+  (the type combo, Ed25519 first), an imported key waiting for its label and login name, and
+  an edit (label, login name, description; a password login can take a new password, a key
+  pair is kept).
+- **Publish key**: a key login selected and a session picked, one confirmation, then
+  `controller.run(sessionId, publishScript(line))`. The page learns only that the line was
+  typed; whether the server took the key shows at the next login with it.
+- **Sign out** empties the table, the host, the editor and the status line.
+- Strings: `NSAppUtil.SshLoginsPage`, `SshLoginEditor`, `SshLoginColumn`, and
+  `HostDetail.SSH_CHOOSE_*` / `SSH_BY_HAND` / `SSH_FAILED_DIALOG`. Tests: `SshLoginModelTest`
+  (14: the rules, the publish script, and for all seven key types that the PEM handed to JSSH
+  is read by JSSH's loader as the same key; OpenSSH key files imported plain and under a
+  passphrase), `SshLoginsPanelTest` (2, a real store and a recording controller: the secret
+  sealed per subject and absent from the list, the three ways to add a login, Connect to two
+  different hosts with one login, a refusal shown with no second try, Publish key, an edit
+  that keeps the secret, Open SSH's chooser, sign out; renders in both themes).
+  **Not done:** a login against a real SSH server from the running app; a Windows server's
+  publish script; the maintainer's review of `SubjectCredential`.
+
+### `SshHostsPanel`
+The **SSH Hosts** page (2026-12-02; the maintainer: "have a list of hosts to connect to, like
+the host port … so we can build one or save ones and then we use them"). Sidebar section
+**SSH**, screen `Screen.SSH_HOSTS` (icon `list`), route `sshHostsPanel::showPage`; the View menu
+lists it; built as `new SshHostsPanel(ctx, JSSHMain.controller(), new SshLauncher(…))`.
+
+- **A saved host is zoxweb-core's `IPAddress`** (`org.zoxweb.shared.net`, an existing entity,
+  so nothing new to review): `name` = the label (unique among the subject's hosts; the host
+  itself when none is typed), `inet_address` = the host name or address, `port` = the SSH port
+  (22 when left empty). `Session.saveSshHost` / `deleteSshHost` / `getAllSshHosts`, through
+  the subject view of the store. Every `IPAddress` row of a subject is a saved SSH host: the
+  app stores that entity for nothing else.
+- **A host names no login**, as a login names no host: no pairing is stored on either row.
+- **Groups** (2026-12-04; the maintainer: "we did similar grouping inside the probes. It's
+  the same concept. We're going to create a group of hosts"). A group is a name over hosts,
+  and a host can be in several. It is a subject-owned **`DataContent` row** marked
+  `canonical_id = ssh-host-group` (`SshHostModel.GROUP_ID`): `name` = the group, data = one
+  host **label** per line (names, like a probe group; no entity changed).
+  `Session.saveSshHostGroup` / `deleteSshHostGroup` / `getAllSshHostGroups`. A host renamed is
+  renamed in its groups and a host deleted is dropped from them (`relabelInGroups`); a member
+  that is no host any more is ignored. The **Group box** beside the search (*All hosts*, then
+  the groups) filters the table; *New group* / *Edit group* open the group editor card (a name,
+  at most 40 characters and unique, and a checklist of every host; at least one ticked);
+  *Delete group* asks first and leaves the hosts. The table has a Groups column and the
+  search reads it. **Connect group** (`connectGroup`) needs a picked group and a stored login
+  (not *Type the login*): one confirmation names the login and every host of the group, then
+  each host gets one `SshLauncher.connect` at the same time (a `SwingWorker` each). A refusal
+  is listed with its reason in the status line and nothing is tried again; no other login is
+  tried. Pure rules in `SshHostModel`: `Group`, `groups`, `fillGroup`, `hostsOf`,
+  `membersAfter`, `validateGroup`, `confirmConnect`, `groupResult`.
+- **`ui.ssh.SshHostModel`** (pure): the table (Label · Host · Port), `rows`, `labelFor`,
+  `validate` (a host, a port from 1 to 65535, a free label), `countText`.
+- **The page** is a table page: head (*New host*), search and count, a **Connect bar** (the
+  **Login** box: the subject's logins, then *Type the login in the SSH client*; *Connect*), a
+  status line, the table beside a detail stack (a how-to; the host's label with Edit / Delete,
+  its host and port). The editor card is Host, Port, Label; Enter saves.
+- **Connect** (`connectSelected`): the one selected host with the picked login through
+  `SshLauncher.connect` (the host's answer shown as it came, no second login tried), or
+  `controller.open(host, port, null)`, JSSH's own Connect dialog, for a login typed there. The
+  table is single-select; only *Connect group* goes over several hosts (the *SSH delivery*
+  rules of the root file).
+- **Sign out** empties the table, the Login box, the editor and the status line.
+- Strings: `NSAppUtil.SshHostsPage`, `SshHostEditor`, `SshHostGroupEditor`, `SshHostColumn`. Test:
+  `SshHostsPanelTest` (5; the two of 2026-12-04 cover the group rules and a group built in
+  its editor, connected after one confirmation, declined, with one host refusing, a host
+  renamed and deleted, the group deleted, sign out; a real store and a recording controller: the pure rules, a host kept
+  per subject, the editor's refusal and saves, Connect with a login to one host then the
+  other, a refusal, the client's dialog, an edit in place, delete, sign out; renders in both
+  themes with `-Drender.dir`). **Not done:** a click-through in the running app; the SSH
+  Logins page still takes a typed host and does not offer the saved ones.
 
 ### `MenuBarFactory` & the navigation model
 Builds the `JMenuBar` of the signed-in window: **File** (Sign out, with the same confirmation

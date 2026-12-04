@@ -3,6 +3,9 @@ package io.xlogistx.nosneak.app.ui.utility;
 import io.xlogistx.nosneak.app.NoSneakStore;
 import io.xlogistx.scan.data.ProbeType;
 import io.xlogistx.scan.data.ProbeGroup;
+import io.xlogistx.nosneak.app.ui.ssh.ScriptModel;
+import io.xlogistx.nosneak.app.ui.ssh.SshHostModel;
+import org.zoxweb.shared.security.SubjectCredential;
 import io.xlogistx.scan.data.ReportContent;
 import io.xlogistx.nosneak.app.ui.scan.ProbeSelection;
 import io.xlogistx.scan.model.ProbeDefinition;
@@ -1149,6 +1152,146 @@ public class Session {
         String o = getSubjectGUID();
         if (SUS.isEmpty(o)) return List.of();
         return ds.userSearch(o, ProbeGroup.NVC_PROBE_GROUP, null);
+    }
+
+    // SSH scripts (2026-12-02, step 2 of the SSH control plan): subject-owned DataContent rows
+    // whose canonical_id is ScriptModel.CANONICAL_ID. No new entity; same shape as the probes.
+
+    /**
+     * Inserts or updates a script. The row must be one {@code ScriptModel.fill} laid out: a
+     * {@code DataContent} that is not marked as a script is refused, so this can never write
+     * over another kind of content.
+     */
+    public DataContent saveScript(DataContent script) throws AccessSecurityException {
+        requireSignedIn();
+        if (!ScriptModel.CANONICAL_ID.equals(script.getCanonicalID()))
+            throw new AccessSecurityException("Not a script");
+        if (SUS.isNotEmpty(script.getGUID())) {
+            script.setLastTimeUpdated(System.currentTimeMillis());
+            return ds.update(script);
+        }
+        script.setSubjectGUID(getSubjectGUID());
+        return ds.insert(script);
+    }
+
+    public void deleteScript(DataContent script) throws AccessSecurityException {
+        requireSignedIn();
+        if (!ScriptModel.CANONICAL_ID.equals(script.getCanonicalID()))
+            throw new AccessSecurityException("Not a script");
+        ds.delete(script, true);
+    }
+
+    // SSH logins (2026-12-02, step 3 of the SSH control plan): the subject's SubjectCredential
+    // rows. A CredentialInfo since 2026-12-03, but its class is not registered with the security
+    // manager (addCredentialType), so its credential calls never read these rows and they are
+    // never a login to NoSneak; the store seals the secret under the owner's key.
+
+    /** The columns of a {@link SubjectCredential} the list reads: everything but {@code secret}. */
+    private static final List<String> SUBJECT_CREDENTIAL_LIST_FIELDS = List.of("subject_guid", "name", "description",
+            "subject_id", "credential_type", "credential_status", "public_data", "algorithm", "creation_ts", "last_update_ts", "properties");
+
+    /**
+     * Inserts or updates a remote credential. An update must be handed a row read whole through
+     * {@link #getSubjectCredential}: a row of {@link #getAllSubjectCredentials()} carries no
+     * secret, and saving it would write that absence over the stored one, so it is refused.
+     */
+    public SubjectCredential saveSubjectCredential(SubjectCredential credential) throws AccessSecurityException {
+        requireSignedIn();
+        byte[] secret = credential.getSecret();
+        if (secret == null || secret.length == 0) throw new AccessSecurityException("The credential has no secret");
+        // credential_status is mandatory since 2026-12-03; a row from before it has none
+        if (credential.getCredentialStatus() == null) credential.setCredentialStatus(SecConst.SecStatus.ACTIVE);
+        if (SUS.isNotEmpty(credential.getGUID())) {
+            credential.setLastTimeUpdated(System.currentTimeMillis());
+            return ds.update(credential);
+        }
+        credential.setSubjectGUID(getSubjectGUID());
+        return ds.insert(credential);
+    }
+
+    public void deleteSubjectCredential(SubjectCredential credential) throws AccessSecurityException {
+        requireSignedIn();
+        ds.delete(credential, true);
+    }
+
+    /** The whole row, secret included, opened for its owner; null when it is gone or nobody is signed in. */
+    public SubjectCredential getSubjectCredential(String guid) {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o) || SUS.isEmpty(guid)) return null;
+        List<SubjectCredential> found = ds.userSearchByID(o, SubjectCredential.NVC_SUBJECT_CREDENTIAL, guid);
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    /**
+     * <b>A projected read: it omits {@code secret}</b>, so a list on screen holds no password
+     * and no private key. Rows from here are not saveable; see {@link #saveSubjectCredential}.
+     * Empty when signed out.
+     */
+    public List<SubjectCredential> getAllSubjectCredentials() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return ds.userSearch(o, SubjectCredential.NVC_SUBJECT_CREDENTIAL, SUBJECT_CREDENTIAL_LIST_FIELDS);
+    }
+
+    // SSH hosts (2026-12-02): the hosts the subject keeps to connect to, zoxweb-core's IPAddress
+    // rows (name = the label, inet_address, port). A host names no login.
+
+    public org.zoxweb.shared.net.IPAddress saveSshHost(org.zoxweb.shared.net.IPAddress host) throws AccessSecurityException {
+        requireSignedIn();
+        if (SUS.isNotEmpty(host.getGUID())) return ds.update(host);
+        host.setSubjectGUID(getSubjectGUID());
+        return ds.insert(host);
+    }
+
+    public void deleteSshHost(org.zoxweb.shared.net.IPAddress host) throws AccessSecurityException {
+        requireSignedIn();
+        ds.delete(host, true);
+    }
+
+    // SSH host groups (2026-12-04): subject-owned DataContent rows whose canonical_id is
+    // SshHostModel.GROUP_ID (name = the group, data = one host label per line). No new entity;
+    // the same shape as the scripts.
+
+    public DataContent saveSshHostGroup(DataContent group) throws AccessSecurityException {
+        requireSignedIn();
+        if (!SshHostModel.GROUP_ID.equals(group.getCanonicalID()))
+            throw new AccessSecurityException("Not a host group");
+        if (SUS.isNotEmpty(group.getGUID())) {
+            group.setLastTimeUpdated(System.currentTimeMillis());
+            return ds.update(group);
+        }
+        group.setSubjectGUID(getSubjectGUID());
+        return ds.insert(group);
+    }
+
+    public void deleteSshHostGroup(DataContent group) throws AccessSecurityException {
+        requireSignedIn();
+        if (!SshHostModel.GROUP_ID.equals(group.getCanonicalID()))
+            throw new AccessSecurityException("Not a host group");
+        ds.delete(group, true);
+    }
+
+    /** The signed-in subject's host groups; empty when signed out. */
+    public List<DataContent> getAllSshHostGroups() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return ds.userSearch(o, DataContent.NVC_DATA_CONTENT, null,
+                new QueryMatchString("canonical_id", SshHostModel.GROUP_ID, Const.RelationalOperator.EQUAL));
+    }
+
+    /** The signed-in subject's saved hosts; empty when signed out. */
+    public List<org.zoxweb.shared.net.IPAddress> getAllSshHosts() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return ds.userSearch(o, org.zoxweb.shared.net.IPAddress.NVC_IP_ADDRESS, null);
+    }
+
+    /** The signed-in subject's scripts, bodies included (a script is small); empty when signed out. */
+    public List<DataContent> getAllScripts() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return ds.userSearch(o, DataContent.NVC_DATA_CONTENT, null,
+                new QueryMatchString("canonical_id", ScriptModel.CANONICAL_ID, Const.RelationalOperator.EQUAL));
     }
 
 }

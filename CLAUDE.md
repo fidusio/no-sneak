@@ -325,6 +325,56 @@
 > offered nothing; JSSH is closed on sign out and on exit (`no-sneak-app/CLAUDE.md` →
 > *ScanPanel* → *Open SSH*). **Tools → SSH** in the menu bar (a new Tools menu between View and
 > Help) opens JSSH with no host chosen, for a connection on the fly.
+> **2026-12-02, uncommitted — JSSH through its controller:** the app's four JSSH calls
+> (`ScanPanel`, `MenuBarFactory`, `NoSneakMain` twice) go through `JSSHMain.controller()`
+> (jssh 1.3.9), with the same behaviour as before. Step 1 of the SSH control plan; scripts and
+> SSH logins are not built (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *Open SSH*).
+> **Same day, uncommitted — the Scripts page** ("copy the script from the file system into the
+> no sneak DB, so we can select 1 or 2 or 3 scripts to inject into the SSH session"): a new
+> **SSH** section in the sidebar with **Scripts**. A script is a subject-owned `DataContent`
+> row marked `canonical_id = ssh-script` (no new entity), written in an editor or imported from
+> files. The subject selects one or several, picks an open JSSH session and presses **Run**
+> (typed into its terminal) or **Install** (written as files on its server), after one
+> confirmation that names the scripts and the session. The scope section above gained the *SSH
+> delivery* rules for it. Step 2 of the SSH control plan (`no-sneak-app/CLAUDE.md` →
+> *ScriptsPanel*).
+> **Same day, uncommitted — the SSH Logins page** (step 3 of the plan): the subject's remote
+> logins, zoxweb-core's new **`SubjectCredential`** rows (a login name with a password or a key
+> pair; the secret a sealed `byte[]`). A key pair is generated in the app (Ed25519, RSA, EC) or
+> an existing private key file is imported; **Connect** opens a JSSH session to a typed host
+> with the selected login; **Publish key** adds a key's public line to the `authorized_keys` of
+> the account an open session is signed in to. **A login is tied to no host** (the maintainer:
+> "I pick a subject and I pick a host. The login succeeds or fails … we should not tie remote
+> host to a subject"): nothing records a pairing and nothing is retried. *Open SSH* on a scanned
+> host now offers the subject's logins beside the Connect dialog. Needs zoxweb-core 2.4.1,
+> h2p-datastore 1.0.0, jssh 1.3.9 and io-xlogistx's `xlogistx-opsec` (the SSH key methods of `OPSecUtil`) installed from source (`no-sneak-app/CLAUDE.md` →
+> *SshLoginsPanel*).
+> **Same day, uncommitted — the SSH Hosts page** (the maintainer: "have a list of hosts to
+> connect to, like the host port … so we can build one or save ones and then we use them"): a
+> third item in the SSH section. A saved host is zoxweb-core's existing **`IPAddress`** row (the
+> label, the host, the port; no new entity), kept per subject. The subject selects one host,
+> picks one of their logins in the **Login** box (or *Type the login in the SSH client*) and
+> presses **Connect**. **A host is tied to no login**, as a login is tied to no host, and the
+> page never goes over the list by itself (`no-sneak-app/CLAUDE.md` → *SshHostsPanel*).
+> **2026-12-04, uncommitted — host groups** (the maintainer: "we did similar grouping inside the
+> probes. It's the same concept"): a group is a name over saved SSH hosts, and a host can be in
+> several (a `DataContent` row marked `ssh-host-group`, one host label per line: no entity
+> changed). On the SSH Hosts page the Group box filters the table, *New group* / *Edit group*
+> open a name and a checklist of the hosts, and **Connect group** signs in to every host of the
+> picked group with the picked login, after one confirmation that names each host; the *SSH
+> delivery* rules above were reworded for it (`no-sneak-app/CLAUDE.md` → *SshHostsPanel*).
+> **2026-12-04, uncommitted — a script goes to several sessions at once:** the Scripts page's
+> session box is a list; several picked sessions get the selected scripts at the same time, after
+> one confirmation that names every session (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*). **2026-12-03:**
+> zoxweb-core's `SubjectCredential` became a `CredentialInfo` with a mandatory `credential_status`;
+> `Session.saveSubjectCredential` sets `ACTIVE`.
+> **2026-12-02, uncommitted — Mongo is gone** (the maintainer: "Mongo is no longer supported or a
+> candidate. We're only using H2DB and maybe Postgres in the future"; then, on converting the
+> tool to the vault instead: "just delete it no need"): `DMTool`, `NSCoreUtil` and `DMToolTest`
+> are deleted from `no-sneak-app` (the `tools` package is gone), and so is the
+> `org.zoxweb:xlogistx-datastore` dependency, in the app's pom and in the parent's dependency
+> management. There is no command-line subject admin tool now; the app's own screens do those
+> jobs. Earlier notes that say Mongo is "deprecated" or "on standby" read as removed.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
@@ -360,6 +410,25 @@ discovery on a segment the operator controls, grading, and reporting.
 store. Scan reports carry network topology and are sensitive: they cross a trust boundary only when
 the subject attaches one to a chat, under the subject's own provider credentials. Any path that
 shows one subject's data to another is a defect, not a feature — see `PENDING-ISSUES.md` finding 1.
+
+**SSH delivery (maintainer's decision, 2026-12-02).** One thing the app does is not
+observational, and it is bounded like this:
+
+- NoSneak delivers a script or a file to an SSH session of a host the subject administers,
+  through JSSH, and only on the subject's confirmation for that host and that action.
+- It never reads, stores or analyses what the shell does. The output stays in the JSSH terminal.
+- Nothing is pushed by itself: no action follows a scan result automatically. A send covers
+  only sessions the subject opened, signed in to and picked by hand (several since 2026-12-04,
+  the maintainer: "select multi-SSH session, not one. So it will send simultaneously"), and the
+  confirmation names each of them.
+- A stored SSH credential is the subject's own, sealed in their store, and is
+  used only to open the session they asked for. The subject picks one credential for one host,
+  each time, or (since 2026-12-04, the maintainer: "we're going to create a group of hosts …
+  to do login to all of them") one credential for the hosts of one **group**: hosts the subject
+  saved and grouped by hand, each named in the confirmation, each tried once with that
+  credential only. A refusal is reported and never retried, no second credential is tried, and
+  no pairing is recorded. Guessing, spraying and trying credentials over hosts the subject did
+  not list stay out of scope; so does a connection that follows a scan result by itself.
 
 A change that would cross one of those lines is out of scope for this repo: say so, and propose the
 detection-only or narrower-design version instead.
@@ -423,8 +492,7 @@ mvn clean install -pl xlogistx-scan -am
 mvn -pl no-sneak-app test -DskipTests=false
 ```
 
-External dependencies are zoxweb (`org.zoxweb.*`, including zoxweb-datastore's `xlogistx-datastore`
-and `h2p-datastore`) and the `io-xlogistx` modules (`common`, `core`, `http`, `shiro`, `opsec`,
+External dependencies are zoxweb (`org.zoxweb.*`, including zoxweb-datastore's `h2p-datastore`) and the `io-xlogistx` modules (`common`, `core`, `http`, `shiro`, `opsec`,
 `gui-audio`, `scan`, `net`). **Bouncy Castle is the only cryptographic library**, and
 reusable crypto/utility helpers belong in `opsec/OPSecUtil`, not in this repo.
 

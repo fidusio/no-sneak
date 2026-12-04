@@ -14,7 +14,6 @@ import java.util.function.BooleanSupplier;
  * column header) and {@link GetDescription} (its tooltip). The panels render through those three
  * methods and carry no literal strings of their own; gui-audio's
  * {@code GUIUtil.applyProp(component, ref)} is the one place that maps them onto a component.
- * The twin of core's {@code NSCoreUtil}.
  */
 public class NSAppUtil {
     private NSAppUtil() {
@@ -186,11 +185,448 @@ public class NSAppUtil {
         }
     }
 
+    /** The Scripts page (2026-12-02): the subject's SSH scripts, the session they are sent to, Run and Install. */
+    public enum ScriptsPage implements GetNameDescriptionDisplay {
+        PAGE("scripts", "Scripts", "Scripts kept under your account, to run or install on an SSH session you opened."),
+        NEW("scripts.new", "New script", "Write a script in the editor"),
+        IMPORT("scripts.import", "Import files", "Copy script files from this computer into your store"),
+        IMPORT_DIALOG("scripts.import.dialog", "Import scripts", null),
+        SEARCH("scripts.search", "Search name, path, description", "Filters the scripts by name, install path, description or source"),
+        COUNT("scripts.count", "", "How many scripts are listed"),
+        EMPTY("scripts.empty", "No scripts yet", null),
+        TABLE("scripts.table", "Scripts", "Your scripts; select one or several to send, double-click to edit one"),
+        SESSION_LABEL("scripts.session.label", "SSH sessions", null),
+        SESSION("scripts.session", "", "The open SSH sessions. Select one, or several with Ctrl or Shift: the selected scripts are sent to all of them at the same time"),
+        NO_SESSION("scripts.session.none", "No open SSH session", null),
+        OPEN_SSH("scripts.openSsh", "Open SSH", "Open the SSH client to connect to a host; the session then shows in the list"),
+        RUN("scripts.run", "Run", "Type the selected scripts into the terminal of every selected session, each line followed by Enter. The output stays in those terminals"),
+        INSTALL("scripts.install", "Install", "Write the selected scripts as files on the server of every selected session, each at its install path"),
+        RUN_DIALOG("scripts.run.dialog", "Run scripts", null),
+        INSTALL_DIALOG("scripts.install.dialog", "Install scripts", null),
+        STATUS("scripts.status", "", "What the last Run, Install or Import did"),
+        HOWTO_TITLE("scripts.howto", "How scripts work", null),
+        HOWTO_TEXT("scripts.howto.text", "A script is text you keep in your encrypted store. Nothing is sent by itself: you connect to a host and sign in, select the scripts, pick that session, or several sessions to send to all of them at once, and confirm. What the script prints stays in the SSH terminal; it is not read or kept here.", null),
+        HOWTO_NEW("scripts.howto.new", "New script", "Write it in the editor and save it."),
+        HOWTO_IMPORT("scripts.howto.import", "Import files", "Copy one or several script files from this computer."),
+        HOWTO_SEND("scripts.howto.send", "Open SSH", "Connect and sign in, then Run or Install the selected scripts on that session."),
+        SCRIPT_TITLE("scripts.script.title", "", "The selected script"),
+        EDIT("scripts.script.edit", "Edit", "Change the script, its name, install path or permissions"),
+        DELETE("scripts.script.delete", "Delete", "Delete the selected scripts from your store; files already installed on a server stay there"),
+        DELETE_DIALOG("scripts.script.delete.dialog", "Delete scripts", null),
+        FACT_DESCRIPTION("scripts.script.description", "Description", null),
+        FACT_PATH("scripts.script.path", "Install path", "Where Install writes the file; a path that does not start with / is under the login's home folder"),
+        FACT_PERMISSIONS("scripts.script.permissions", "Permissions", null),
+        FACT_SOURCE("scripts.script.source", "Source", null),
+        FACT_SIZE("scripts.script.size", "Size", null),
+        SOURCE_EDITOR("scripts.script.source.editor", "written in NoSneak", null),
+        SOURCE_FILE("scripts.script.source.file", "imported from", null),
+        TEXT("scripts.script.text", "", "The script, read-only here; Edit changes it"),
+        SEVERAL_TITLE("scripts.several", "scripts selected", null),
+        ERROR_DIALOG("scripts.error.dialog", "Scripts", null);
+
+        private final GetNameDescriptionDisplay gndd;
+
+        ScriptsPage(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The script editor (2026-12-02): name, description, install path, permissions and the text, Save and Cancel. */
+    public enum ScriptEditor implements GetNameDescriptionDisplay {
+        EDITOR("scriptEditor", "Edit script", "A script's name, where it is installed, and its text"),
+        TITLE_NEW("scriptEditor.title.new", "New script", null),
+        TITLE_EDIT("scriptEditor.title.edit", "Edit script", null),
+        BACK("scriptEditor.back", "Scripts", "Back to the scripts; what was typed here is not saved"),
+        NAME("scriptEditor.name", "Name", null),
+        NAME_FIELD("scriptEditor.name.field", "", "The script's name, unique among your scripts"),
+        DESCRIPTION("scriptEditor.description", "Description", null),
+        DESCRIPTION_FIELD("scriptEditor.description.field", "", "One line about what the script does (optional)"),
+        PATH("scriptEditor.path", "Install path", null),
+        PATH_FIELD("scriptEditor.path.field", "scripts/name", "Where Install writes the file on the server. A path that does not start with / is under the login's home folder; empty means scripts/ and the script's name"),
+        PERMISSIONS("scriptEditor.permissions", "Permissions", null),
+        PERMISSIONS_FIELD("scriptEditor.permissions.field", "0755", "The installed file's mode in octal, such as 0755 (runnable) or 0644"),
+        TEXT_LABEL("scriptEditor.text.label", "Script", null),
+        TEXT("scriptEditor.text", "", "The script. Run types it line by line into the terminal; Install writes it as a file"),
+        MESSAGE("scriptEditor.message", "", "Why the script cannot be saved yet"),
+        SAVE("scriptEditor.save", "Save", "Save the script in your store"),
+        CANCEL("scriptEditor.cancel", "Cancel", "Back to the scripts without saving");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        ScriptEditor(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The columns of the Scripts table, in order; {@code ScriptModel} reads its headers here. */
+    public enum ScriptColumn implements GetNameDescriptionDisplay {
+        NAME("scripts.col.name", "Name", "The script's name"),
+        PATH("scripts.col.path", "Install path", "Where Install writes the file on the server"),
+        PERMISSIONS("scripts.col.permissions", "Mode", "The installed file's permissions, in octal"),
+        SIZE("scripts.col.size", "Size", "The size of the script's text"),
+        DESCRIPTION("scripts.col.description", "Description", "The script's one-line description");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        ScriptColumn(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The SSH Logins page (2026-12-02): the subject's remote logins, the host to connect to, and publishing a public key. */
+    public enum SshLoginsPage implements GetNameDescriptionDisplay {
+        PAGE("sshLogins", "SSH Logins", "Logins you keep for remote hosts: a password or a key pair. You pick the host when you connect."),
+        NEW_PASSWORD("sshLogins.newPassword", "New password login", "Store a login name and its password"),
+        NEW_KEY("sshLogins.newKey", "Generate key pair", "Create a new key pair here; the private key stays sealed in your store"),
+        IMPORT_KEY("sshLogins.importKey", "Import key", "Read an existing private key file (OpenSSH, PEM or PuTTY .ppk) into your store"),
+        IMPORT_DIALOG("sshLogins.importKey.dialog", "Import private key", null),
+        PASSPHRASE_DIALOG("sshLogins.passphrase.dialog", "Key passphrase", null),
+        SEARCH("sshLogins.search", "Search label, login name, algorithm", "Filters the logins by label, login name, kind, algorithm or description"),
+        COUNT("sshLogins.count", "", "How many logins are listed"),
+        EMPTY("sshLogins.empty", "No SSH logins yet", null),
+        TABLE("sshLogins.table", "SSH logins", "Your logins; select one to connect with it, double-click to edit it"),
+        HOST_LABEL("sshLogins.host.label", "Host", null),
+        HOST("sshLogins.host", "host or address", "The host to connect to with the selected login. A login is tied to no host: any host can be typed here"),
+        PORT_LABEL("sshLogins.port.label", "Port", null),
+        PORT("sshLogins.port", "22", "The SSH port; empty means 22"),
+        CONNECT("sshLogins.connect", "Connect", "Open an SSH session to the host with the selected login. The host accepts the login or refuses it"),
+        SESSION_LABEL("sshLogins.session.label", "SSH session", null),
+        SESSION("sshLogins.session", "", "The open SSH session a public key is published to"),
+        NO_SESSION("sshLogins.session.none", "No open SSH session", null),
+        PUBLISH("sshLogins.publish", "Publish key", "Add the selected login's public key to the authorized keys of the account the picked session is signed in to, so that account then accepts the key"),
+        PUBLISH_DIALOG("sshLogins.publish.dialog", "Publish key", null),
+        STATUS("sshLogins.status", "", "What the last Connect, Publish or save did"),
+        HOWTO_TITLE("sshLogins.howto", "How SSH logins work", null),
+        HOWTO_TEXT("sshLogins.howto.text", "A login is a login name with a password or a key pair, sealed in your encrypted store. It is tied to no host: to connect you select a login, type a host and press Connect, and the host accepts it or refuses it. Nothing is tried by itself.", null),
+        HOWTO_PASSWORD("sshLogins.howto.password", "New password login", "A login name and its password."),
+        HOWTO_KEY("sshLogins.howto.key", "Generate key pair", "A new key pair made here. The server must be given its public key before it accepts it."),
+        HOWTO_PUBLISH("sshLogins.howto.publish", "Publish key", "Sign in to the server once with a password, then select the key login, pick that session and press Publish key."),
+        LOGIN_TITLE("sshLogins.login.title", "", "The selected login"),
+        EDIT("sshLogins.login.edit", "Edit", "Change the label, the login name, the description or the password"),
+        DELETE("sshLogins.login.delete", "Delete", "Delete the login from your store; a public key already on a server stays there"),
+        DELETE_DIALOG("sshLogins.login.delete.dialog", "Delete login", null),
+        FACT_LOGIN("sshLogins.login.name", "Login name", null),
+        FACT_KIND("sshLogins.login.kind", "Kind", null),
+        FACT_ALGORITHM("sshLogins.login.algorithm", "Algorithm", null),
+        FACT_DESCRIPTION("sshLogins.login.description", "Description", null),
+        FACT_SECRET("sshLogins.login.secret", "Secret", "Sealed in your store; never shown"),
+        PUBLIC_KEY_LABEL("sshLogins.login.publicKey.label", "Public key", null),
+        PUBLIC_KEY("sshLogins.login.publicKey", "", "The line a server's authorized_keys file takes; safe to share"),
+        COPY_PUBLIC("sshLogins.login.publicKey.copy", "Copy public key", "Copy the public key line to the clipboard"),
+        KIND_PASSWORD("sshLogins.kind.password", "Password", null),
+        KIND_KEY("sshLogins.kind.key", "Key pair", null),
+        ERROR_DIALOG("sshLogins.error.dialog", "SSH Logins", null);
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshLoginsPage(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The SSH login editor (2026-12-02): label, login name, description, and the password or the key type. */
+    public enum SshLoginEditor implements GetNameDescriptionDisplay {
+        EDITOR("sshLoginEditor", "Edit login", "A login's label, its name on the remote host, and its password or key"),
+        TITLE_PASSWORD("sshLoginEditor.title.password", "New password login", null),
+        TITLE_KEY("sshLoginEditor.title.key", "Generate key pair", null),
+        TITLE_IMPORT("sshLoginEditor.title.import", "Import key", null),
+        TITLE_EDIT("sshLoginEditor.title.edit", "Edit login", null),
+        BACK("sshLoginEditor.back", "SSH Logins", "Back to the logins; what was typed here is not saved"),
+        LABEL("sshLoginEditor.label", "Label", null),
+        LABEL_FIELD("sshLoginEditor.label.field", "", "A name for this login, unique among your logins"),
+        LOGIN("sshLoginEditor.login", "Login name", null),
+        LOGIN_FIELD("sshLoginEditor.login.field", "", "The user name on the remote host, such as root or admin"),
+        DESCRIPTION("sshLoginEditor.description", "Description", null),
+        DESCRIPTION_FIELD("sshLoginEditor.description.field", "", "One line about the login (optional)"),
+        PASSWORD("sshLoginEditor.password", "Password", null),
+        PASSWORD_FIELD("sshLoginEditor.password.field", "", "The password on the remote host; sealed in your store"),
+        PASSWORD_KEEP("sshLoginEditor.password.keep", "Leave the password empty to keep the stored one.", null),
+        KEY_TYPE("sshLoginEditor.keyType", "Key type", null),
+        KEY_TYPE_FIELD("sshLoginEditor.keyType.field", "", "The algorithm of the new key pair. Ed25519 is the usual choice"),
+        KEY_KEPT("sshLoginEditor.key.kept", "The key pair is kept as it is; the label, the login name and the description can change.", null),
+        KEY_IMPORTED("sshLoginEditor.key.imported", "Key read from", null),
+        MESSAGE("sshLoginEditor.message", "", "Why the login cannot be saved yet"),
+        SAVE("sshLoginEditor.save", "Save", "Save the login in your store"),
+        CANCEL("sshLoginEditor.cancel", "Cancel", "Back to the logins without saving");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshLoginEditor(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The columns of the SSH Logins table, in order; {@code SshLoginModel} reads its headers here. */
+    public enum SshLoginColumn implements GetNameDescriptionDisplay {
+        LABEL("sshLogins.col.label", "Label", "The login's label"),
+        LOGIN("sshLogins.col.login", "Login name", "The user name on the remote host"),
+        KIND("sshLogins.col.kind", "Kind", "A password or a key pair"),
+        ALGORITHM("sshLogins.col.algorithm", "Algorithm", "The key pair's algorithm"),
+        DESCRIPTION("sshLogins.col.description", "Description", "The login's one-line description");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshLoginColumn(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The SSH Hosts page (2026-12-02): the hosts the subject keeps to connect to, and connecting to one with a picked login. */
+    public enum SshHostsPage implements GetNameDescriptionDisplay {
+        PAGE("sshHosts", "SSH Hosts", "Hosts you keep to connect to: a label, a host and a port, and groups of them. You pick the login when you connect."),
+        NEW("sshHosts.new", "New host", "Add a host and its SSH port to your list"),
+        SEARCH("sshHosts.search", "Search label, host, port, group", "Filters the hosts by label, host, port or group"),
+        GROUP("sshHosts.group", "", "Shows the hosts of one group, and picks the group that Connect group signs in to"),
+        ALL_GROUPS("sshHosts.group.all", "All hosts", null),
+        NEW_GROUP("sshHosts.group.new", "New group", "Name a group and tick the hosts that belong to it"),
+        EDIT_GROUP("sshHosts.group.edit", "Edit group", "Rename the picked group or change its hosts"),
+        DELETE_GROUP("sshHosts.group.delete", "Delete group", "Delete the picked group; its hosts stay in your list"),
+        DELETE_GROUP_DIALOG("sshHosts.group.delete.dialog", "Delete group", null),
+        CONNECT_GROUP("sshHosts.connectGroup", "Connect group", "Open an SSH session to every host of the picked group with the picked login, after one confirmation that names each host. Each host is tried once; needs a group and one of your logins"),
+        CONNECT_GROUP_DIALOG("sshHosts.connectGroup.dialog", "Connect group", null),
+        COUNT("sshHosts.count", "", "How many hosts are listed"),
+        EMPTY("sshHosts.empty", "No SSH hosts yet", null),
+        TABLE("sshHosts.table", "SSH hosts", "Your hosts; select one to connect to it, double-click to edit it"),
+        LOGIN_LABEL("sshHosts.login.label", "Login", null),
+        LOGIN("sshHosts.login", "", "The login to sign in with on the selected host. A host is tied to no login: pick any of yours, or type one in the SSH client"),
+        BY_HAND("sshHosts.login.byHand", "Type the login in the SSH client", null),
+        CONNECT("sshHosts.connect", "Connect", "Open an SSH session to the selected host with the picked login. The host accepts the login or refuses it"),
+        STATUS("sshHosts.status", "", "What the last Connect or save did"),
+        HOWTO_TITLE("sshHosts.howto", "How SSH hosts work", null),
+        HOWTO_TEXT("sshHosts.howto.text", "A host is a label, an address and an SSH port, kept in your encrypted store. It is tied to no login: to connect you select a host, pick a login and press Connect, and the host accepts it or refuses it. A group is a name over hosts you ticked, and a host can be in several: pick the group and a login, and Connect group signs in to all of its hosts after you confirm the list. Each host is tried once; nothing is tried by itself.", null),
+        HOWTO_NEW("sshHosts.howto.new", "New host", "A label, the host name or address, and the port (22 when left empty)."),
+        HOST_TITLE("sshHosts.host.title", "", "The selected host"),
+        EDIT("sshHosts.host.edit", "Edit", "Change the label, the host or the port"),
+        DELETE("sshHosts.host.delete", "Delete", "Delete the host from your list"),
+        DELETE_DIALOG("sshHosts.host.delete.dialog", "Delete host", null),
+        FACT_HOST("sshHosts.host.address", "Host", null),
+        FACT_PORT("sshHosts.host.port", "Port", null),
+        FACT_GROUPS("sshHosts.host.groups", "Groups", null),
+        NO_GROUP("sshHosts.host.groups.none", "None", null);
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshHostsPage(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The SSH host group editor (2026-12-04): a name and a checklist of the subject's hosts. */
+    public enum SshHostGroupEditor implements GetNameDescriptionDisplay {
+        EDITOR("sshHostGroupEditor", "Edit group", "Name a group and tick its hosts"),
+        TITLE_NEW("sshHostGroupEditor.title.new", "New group", null),
+        TITLE_EDIT("sshHostGroupEditor.title.edit", "Edit group", null),
+        BACK("sshHostGroupEditor.back", "SSH Hosts", "Back to the hosts; what was changed here is not saved"),
+        NAME("sshHostGroupEditor.name", "Name", null),
+        NAME_FIELD("sshHostGroupEditor.name.field", "", "The group's name, unique among your groups"),
+        HOSTS("sshHostGroupEditor.hosts", "Hosts", null),
+        LIST("sshHostGroupEditor.list", "", "Your saved hosts; tick the ones that belong to this group"),
+        MESSAGE("sshHostGroupEditor.message", "", "Why the group cannot be saved yet"),
+        SAVE("sshHostGroupEditor.save", "Save", "Save the group in your store"),
+        CANCEL("sshHostGroupEditor.cancel", "Cancel", "Back to the hosts without saving");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshHostGroupEditor(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The SSH host editor (2026-12-02): label, host, port. */
+    public enum SshHostEditor implements GetNameDescriptionDisplay {
+        EDITOR("sshHostEditor", "Edit host", "A host's label, its name or address, and its SSH port"),
+        TITLE_NEW("sshHostEditor.title.new", "New host", null),
+        TITLE_EDIT("sshHostEditor.title.edit", "Edit host", null),
+        BACK("sshHostEditor.back", "SSH Hosts", "Back to the hosts; what was typed here is not saved"),
+        LABEL("sshHostEditor.label", "Label", null),
+        LABEL_FIELD("sshHostEditor.label.field", "", "A name for this host, unique among your hosts; the host itself when left empty"),
+        HOST("sshHostEditor.host", "Host", null),
+        HOST_FIELD("sshHostEditor.host.field", "", "The host name or address"),
+        PORT("sshHostEditor.port", "Port", null),
+        PORT_FIELD("sshHostEditor.port.field", "", "The SSH port; empty means 22"),
+        MESSAGE("sshHostEditor.message", "", "Why the host cannot be saved yet"),
+        SAVE("sshHostEditor.save", "Save", "Save the host in your store"),
+        CANCEL("sshHostEditor.cancel", "Cancel", "Back to the hosts without saving");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshHostEditor(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The columns of the SSH Hosts table, in order; {@code SshHostModel} reads its headers here. */
+    public enum SshHostColumn implements GetNameDescriptionDisplay {
+        LABEL("sshHosts.col.label", "Label", "The host's label"),
+        HOST("sshHosts.col.host", "Host", "The host name or address"),
+        PORT("sshHosts.col.port", "Port", "The SSH port"),
+        GROUPS("sshHosts.col.groups", "Groups", "The groups the host belongs to");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshHostColumn(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
     /** Every page the sidebar offers, in sidebar order (moved here from {@code Navigator.Screen}, 2026-11-01): the display name is what the sidebar, the View menu and the page title show, the description their tooltip. */
     public enum Screen implements GetNameDescriptionDisplay {
         SCAN("nav.scan", "Scan", "Targets, ports and options; the hosts, services and raw report of the run"),
         SCAN_HISTORY("nav.scanHistory", "Scan History", "Every report you ran, kept under your account"),
         PROBES("nav.probes", "Probe Library", "The bundled service probes and yours, readable in full"),
+        SCRIPTS("nav.scripts", "Scripts", "Scripts you keep and send to an SSH session you opened: run or install"),
+        SSH_LOGINS("nav.sshLogins", "SSH Logins", "Logins you keep for remote hosts, a password or a key pair, and connecting with one"),
+        SSH_HOSTS("nav.sshHosts", "SSH Hosts", "Hosts you keep to connect to, a host and its port, and connecting to one with a login you pick"),
         CHAT("nav.chat", "Chat", "Your chats with the assistant: open one, or start a new one"),
         CAPTURE("nav.capture", "Capture", "Screen areas shot at once, kept for the chat"),
         SKILLS("nav.skills", "Skills", "Instructions the assistant carries into a chat"),
@@ -667,8 +1103,12 @@ public class NSAppUtil {
         ADDRESS("hostDetail.address", "", null),
         SUBTITLE("hostDetail.subtitle", "", null),
         HEAD("hostDetail.head", "", null),
-        SSH_OPEN("hostDetail.ssh.open", "Open SSH", "Open an SSH session to this host in JSSH, on the SSH port the scan found. You sign in there with your own account"),
+        SSH_OPEN("hostDetail.ssh.open", "Open SSH", "Open an SSH session to this host, on the SSH port the scan found: with one of your SSH logins, or by typing the login in the SSH client"),
         SSH_MENU("hostDetail.ssh.menu", "", null),
+        SSH_CHOOSE_DIALOG("hostDetail.ssh.choose.dialog", "Open SSH", null),
+        SSH_CHOOSE_TEXT("hostDetail.ssh.choose.text", "Sign in to", null),
+        SSH_BY_HAND("hostDetail.ssh.byHand", "Type the login in the SSH client", null),
+        SSH_FAILED_DIALOG("hostDetail.ssh.failed.dialog", "SSH login", null),
         ADAPTER("hostDetail.adapter", "Network adapter", null),
         ADAPTER_MAC("hostDetail.adapter.mac", "MAC", null),
         ADAPTER_VENDOR("hostDetail.adapter.vendor", "Vendor", null),
@@ -722,6 +1162,7 @@ public class NSAppUtil {
         SIGN_OUT("shell.signOut", "Sign out", "Sign out of NoSneak and return to the unlock screen"),
         SIGN_OUT_DIALOG("shell.signOut.dialog", "Sign out", null),
         SECTION_SCAN("shell.section.scan", "Scan", null),
+        SECTION_SSH("shell.section.ssh", "SSH", null),
         SECTION_ASSISTANT("shell.section.assistant", "Assistant", null),
         SECTION_ACCOUNT("shell.section.account", "Account", null),
         SECTION_ADMIN("shell.section.admin", "Admin", null),
