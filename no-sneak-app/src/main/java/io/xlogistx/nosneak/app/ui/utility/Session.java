@@ -3,6 +3,7 @@ package io.xlogistx.nosneak.app.ui.utility;
 import io.xlogistx.nosneak.app.NoSneakStore;
 import io.xlogistx.scan.data.ProbeType;
 import io.xlogistx.scan.data.ProbeGroup;
+import io.xlogistx.nosneak.app.NSAppUtil;
 import io.xlogistx.nosneak.app.ui.ssh.ScriptModel;
 import io.xlogistx.nosneak.app.ui.ssh.SshHostModel;
 import org.zoxweb.shared.security.SubjectCredential;
@@ -256,7 +257,7 @@ public class Session {
             data = macVendorSource.get();
             // an error page or a captive portal answers 200 with something that is not a manuf file
             if (data == null || new OUIDB().load(data).size() == 0) {
-                throw new IOException("the vendor list from " + OUIDB.MAIN_URL + " is empty or not a manuf file");
+                throw new IOException(NSAppUtil.text(NSAppUtil.SessionText.VENDOR_LIST_EMPTY, OUIDB.MAIN_URL));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -313,7 +314,7 @@ public class Session {
             try {
                 nio = new NIOSocket(TaskUtil.defaultTaskProcessor(), TaskUtil.defaultTaskScheduler());
             } catch (Exception e) {
-                throw new IllegalStateException("Could not open the scanning socket: " + e.getMessage(), e);
+                throw new IllegalStateException(NSAppUtil.text(NSAppUtil.SessionText.NO_SCAN_SOCKET, e.getMessage()), e);
             }
         }
         return nio;
@@ -408,7 +409,7 @@ public class Session {
      * @throws AccessSecurityException {@code "Invalid Credentials"} on any authentication failure
      */
     public void loginUsernamePassword(String subject, char[] password) throws AccessSecurityException {
-        if (SUS.isEmpty(subject) || password == null) throw new AccessSecurityException("Invalid Credentials");
+        if (SUS.isEmpty(subject) || password == null) throw new AccessSecurityException(NSAppUtil.SessionText.INVALID_CREDENTIALS.getDisplayName());
 
         Subject shiro = new Subject.Builder(domainSecurityManager.getSecurityManager()).buildSubject();
         SubjectIdentifier si;
@@ -419,11 +420,11 @@ public class Session {
         } catch (RuntimeException e) {
             // AuthenticationException (unknown or inactive principal, bad password) or an invalid
             // principal id from the manager: one answer for all
-            throw new AccessSecurityException("Invalid Credentials", e);
+            throw new AccessSecurityException(NSAppUtil.SessionText.INVALID_CREDENTIALS.getDisplayName(), e);
         }
         if (si == null) {
             shiro.logout();
-            throw new AccessSecurityException("Invalid Credentials");
+            throw new AccessSecurityException(NSAppUtil.SessionText.INVALID_CREDENTIALS.getDisplayName());
         }
 
         Subject previous = this.subject;
@@ -461,7 +462,7 @@ public class Session {
      * @throws AccessSecurityException {@code "Not signed in"} when no subject is signed in
      */
     private void requireSignedIn() throws AccessSecurityException {
-        if (subjectIdentifier == null || principalID == null) throw new AccessSecurityException("Not signed in");
+        if (subjectIdentifier == null || principalID == null) throw new AccessSecurityException(NSAppUtil.SessionText.NOT_SIGNED_IN.getDisplayName());
     }
 
     /**
@@ -487,10 +488,10 @@ public class Session {
         } catch (AccessSecurityException e) {
             // only a duplicate principal reads as "taken"; a store failure keeps its own reason
             String reason = e.getMessage() == null ? "" : e.getMessage();
-            if (reason.contains("already exists")) throw new AccessSecurityException("That username is already taken", e);
-            throw new AccessSecurityException("Registration failed: " + rootMessage(e), e);
+            if (reason.contains("already exists")) throw new AccessSecurityException(NSAppUtil.SessionText.USERNAME_TAKEN.getDisplayName(), e);
+            throw new AccessSecurityException(NSAppUtil.text(NSAppUtil.SessionText.REGISTRATION_FAILED, rootMessage(e)), e);
         } catch (RuntimeException e) {
-            throw new AccessSecurityException("Registration failed: " + rootMessage(e), e);
+            throw new AccessSecurityException(NSAppUtil.text(NSAppUtil.SessionText.REGISTRATION_FAILED, rootMessage(e)), e);
         }
     }
 
@@ -514,7 +515,7 @@ public class Session {
         try {
             secretKey = CryptoUtil.generateSecretKey(CryptoConst.CryptoAlgo.AES, 256);
         } catch (NoSuchAlgorithmException e) {
-            throw new AccessSecurityException("Could not generate a key", e);
+            throw new AccessSecurityException(NSAppUtil.SessionText.KEY_NOT_GENERATED.getDisplayName(), e);
         }
 
         SubjectAPIKey sak = new SubjectAPIKey();
@@ -532,7 +533,7 @@ public class Session {
 
 
         requireSignedIn();
-        if (rawKey == null || rawKey.isBlank()) throw new AccessSecurityException("Key cannot be empty");
+        if (rawKey == null || rawKey.isBlank()) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_EMPTY.getDisplayName());
 
         SubjectAPIKey key = new SubjectAPIKey();
         NVGenericMap props = key.getProperties();
@@ -588,7 +589,7 @@ public class Session {
         try {
             vendor = new AppIDDefault(domainID.trim(), appID.trim());
         } catch (IllegalArgumentException e) {
-            throw new AccessSecurityException("Invalid domain or app ID", e);
+            throw new AccessSecurityException(NSAppUtil.SessionText.KEY_BAD_SCOPE.getDisplayName(), e);
         }
         props.build(APIKeyInfo.VENDOR_DOMAIN, vendor.getDomainID());
         props.build(APIKeyInfo.VENDOR_APP, vendor.getAppID());
@@ -611,7 +612,7 @@ public class Session {
     private static NVGenericMap propertiesOf(APIKey<String> key) throws AccessSecurityException {
         NVGenericMap props = key.getProperties();
         if (props == null) {
-            if (!(key instanceof PropertyImpl dao)) throw new AccessSecurityException("Key cannot store properties");
+            if (!(key instanceof PropertyImpl dao)) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_NO_PROPERTIES.getDisplayName());
             props = new NVGenericMap();
             dao.setValue(PropertyImpl.Param.PROPERTIES, props);
         }
@@ -625,7 +626,7 @@ public class Session {
 
         // signature to void, throw security exception
         requireSignedIn();
-        if (key == null) throw new AccessSecurityException("Empty Key");
+        if (key == null) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_NONE.getDisplayName());
 
         domainSecurityManager.deleteCredential(key);
         pcs.firePropertyChange("credentials", null, key);
@@ -635,9 +636,9 @@ public class Session {
     public void rotateAPIKey(APIKey<String> key) throws AccessSecurityException {
 
         requireSignedIn();
-        if (key == null) throw new AccessSecurityException("Empty Key");
+        if (key == null) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_NONE.getDisplayName());
 
-        if (isExternalKey(key)) throw new AccessSecurityException("Cannot rotate external key");
+        if (isExternalKey(key)) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_EXTERNAL.getDisplayName());
 
         SubjectAPIKey fresh = generateAPIKey();
 
@@ -671,7 +672,7 @@ public class Session {
 
     public void setAssistantEnabled(APIKey<String> key, boolean enabled) throws AccessSecurityException {
         requireSignedIn();
-        if (key == null) throw new AccessSecurityException("Empty Key");
+        if (key == null) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_NONE.getDisplayName());
 
         propertiesOf(key).build(APIKeyInfo.ASSISTANT_ENABLED, Boolean.toString(enabled));
         domainSecurityManager.updateCredential(subjectIdentifier, key);
@@ -774,15 +775,15 @@ public class Session {
      */
     public void removeIdentifier(PrincipalIdentifier principal) throws AccessSecurityException {
 
-        if (principal == null) throw new AccessSecurityException("Identifier cannot be empty");
+        if (principal == null) throw new AccessSecurityException(NSAppUtil.SessionText.IDENTIFIER_EMPTY.getDisplayName());
         requireSignedIn();
         // the manager refuses the last principal as well, in a transaction; this is the readable answer
         if (getAllPrincipalIDForLoggedInUser().size() <= 1) {
-            throw new AccessSecurityException("Cannot remove the only identifier");
+            throw new AccessSecurityException(NSAppUtil.SessionText.IDENTIFIER_ONLY.getDisplayName());
         }
 
         if (!domainSecurityManager.deletePrincipalID(principal)) {
-            throw new AccessSecurityException("Could not remove identifier");
+            throw new AccessSecurityException(NSAppUtil.SessionText.IDENTIFIER_NOT_REMOVED.getDisplayName());
         }
 
         if (principal.getPrincipalID().equals(principalID)) {
@@ -802,12 +803,12 @@ public class Session {
 
         // 1. verify the current password (no login: works while a password reset is pending too)
         if (!domainSecurityManager.verifyPassword(principalID, new String(current))) {
-            throw new AccessSecurityException("Current password is incorrect");
+            throw new AccessSecurityException(NSAppUtil.SessionText.PASSWORD_WRONG.getDisplayName());
         }
 
         // 2. validate the new password against the policy
         if (!FilterType.PASSWORD.isValid(new String(next))) {
-            throw new AccessSecurityException("New password does not meet requirements");
+            throw new AccessSecurityException(NSAppUtil.SessionText.PASSWORD_RULES.getDisplayName());
         }
 
         // 3. replace the PASSWORD credential. Hash first, then update the existing entity
@@ -843,7 +844,7 @@ public class Session {
                                  String provider, String baseURI, String authScheme, String headerName) throws AccessSecurityException {
 
         requireSignedIn();
-        if (apiKey == null) throw new AccessSecurityException("Invalid API Key");
+        if (apiKey == null) throw new AccessSecurityException(NSAppUtil.SessionText.KEY_INVALID.getDisplayName());
 
         if (label != null) apiKey.setName(label.trim());
         if (description != null) apiKey.setDescription(description.trim());
@@ -905,19 +906,19 @@ public class Session {
 
     public void changeAddressDetails(NVGenericMap address) throws AccessSecurityException {
         requireSignedIn();
-        if (address == null) throw new AccessSecurityException("Invalid address");
+        if (address == null) throw new AccessSecurityException(NSAppUtil.SessionText.ADDRESS_INVALID.getDisplayName());
 
         NVGenericMap props = subjectIdentifier.getProperties();
         NVGenericMapList list = props == null ? null : props.lookup(ADDRESSES);
         boolean stored = list != null && list.getValue().stream().anyMatch(a -> a == address);
-        if (!stored) throw new AccessSecurityException("Address not found");
+        if (!stored) throw new AccessSecurityException(NSAppUtil.SessionText.ADDRESS_NOT_FOUND.getDisplayName());
 
         domainSecurityManager.updateSubjectID(subjectIdentifier);
     }
 
     public void addAddress(NVGenericMap address) throws AccessSecurityException {
         requireSignedIn();
-        if (address == null) throw new AccessSecurityException("Invalid address");
+        if (address == null) throw new AccessSecurityException(NSAppUtil.SessionText.ADDRESS_INVALID.getDisplayName());
 
         NVGenericMap props = subjectIdentifier.getProperties();
         if (props == null) {
@@ -935,11 +936,11 @@ public class Session {
 
     public void deleteAddress(NVGenericMap address) throws AccessSecurityException {
         requireSignedIn();
-        if (address == null) throw new AccessSecurityException("Invalid address");
+        if (address == null) throw new AccessSecurityException(NSAppUtil.SessionText.ADDRESS_INVALID.getDisplayName());
 
         NVGenericMap props = subjectIdentifier.getProperties();
         NVGenericMapList list = props == null ? null : props.lookup(ADDRESSES);
-        if (list == null) throw new AccessSecurityException("No addresses to delete");
+        if (list == null) throw new AccessSecurityException(NSAppUtil.SessionText.ADDRESS_NONE.getDisplayName());
 
         list.getValue().remove(address);
         domainSecurityManager.updateSubjectID(subjectIdentifier);
@@ -1165,7 +1166,7 @@ public class Session {
     public DataContent saveScript(DataContent script) throws AccessSecurityException {
         requireSignedIn();
         if (!ScriptModel.CANONICAL_ID.equals(script.getCanonicalID()))
-            throw new AccessSecurityException("Not a script");
+            throw new AccessSecurityException(NSAppUtil.SessionText.NOT_A_SCRIPT.getDisplayName());
         if (SUS.isNotEmpty(script.getGUID())) {
             script.setLastTimeUpdated(System.currentTimeMillis());
             return ds.update(script);
@@ -1177,7 +1178,7 @@ public class Session {
     public void deleteScript(DataContent script) throws AccessSecurityException {
         requireSignedIn();
         if (!ScriptModel.CANONICAL_ID.equals(script.getCanonicalID()))
-            throw new AccessSecurityException("Not a script");
+            throw new AccessSecurityException(NSAppUtil.SessionText.NOT_A_SCRIPT.getDisplayName());
         ds.delete(script, true);
     }
 
@@ -1198,7 +1199,7 @@ public class Session {
     public SubjectCredential saveSubjectCredential(SubjectCredential credential) throws AccessSecurityException {
         requireSignedIn();
         byte[] secret = credential.getSecret();
-        if (secret == null || secret.length == 0) throw new AccessSecurityException("The credential has no secret");
+        if (secret == null || secret.length == 0) throw new AccessSecurityException(NSAppUtil.SessionText.CREDENTIAL_NO_SECRET.getDisplayName());
         // credential_status is mandatory since 2026-12-03; a row from before it has none
         if (credential.getCredentialStatus() == null) credential.setCredentialStatus(SecConst.SecStatus.ACTIVE);
         if (SUS.isNotEmpty(credential.getGUID())) {
@@ -1255,7 +1256,7 @@ public class Session {
     public DataContent saveSshHostGroup(DataContent group) throws AccessSecurityException {
         requireSignedIn();
         if (!SshHostModel.GROUP_ID.equals(group.getCanonicalID()))
-            throw new AccessSecurityException("Not a host group");
+            throw new AccessSecurityException(NSAppUtil.SessionText.NOT_A_HOST_GROUP.getDisplayName());
         if (SUS.isNotEmpty(group.getGUID())) {
             group.setLastTimeUpdated(System.currentTimeMillis());
             return ds.update(group);
@@ -1267,7 +1268,7 @@ public class Session {
     public void deleteSshHostGroup(DataContent group) throws AccessSecurityException {
         requireSignedIn();
         if (!SshHostModel.GROUP_ID.equals(group.getCanonicalID()))
-            throw new AccessSecurityException("Not a host group");
+            throw new AccessSecurityException(NSAppUtil.SessionText.NOT_A_HOST_GROUP.getDisplayName());
         ds.delete(group, true);
     }
 

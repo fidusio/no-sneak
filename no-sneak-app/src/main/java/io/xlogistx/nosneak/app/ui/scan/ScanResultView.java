@@ -213,8 +213,8 @@ public class ScanResultView extends JPanel {
         if (parsed != null) {
             String when = parsed.startTime() != null ? parsed.startTime().replace('T', ' ').replaceAll("(\\.\\d+)?Z$", "") : "";
             meta.setText((parsed.command() != null ? parsed.command() : "") + (when.isEmpty() ? "" : "  ·  " + when) + "  ·  " + parsed.durationLabel());
-            counts.setText(parsed.upHosts().size() + " hosts up · " + parsed.openPortCount() + " open ports · "
-                    + parsed.tlsEndpointCount() + " TLS endpoints · " + parsed.pqcReadyCount() + " PQC ready");
+            counts.setText(NSAppUtil.text(NSAppUtil.ScanText.RESULT_COUNTS, parsed.upHosts().size(), parsed.openPortCount(),
+                    parsed.tlsEndpointCount(), parsed.pqcReadyCount()));
         } else {
             meta.setText("");
             counts.setText("");
@@ -316,8 +316,8 @@ public class ScanResultView extends JPanel {
             } else {
                 detail.add(addr);
             }
-            String sub = (h.hostname() != null ? h.hostname() + " · " : "") + h.openPorts().size() + " open ports"
-                    + (h.latencyMs() >= 0 ? " · " + h.latencyMs() + " ms" : "");
+            String sub = (h.hostname() != null ? h.hostname() + " · " : "") + NSAppUtil.text(NSAppUtil.ScanText.HOST_OPEN_PORTS, h.openPorts().size())
+                    + (h.latencyMs() >= 0 ? NSAppUtil.text(NSAppUtil.ScanText.HOST_LATENCY, h.latencyMs()) : "");
             JLabel subLabel = GUIUtil.applyProp(new JLabel(sub), NSAppUtil.HostDetail.SUBTITLE);
             subLabel.setForeground(UITokens.muted());
             detail.add(subLabel, "gaptop -8");
@@ -442,8 +442,8 @@ public class ScanResultView extends JPanel {
     private static String cert(ReportView.Port p) {
         StringBuilder sb = new StringBuilder();
         if (p.certSubject() != null) sb.append(p.certSubject());
-        if (p.certIssuer() != null) sb.append(sb.isEmpty() ? "" : " · ").append("issued by ").append(p.certIssuer());
-        if (p.certNotAfter() != null) sb.append(sb.isEmpty() ? "" : " · ").append("expires ").append(p.certNotAfter().replaceAll("T.*$", ""));
+        if (p.certIssuer() != null) sb.append(sb.isEmpty() ? "" : " · ").append(NSAppUtil.text(NSAppUtil.ScanText.CERT_ISSUED_BY, p.certIssuer()));
+        if (p.certNotAfter() != null) sb.append(sb.isEmpty() ? "" : " · ").append(NSAppUtil.text(NSAppUtil.ScanText.CERT_EXPIRES, p.certNotAfter().replaceAll("T.*$", "")));
         if (p.certValidity() != null) sb.append(sb.isEmpty() ? "" : " · ").append(p.certValidity().toLowerCase());
         return sb.toString();
     }
@@ -459,14 +459,14 @@ public class ScanResultView extends JPanel {
     static String verdict(ReportView.Port p) {
         StringBuilder sb = new StringBuilder();
         String pqc = p.pqc() != null ? p.pqc().toUpperCase() : "";
-        if (pqc.startsWith("PQC")) sb.append("Negotiates a hybrid post-quantum key exchange.");
-        else if (pqc.equals("CLASSICAL")) sb.append("TLS 1.3 with a classical key exchange: the server could offer a hybrid group, it does not.");
-        else if (pqc.equals("NOT_READY")) sb.append("TLS 1.2 or older: no post-quantum key exchange is possible on this version.");
+        if (pqc.startsWith("PQC")) sb.append(NSAppUtil.ScanText.VERDICT_PQC.getDisplayName());
+        else if (pqc.equals("CLASSICAL")) sb.append(NSAppUtil.ScanText.VERDICT_CLASSICAL.getDisplayName());
+        else if (pqc.equals("NOT_READY")) sb.append(NSAppUtil.ScanText.VERDICT_NOT_READY.getDisplayName());
         if (p.trust() != null && !"TRUSTED".equals(p.trust()) && !"UNKNOWN".equals(p.trust())) {
-            sb.append(sb.isEmpty() ? "" : " ").append("Certificate: ").append(p.trust().replace('_', ' ').toLowerCase()).append('.');
+            sb.append(sb.isEmpty() ? "" : " ").append(NSAppUtil.text(NSAppUtil.ScanText.VERDICT_CERT, p.trust().replace('_', ' ').toLowerCase()));
         }
         for (String a : p.advisories()) sb.append(sb.isEmpty() ? "" : " ").append(a).append(a.endsWith(".") ? "" : ".");
-        return sb.isEmpty() ? "No further notes." : sb.toString();
+        return sb.isEmpty() ? NSAppUtil.ScanText.VERDICT_NONE.getDisplayName() : sb.toString();
     }
 
     private static JLabel section(NSAppUtil.HostDetail ref) {
@@ -529,7 +529,7 @@ public class ScanResultView extends JPanel {
                 case HOST -> h.hostname() != null ? h.address() + "  " + h.hostname() : h.address();
                 case MAC -> h.mac() != null ? h.mac() : "";
                 case VENDOR -> h.macVendor() != null ? h.macVendor() : "";
-                case STATUS -> h.up() ? "up" : "down";
+                case STATUS -> (h.up() ? NSAppUtil.ScanText.HOST_UP : NSAppUtil.ScanText.HOST_DOWN).getDisplayName();
                 case OPEN -> h.openPorts().size();
                 case SERVICES -> h.serviceList();
                 case TLS -> {

@@ -14,6 +14,7 @@ import io.xlogistx.jssh.control.SSHClientController;
 import io.xlogistx.nosneak.app.NSAppUtil;
 import io.xlogistx.nosneak.app.NSAppUtil.SshLoginEditor;
 import io.xlogistx.nosneak.app.NSAppUtil.SshLoginsPage;
+import io.xlogistx.nosneak.app.NSAppUtil.SshLoginsText;
 import io.xlogistx.nosneak.app.ui.ssh.ScriptModel;
 import io.xlogistx.opsec.OPSecUtil;
 import io.xlogistx.nosneak.app.ui.ssh.SshLauncher;
@@ -119,7 +120,7 @@ public class SshLoginsPanel extends JPanel {
     /** Asks for the passphrase of an encrypted key file: the file's name → the passphrase, null to give up. */
     Function<String, char[]> passphrase = name -> {
         JPasswordField field = new JPasswordField(24);
-        int ok = JOptionPane.showConfirmDialog(this, new Object[]{"Passphrase of " + name, field},
+        int ok = JOptionPane.showConfirmDialog(this, new Object[]{NSAppUtil.text(SshLoginsText.PASSPHRASE_OF, name), field},
                 SshLoginsPage.PASSPHRASE_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         return ok == JOptionPane.OK_OPTION ? field.getPassword() : null;
     };
@@ -401,7 +402,7 @@ public class SshLoginsPanel extends JPanel {
         try {
             return OPSecUtil.singleton().toSSHPublicKeyLine(row.login(), SshLoginModel.keyComment(row.label()));
         } catch (GeneralSecurityException | RuntimeException e) {
-            say(false, "The public key of \"" + row.label() + "\" cannot be read: " + e.getMessage());
+            say(false, NSAppUtil.text(SshLoginsText.KEY_UNREADABLE, row.label(), e.getMessage()));
             return null;
         }
     }
@@ -522,7 +523,7 @@ public class SshLoginsPanel extends JPanel {
         String where = SshLoginModel.endpoint(row.loginName(), h, p);
         busy = true;
         updateActions();
-        lastStatus = "Connecting to " + where + "…";
+        lastStatus = NSAppUtil.text(SshLoginsText.CONNECTING, where);
         status.info(lastStatus);
         String guid = row.login().getGUID();
         SwingWorker<org.zoxweb.shared.session.SessionActionResult, Void> worker = new SwingWorker<>() {
@@ -537,10 +538,10 @@ public class SshLoginsPanel extends JPanel {
                 updateActions();
                 try {
                     org.zoxweb.shared.session.SessionActionResult result = get();
-                    if (result.success()) say(true, "Connected to " + where + ".");
+                    if (result.success()) say(true, NSAppUtil.text(SshLoginsText.CONNECTED, where));
                     else say(false, SshLauncher.failure(row.loginName(), h, p, result));
                 } catch (Exception e) {
-                    say(false, where + ": " + e.getMessage());
+                    say(false, NSAppUtil.text(SshLoginsText.FAILURE, where, e.getMessage()));
                 }
                 refreshSessions();
             }
@@ -558,9 +559,7 @@ public class SshLoginsPanel extends JPanel {
         if (line == null) return;
         String where = ScriptModel.sessionLabel(session);
         if (!confirm.test(SshLoginsPage.PUBLISH_DIALOG.getDisplayName(),
-                "Add the public key of \"" + row.label() + "\" to the authorized keys of " + where + "?\n"
-                        + "One line is typed into whatever that terminal is showing now. Keys already there are kept.\n"
-                        + "For a Linux or Unix server.")) return;
+                NSAppUtil.text(SshLoginsText.PUBLISH_QUESTION, row.label(), where))) return;
         busy = true;
         updateActions();
         controller.run(session.sessionId(), SshLoginModel.publishScript(line))
@@ -568,10 +567,9 @@ public class SshLoginsPanel extends JPanel {
                     busy = false;
                     updateActions();
                     if (failure != null || r == null || !r.success())
-                        say(false, "The key was not published to " + where + ": "
-                                + (failure != null ? failure.getMessage() : r == null ? "no reason given" : r.message()));
-                    else say(true, "Public key of \"" + row.label() + "\" sent to " + where
-                            + ". The next login with it tells whether the server took it.");
+                        say(false, NSAppUtil.text(SshLoginsText.NOT_PUBLISHED, where,
+                                failure != null ? failure.getMessage() : r == null ? SshLoginsText.NO_REASON.getDisplayName() : r.message()));
+                    else say(true, NSAppUtil.text(SshLoginsText.PUBLISHED, row.label(), where));
                 }));
     }
 
@@ -580,13 +578,13 @@ public class SshLoginsPanel extends JPanel {
     private void onDelete() {
         Row row = selectedRow();
         if (row == null) return;
-        if (!confirm.test(SshLoginsPage.DELETE_DIALOG.getDisplayName(), "Delete the login \"" + row.label() + "\"?"
-                + (row.key() ? "\nIts private key is deleted with it and cannot be recovered." : ""))) return;
+        if (!confirm.test(SshLoginsPage.DELETE_DIALOG.getDisplayName(), NSAppUtil.text(SshLoginsText.DELETE_QUESTION, row.label())
+                + (row.key() ? SshLoginsText.DELETE_KEY_NOTE.getDisplayName() : ""))) return;
         BackgroundTask.run(this, delete, () -> {
             ctx.session().deleteSubjectCredential(row.login());
             return row.label();
         }, label -> {
-            say(true, "Login \"" + label + "\" deleted.");
+            say(true, NSAppUtil.text(SshLoginsText.DELETED, label));
             table.clearSelection();
             reload();
         });
@@ -610,10 +608,10 @@ public class SshLoginsPanel extends JPanel {
     void importKeyFile(File file) {
         byte[] content;
         try {
-            if (file.length() > 64 * 1024) throw new java.io.IOException("too large to be a private key");
+            if (file.length() > 64 * 1024) throw new java.io.IOException(SshLoginsText.FILE_TOO_LARGE.getDisplayName());
             content = Files.readAllBytes(file.toPath());
         } catch (java.io.IOException e) {
-            say(false, file.getName() + " cannot be read: " + e.getMessage());
+            say(false, NSAppUtil.text(SshLoginsText.FILE_UNREADABLE, file.getName(), e.getMessage()));
             return;
         }
         SubjectCredential draft = new SubjectCredential();
@@ -632,13 +630,13 @@ public class SshLoginsPanel extends JPanel {
                 }
             }
         } catch (GeneralSecurityException | java.io.IOException | RuntimeException e) {
-            say(false, file.getName() + " is not a private key SSH logins can hold: " + e.getMessage());
+            say(false, NSAppUtil.text(SshLoginsText.FILE_NOT_KEY, file.getName(), e.getMessage()));
             return;
         } finally {
             Arrays.fill(content, (byte) 0);
         }
         if (!SshLoginModel.sshAlgorithm(draft.getAlgorithm())) {
-            say(false, file.getName() + ": a " + draft.getAlgorithm() + " key is not one SSH logins hold.");
+            say(false, NSAppUtil.text(SshLoginsText.FILE_KEY_KIND, file.getName(), draft.getAlgorithm()));
             return;
         }
         openEditor(Mode.IMPORT, null);
@@ -781,7 +779,7 @@ public class SshLoginsPanel extends JPanel {
         String selfGuid = editing == null ? null : editing.login().getGUID();
         String why = SshLoginModel.validate(label, loginName, model.all(), selfGuid);
         char[] typed = passwordField.getPassword();
-        if (why == null && mode == Mode.PASSWORD && typed.length == 0) why = "Type the password.";
+        if (why == null && mode == Mode.PASSWORD && typed.length == 0) why = SshLoginsText.NO_PASSWORD.getDisplayName();
         if (why != null) {
             Arrays.fill(typed, '\0');
             editorMessage.error(why);
@@ -808,14 +806,14 @@ public class SshLoginsPanel extends JPanel {
                         secret = sc.getSecret();
                     }
                     case IMPORT -> {
-                        if (draft == null) throw new AccessSecurityException("The key file has to be chosen again");
+                        if (draft == null) throw new AccessSecurityException(SshLoginsText.CHOOSE_AGAIN.getDisplayName());
                         sc = draft;
                         secret = sc.getSecret();
                     }
                     default -> {
                         // the list's row has no secret: read the whole row, change it, write it back
                         sc = ctx.session().getSubjectCredential(selfGuid);
-                        if (sc == null) throw new AccessSecurityException("The login is no longer in your store");
+                        if (sc == null) throw new AccessSecurityException(SshLoginsText.LOGIN_GONE.getDisplayName());
                         if (typed.length > 0 && sc.getCredentialType() == CredentialInfo.Type.PASSWORD) {
                             Arrays.fill(sc.getSecret(), (byte) 0);
                             sc.setSecret(utf8(typed));
@@ -828,13 +826,13 @@ public class SshLoginsPanel extends JPanel {
                 sc.setDescription(description.isEmpty() ? null : description);
                 return ctx.session().saveSubjectCredential(sc).getName();
             } catch (GeneralSecurityException e) {
-                throw new AccessSecurityException("The key pair could not be generated: " + e.getMessage());
+                throw new AccessSecurityException(NSAppUtil.text(SshLoginsText.KEYGEN_FAILED, e.getMessage()));
             } finally {
                 Arrays.fill(typed, '\0');
                 if (secret != null) Arrays.fill(secret, (byte) 0);
             }
         }, saved -> {
-            say(true, "Login \"" + saved + "\" saved.");
+            say(true, NSAppUtil.text(SshLoginsText.SAVED, saved));
             closeEditor();
             reloadThen(saved);
         });

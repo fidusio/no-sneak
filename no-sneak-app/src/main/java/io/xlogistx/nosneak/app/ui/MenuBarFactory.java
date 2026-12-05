@@ -37,16 +37,11 @@ import java.util.List;
 public class MenuBarFactory {
 
     private static final String DESCRIPTION_RESOURCE = "/app-description.md";
-    public static final String TAGLINE = "Network exposure and post-quantum readiness, with an AI assistant";
+    public static final String TAGLINE = NSAppUtil.ShellText.TAGLINE.getDisplayName();
     /** The About card's paragraph: the same promise as the Help's "What it will and won't do". */
-    public static final String SUMMARY = "It looks, and it reports: host liveness, open ports, service banners, "
-            + "the MAC and vendor of each host, TLS handshakes and certificates, graded for post-quantum readiness. "
-            + "The assistant, on a provider you configure with your own API key, makes sense of the results. "
-            + "It does not exploit what it finds, guess passwords or flood a target; traffic leaves under this "
-            + "machine's own address. Point it at endpoints you own, administer, or have permission to test.";
+    public static final String SUMMARY = NSAppUtil.ShellText.SUMMARY.getDisplayName();
     /** What the open vault holds: the About card's Store row and the header chip's tooltip. */
-    public static final String STORE_NOTE = "The vault holds the encrypted H2 store, opened with your own credentials; "
-            + "every scan report, chat, capture and skill in it is kept under your account.";
+    public static final String STORE_NOTE = NSAppUtil.ShellText.STORE_NOTE.getDisplayName();
 
     private final AppContext ctx;
     private JMenuBar menuBar;
@@ -69,7 +64,7 @@ public class MenuBarFactory {
 
         JMenuItem logout = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.SIGN_OUT);
         logout.addActionListener(_ -> {
-            int ok = JOptionPane.showConfirmDialog(menuBar, "Sign out of NoSneak?", NSAppUtil.MenuBar.SIGN_OUT_DIALOG.getDisplayName(),
+            int ok = JOptionPane.showConfirmDialog(menuBar, NSAppUtil.ShellText.SIGN_OUT_QUESTION.getDisplayName(), NSAppUtil.MenuBar.SIGN_OUT_DIALOG.getDisplayName(),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) ctx.session().logout();
         });

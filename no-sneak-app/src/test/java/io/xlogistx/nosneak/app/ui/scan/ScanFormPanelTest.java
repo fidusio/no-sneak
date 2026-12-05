@@ -84,8 +84,8 @@ public class ScanFormPanelTest {
         onEDT(() -> {
             ScanFormPanel form = new ScanFormPanel();
             assertEquals(ScanFormPanel.PORTS_DEFAULT_HINT, form.portsPlaceholder());
-            form.setPortsPlaceholder("22,443 (ticked probes)");
-            assertEquals("22,443 (ticked probes)", form.portsPlaceholder());
+            form.setPortsPlaceholder("22,443 (selected probes)");
+            assertEquals("22,443 (selected probes)", form.portsPlaceholder());
             form.setPortsPlaceholder(null);
             assertEquals(ScanFormPanel.PORTS_DEFAULT_HINT, form.portsPlaceholder(), "null is the default again");
             return null;

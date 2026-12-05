@@ -177,9 +177,9 @@ class ProbeGroupModelTest {
         assertNull(ProbeGroupModel.validate("web", Set.of("ssh")));
         assertEquals("Give the group a name.", ProbeGroupModel.validate("  ", Set.of("ssh")));
         assertEquals("Give the group a name.", ProbeGroupModel.validate(null, Set.of("ssh")));
-        assertEquals("Tick at least one probe.", ProbeGroupModel.validate("web", Set.of(" ")));
-        assertEquals("Tick at least one probe.", ProbeGroupModel.validate("web", Set.of()));
-        assertEquals("Tick at least one probe.", ProbeGroupModel.validate("web", null));
+        assertEquals("Select at least one probe.", ProbeGroupModel.validate("web", Set.of(" ")));
+        assertEquals("Select at least one probe.", ProbeGroupModel.validate("web", Set.of()));
+        assertEquals("Select at least one probe.", ProbeGroupModel.validate("web", null));
     }
 
     @Test

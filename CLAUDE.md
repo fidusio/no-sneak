@@ -363,6 +363,16 @@
 > open a name and a checklist of the hosts, and **Connect group** signs in to every host of the
 > picked group with the picked login, after one confirmation that names each host; the *SSH
 > delivery* rules above were reworded for it (`no-sneak-app/CLAUDE.md` → *SshHostsPanel*).
+> **2026-12-04, uncommitted — every displayed text is an `NSAppUtil` constant** (the maintainer: "all the GUI text and the stuff you need to display into the nsapputil"): the status lines, questions, refusals and counts of the three SSH pages moved out of the panels and the `ui.ssh` models into `ScriptsText`, `SshLoginsText` and `SshHostsText`; a text with values is a `String.format` template filled by `NSAppUtil.text(constant, values…)`. **The older pages followed the same day** ("yes, move the older pages too"): `UnlockText`, `AccountText` (Profile, API Keys, Settings), `ScanText` (Scan, history, probe library, probe groups), `ShellText` (window, menu, About), `SessionText` (the reasons `Session` refuses with) and `StoreText` (why a store is not created or opened). What stays a literal: console lines (`System.err`), argument checks meant for a developer, and data keys. New code follows this.
+> **2026-12-04, uncommitted — a script from the chat** (the maintainer: "I can ask the AI
+> assistant, I need a script for XYZ … move it to the script page as a new script"): every
+> assistant reply has a **Save as script** button; it opens the Scripts page's editor on the
+> reply's code as a new script. Nothing is stored until the subject names it and presses Save,
+> and sending it is the Scripts page's own confirmed Run / Install; a **Write with the
+> assistant** button on the Scripts page types the request into the open chat
+> (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*). **Same day, "select", never "tick"** (the
+> maintainer: "replace tick with select everywhere"): every displayed text and the Help say
+> select / unselect; new text follows this. Older notes in these files still say "tick".
 > **2026-12-04, uncommitted — a script goes to several sessions at once:** the Scripts page's
 > session box is a list; several picked sessions get the selected scripts at the same time, after
 > one confirmation that names every session (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*). **2026-12-03:**

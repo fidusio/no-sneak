@@ -41,18 +41,18 @@ option, filter segment and tab carries the same kind of tooltip.
   reprinted. Its box is two lines high and wraps, so a long list of targets stays readable;
   Enter runs the scan, Shift+Enter starts a new line. *Host discovery only* and *Ports* are exclusive — the last one you touched wins,
   and a note under the command says when typed ports are not scanned. **Leave Ports empty and
-  the ticked probes decide**: the scan covers the ports they declare (ssh and https ticked:
-  22, 2222, 443, 8443), and the field's placeholder names them; with no probe ticked it is 1-1024. Type
+  the selected probes decide**: the scan covers the ports they declare (ssh and https selected:
+  22, 2222, 443, 8443), and the field's placeholder names them; with no probe selected it is 1-1024. Type
   a range (`1-2048`) and every port of it is scanned, with the probes on each open one.
-- **Probes.** *Add probe* ticks your probes into the run (the popup stays open while
-  you tick several; click outside it when you are done); the ticked ones are listed in the
-  small read-only box under the button, which scrolls when there are many. Untick a probe in
-  the popup; **Unselect all**, under *All*, unticks every one. The popup's **Groups** section ticks a saved group of probes in one go (its
-  tooltip lists the members; unticking it removes just those), and **Save ticked as group…** at
-  the bottom keeps the ticked probes as they stand under a name — they stay individual probes, and
-  the report records the probes, never the group. **No probe ticked means no probing** — the scan then reports open ports only. The
-  *Service detection* box is the shortcut: ticking it with no probe ticked selects every probe,
-  unticking it clears them. The **Match** segment under the options says what happens once a
+- **Probes.** *Add probe* selects the probes of the run (the popup stays open while
+  you select several; click outside it when you are done); the selected ones are listed in the
+  small read-only box under the button, which scrolls when there are many. Unselect a probe in
+  the popup; **Unselect all**, under *All*, unselects every one. The popup's **Groups** section selects a saved group of probes in one go (its
+  tooltip lists the members; unselecting it removes just those), and **Save selected as group…** at
+  the bottom keeps the selected probes as they stand under a name — they stay individual probes, and
+  the report records the probes, never the group. **No probe selected means no probing** — the scan then reports open ports only. The
+  *Service detection* box is the shortcut: selecting it with no probe selected selects every probe,
+  unselecting it clears them. The **Match** segment under the options says what happens once a
   probe has identified an open port: *First* (the default) stops the others, *All* lets every
   probe finish and keeps each identification — the host detail lists them.
 - **The result** sits under the form: the counts (hosts up, open ports, TLS endpoints, PQC
@@ -73,12 +73,12 @@ option, filter segment and tab carries the same kind of tooltip.
   there are many).
   **Discovered hosts only**, under the options, narrows the next scan to the hosts the result
   on the page found up: they become the targets, each is checked again, and only the ones that
-  still answer are scanned and probed. Untick it to get the earlier targets back.
+  still answer are scanned and probed. Unselect it to get the earlier targets back.
 - **Scan History** — every report you ran, kept under your account, newest first, with a search
   over every column. Select a row to **View**, **Scan again**, copy its command or result,
   **Send to assistant**, or **Delete** it; select several rows to delete them together, or
   **Delete all** to clear the list after one confirmation.
-  Tick **Discovered hosts only** beside *Scan again* to load the scan with only the hosts it
+  Select **Discovered hosts only** beside *Scan again* to load the scan with only the hosts it
   found up as targets; each is checked again before it is scanned.
 - **Probe Library** — every probe of yours in one table (name, service, ports, transport,
   priority, origin); the search box matches name, service, description or an exact port. The
@@ -93,7 +93,7 @@ option, filter segment and tab carries the same kind of tooltip.
   assistant** — name the service and port, the definition is attached and the request typed for
   you, and the reply carries a **Save as probe** button. The bar's **Probe groups manager**
   button opens **Probe groups**: your named sets of probes (name, how many resolve, description),
-  each with its members, badged *missing* when a probe was deleted since. **New group** names one and ticks its
+  each with its members, badged *missing* when a probe was deleted since. **New group** names one and selects its
   probes in a checklist; **Edit** and **Delete** sit beside the selected group's name; a group
   stores probe names, so it keeps working across edits and says what no longer exists.
 
@@ -103,7 +103,10 @@ option, filter segment and tab carries the same kind of tooltip.
   script** writes one in the editor (name, description, the path it is installed at, its
   permissions, the text); **Import files** copies one or several script files from this computer,
   each named after its file (a file whose name you already have, an empty one, a binary or one
-  over 1 MB is skipped and said). Connect to a host with **Open SSH** and sign in there; the
+  over 1 MB is skipped and said). The assistant can write one: press **Write with the assistant**, say what
+  the script should do, and the request is typed into your open chat for you to send (or ask in
+  any chat yourself); then press **Save as script** under the reply; the editor opens on the reply's code as a new script,
+  for you to read, name and save. Connect to a host with **Open SSH** and sign in there; the
   session then shows in the **SSH sessions** list. Pick one session there, or several with Ctrl
   or Shift to send to all of them at the same time. Select one or several scripts and press
   **Run** (each is typed into the session's terminal, line by line) or **Install** (each is
@@ -130,7 +133,7 @@ option, filter segment and tab carries the same kind of tooltip.
   **A host is tied to no login:** select a host, pick one of your logins in the **Login** box
   (or *Type the login in the SSH client*) and press **Connect**. A refusal is shown as the
   host gave it. Hosts can be put in **groups**: *New group* takes a name and the hosts you
-  tick, and a host can be in several. The Group box shows one group's hosts, and **Connect
+  select, and a host can be in several. The Group box shows one group's hosts, and **Connect
   group** signs in to all of them with the picked login after one confirmation that names
   each host. Each host is tried once; a host that refuses is listed with its reason.
 
@@ -144,11 +147,11 @@ option, filter segment and tab carries the same kind of tooltip.
   - the **Model** box is a filter as well as a list: type to narrow it (`mini` matches
     anywhere, `gpt*` is a pattern, `!mini` excludes, `*` shows everything the provider
     discovered, audio and embedding models included);
-  - **Send history** sends the whole conversation with each message, unticked only the new
+  - **Send history** sends the whole conversation with each message, unselected only the new
     message goes. To leave old turns out, set a **marker**: the flag icon on one of your
     prompts sends the history from that prompt on, and a line in the conversation shows where;
     **Start history here** puts the marker after the last message, so the next prompt starts
-    fresh; **Clear history** removes the marker and unticks the box in one click. Nothing is
+    fresh; **Clear history** removes the marker and unselects the box in one click. Nothing is
     deleted from the chat. **Auto-copy code** puts the fenced code of every reply on the clipboard;
   - the **+** button attaches to the next message: skills (an *md* skill goes with the message,
     a *prompt* skill is pasted into the composer), images from disk, and the **capture areas**
@@ -171,8 +174,8 @@ option, filter segment and tab carries the same kind of tooltip.
 - **Capture** — **Define area** drags out a region of the screen (on any monitor; Esc cancels)
   and keeps it as a named area for the session; **Capture (N)** shoots every area at once and
   keeps the captures under your account. The **Hide window** box beside it decides whether the
-  application disappears while an area is drawn or shot: ticked, the application hides so it
-  never ends up in the picture; unticked, it stays on screen, so you can draw an area over it
+  application disappears while an area is drawn or shot: selected, the application hides so it
+  never ends up in the picture; unselected, it stays on screen, so you can draw an area over it
   and capture the application itself. Rename, redraw or remove an area; open a capture, send it
   to the chat, rename or delete it, or **Delete all**.
 - **Skills** — instructions the assistant can carry into a chat, written in markdown with a live

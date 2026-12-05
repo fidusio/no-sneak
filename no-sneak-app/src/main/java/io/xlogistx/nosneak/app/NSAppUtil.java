@@ -37,7 +37,7 @@ public class NSAppUtil {
                 + "under Add probe on the Scan page. It stores the probes' names, so it keeps working when a probe "
                 + "is renamed or re-saved, and it says which members no longer exist. The scan runs the probes; "
                 + "the report records them, never the group. Two ways to make one:", null),
-        HOWTO_NEW("probeGroups.howto.new", "New group", "Name it, tick its probes in the checklist, Save."),
+        HOWTO_NEW("probeGroups.howto.new", "New group", "Name it, select its probes in the checklist, Save."),
         HOWTO_FROM_SCAN("probeGroups.howto.fromScan", "Save selected as group on the Scan page", "Select the probes you want, then Add probe › Save selected as group…"),
         GROUP_TITLE("probeGroups.group.title", "", "The selected group"),
         EDIT("probeGroups.group.edit", "Edit", "Change the group's name, description or probes"),
@@ -93,7 +93,7 @@ public class NSAppUtil {
         LIST("probeGroupEditor.list", "", "Every probe a scan can run; select the members"),
         SECTION_PROBES("probeGroupEditor.probes", "Probes", "Every probe stored under your account"),
         EMPTY_PROBES("probeGroupEditor.probes.empty", "No probes yet", null),
-        ALL("probeGroupEditor.all", "All", "Tick or untick every probe of this section"),
+        ALL("probeGroupEditor.all", "All", "Select or unselect every probe of this section"),
         SAVE("probeGroupEditor.save", "Save", "Store the group and go back to the list"),
         CANCEL("probeGroupEditor.cancel", "Cancel", "Discard the changes");
 
@@ -123,15 +123,15 @@ public class NSAppUtil {
      * The GROUPS section of the Scan page's Add probe popup, and its Save selected as group dialog (2026-11-01).
      */
     public enum ProbeGroupMenu implements GetNameDescriptionDisplay {
-        HEADER("probeMenu.groups", "GROUPS", "Saved groups: a tick adds the group's probes, an untick removes them"),
+        HEADER("probeMenu.groups", "GROUPS", "Saved groups: selecting one adds the group's probes, unselecting it removes them"),
         EMPTY("probeMenu.groups.empty", "No groups yet — save selected probes as a group", null),
-        SAVE_AS("probeMenu.groups.saveAs", "Save selected as group…", "Keep the selected probes as a named group to tick again in one go"),
-        SAVE_AS_DIALOG("probeMenu.groups.saveAs.dialog", "Save ticked probes as a group", null),
+        SAVE_AS("probeMenu.groups.saveAs", "Save selected as group…", "Keep the selected probes as a named group to select again in one go"),
+        SAVE_AS_DIALOG("probeMenu.groups.saveAs.dialog", "Save selected probes as a group", null),
         SAVE_AS_NAME("probeMenu.groups.saveAs.name", "Name", "The group's name; a group of yours with the same name is updated"),
         SAVE_AS_NAME_FIELD("probeMenu.groups.saveAs.name.field", "web-tier, mail, everything-tls…", "The group's name; a group of yours with the same name is updated"),
         SAVE_AS_DESCRIPTION("probeMenu.groups.saveAs.description", "Description", "One line, optional"),
         SAVE_AS_DESCRIPTION_FIELD("probeMenu.groups.saveAs.description.field", "optional, one line", "One line, optional"),
-        SAVE_AS_PROBES("probeMenu.groups.saveAs.probes", "Probes", "The ticked probes, in catalog order, as the group will store them");
+        SAVE_AS_PROBES("probeMenu.groups.saveAs.probes", "Probes", "The selected probes, in catalog order, as the group will store them");
 
         private final GetNameDescriptionDisplay gndd;
 
@@ -191,6 +191,12 @@ public class NSAppUtil {
         NEW("scripts.new", "New script", "Write a script in the editor"),
         IMPORT("scripts.import", "Import files", "Copy script files from this computer into your store"),
         IMPORT_DIALOG("scripts.import.dialog", "Import scripts", null),
+        WRITE_WITH_ASSISTANT("scripts.writeWithAssistant", "Write with the assistant", "Say what the script should do; the request is typed into the chat for you to send"),
+        ASK_DIALOG("scripts.ask.dialog", "Write a script with the assistant", null),
+        ASK_LABEL("scripts.ask.label", "What should the script do?", null),
+        ASK_FIELD("scripts.ask.field", "show the disk usage and the ten largest folders", "What the script should do, in your own words"),
+        ASK_HINT("scripts.ask.hint", "The request is typed into the open chat; you press Send. The reply carries a Save as script button that brings the script back here.", null),
+        ASK_FAILED_DIALOG("scripts.ask.failed.dialog", "Write with the assistant", null),
         SEARCH("scripts.search", "Search name, path, description", "Filters the scripts by name, install path, description or source"),
         COUNT("scripts.count", "", "How many scripts are listed"),
         EMPTY("scripts.empty", "No scripts yet", null),
@@ -468,7 +474,7 @@ public class NSAppUtil {
         SEARCH("sshHosts.search", "Search label, host, port, group", "Filters the hosts by label, host, port or group"),
         GROUP("sshHosts.group", "", "Shows the hosts of one group, and picks the group that Connect group signs in to"),
         ALL_GROUPS("sshHosts.group.all", "All hosts", null),
-        NEW_GROUP("sshHosts.group.new", "New group", "Name a group and tick the hosts that belong to it"),
+        NEW_GROUP("sshHosts.group.new", "New group", "Name a group and select the hosts that belong to it"),
         EDIT_GROUP("sshHosts.group.edit", "Edit group", "Rename the picked group or change its hosts"),
         DELETE_GROUP("sshHosts.group.delete", "Delete group", "Delete the picked group; its hosts stay in your list"),
         DELETE_GROUP_DIALOG("sshHosts.group.delete.dialog", "Delete group", null),
@@ -483,7 +489,7 @@ public class NSAppUtil {
         CONNECT("sshHosts.connect", "Connect", "Open an SSH session to the selected host with the picked login. The host accepts the login or refuses it"),
         STATUS("sshHosts.status", "", "What the last Connect or save did"),
         HOWTO_TITLE("sshHosts.howto", "How SSH hosts work", null),
-        HOWTO_TEXT("sshHosts.howto.text", "A host is a label, an address and an SSH port, kept in your encrypted store. It is tied to no login: to connect you select a host, pick a login and press Connect, and the host accepts it or refuses it. A group is a name over hosts you ticked, and a host can be in several: pick the group and a login, and Connect group signs in to all of its hosts after you confirm the list. Each host is tried once; nothing is tried by itself.", null),
+        HOWTO_TEXT("sshHosts.howto.text", "A host is a label, an address and an SSH port, kept in your encrypted store. It is tied to no login: to connect you select a host, pick a login and press Connect, and the host accepts it or refuses it. A group is a name over hosts you selected, and a host can be in several: pick the group and a login, and Connect group signs in to all of its hosts after you confirm the list. Each host is tried once; nothing is tried by itself.", null),
         HOWTO_NEW("sshHosts.howto.new", "New host", "A label, the host name or address, and the port (22 when left empty)."),
         HOST_TITLE("sshHosts.host.title", "", "The selected host"),
         EDIT("sshHosts.host.edit", "Edit", "Change the label, the host or the port"),
@@ -518,14 +524,14 @@ public class NSAppUtil {
 
     /** The SSH host group editor (2026-12-04): a name and a checklist of the subject's hosts. */
     public enum SshHostGroupEditor implements GetNameDescriptionDisplay {
-        EDITOR("sshHostGroupEditor", "Edit group", "Name a group and tick its hosts"),
+        EDITOR("sshHostGroupEditor", "Edit group", "Name a group and select its hosts"),
         TITLE_NEW("sshHostGroupEditor.title.new", "New group", null),
         TITLE_EDIT("sshHostGroupEditor.title.edit", "Edit group", null),
         BACK("sshHostGroupEditor.back", "SSH Hosts", "Back to the hosts; what was changed here is not saved"),
         NAME("sshHostGroupEditor.name", "Name", null),
         NAME_FIELD("sshHostGroupEditor.name.field", "", "The group's name, unique among your groups"),
         HOSTS("sshHostGroupEditor.hosts", "Hosts", null),
-        LIST("sshHostGroupEditor.list", "", "Your saved hosts; tick the ones that belong to this group"),
+        LIST("sshHostGroupEditor.list", "", "Your saved hosts; check the box of each one that belongs to this group"),
         MESSAGE("sshHostGroupEditor.message", "", "Why the group cannot be saved yet"),
         SAVE("sshHostGroupEditor.save", "Save", "Save the group in your store"),
         CANCEL("sshHostGroupEditor.cancel", "Cancel", "Back to the hosts without saving");
@@ -600,6 +606,558 @@ public class NSAppUtil {
         private final GetNameDescriptionDisplay gndd;
 
         SshHostColumn(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /**
+     * A display text with its values filled in (2026-12-04): the constant's display name is a
+     * {@link String#format} template ({@code %s}, {@code %d}). Every message a page says —
+     * a status line, a question, a refusal — is a constant here, like its labels.
+     */
+    public static String text(GetNameDescriptionDisplay template, Object... values) {
+        return String.format(java.util.Locale.ROOT, template.getDisplayName(), values);
+    }
+
+    /** What the Scripts page says (2026-12-04): its refusals, its questions and its status lines. The description says when. */
+    public enum ScriptsText implements GetNameDescriptionDisplay {
+        CHAT_TARGET("scripts.text.chat.target", "script", "The word after Save as on an assistant reply"),
+        CHAT_PROMPT("scripts.text.chat.prompt", "Write a shell script that does this: %s\n\nAnswer with the whole script in one fenced code block. Start it with #!/bin/sh, use only standard commands, and add a short comment at the top that says what it does.", "The request typed into the chat by Write with the assistant"),
+        CHAT_EMPTY("scripts.text.chat.empty", "This reply has no text to save as a script.", "Save as script on an empty reply"),
+        CHAT_REVIEW("scripts.text.chat.review", "From the assistant: read it, give it a name, then Save.", "The editor opened on a script from the chat"),
+        NO_NAME("scripts.text.noName", "Give the script a name.", "A script saved with no name"),
+        NAME_TOO_LONG("scripts.text.nameTooLong", "A script name is at most %d characters.", "A name over the limit"),
+        NAME_TAKEN("scripts.text.nameTaken", "A script of yours already has the name \"%s\".", "A name another script has"),
+        EMPTY("scripts.text.empty", "The script is empty.", "A script with no text"),
+        TOO_BIG("scripts.text.tooBig", "A script is at most 1 MB.", "A script over the size limit"),
+        BAD_PATH("scripts.text.badPath", "The install path must name a file, such as %s.", "An install path that is a folder"),
+        NOT_OVER_KEYS("scripts.text.notOverKeys", "A script is not installed over authorized_keys: that would remove the keys already there.", "An install path that is authorized_keys"),
+        BAD_PERMISSIONS("scripts.text.badPermissions", "Permissions are an octal mode such as 0755.", "Permissions that are not an octal mode"),
+        SCRIPTS_ONE("scripts.text.one", "1 script", "A count of one"),
+        SCRIPTS_MANY("scripts.text.many", "%d scripts", "A count of several"),
+        SCRIPTS_SHOWN("scripts.text.shown", "%d of %d scripts", "The count while a search hides some"),
+        SESSIONS_MANY("scripts.text.sessions", "%d sessions", "Several sessions, counted"),
+        THIS_SCRIPT("scripts.text.thisScript", "this script", "One script, in a question"),
+        THESE_SCRIPTS("scripts.text.theseScripts", "these %d scripts", "Several scripts, in a question"),
+        CONFIRM_RUN_ONE("scripts.text.confirm.run.one", "Run %s in the terminal of %s?\nThe lines are typed into whatever that terminal is showing now.\n", "Asked before Run on one session"),
+        CONFIRM_RUN_MANY("scripts.text.confirm.run.many", "Run %s in the terminals of these %d sessions, at the same time?\nThe lines are typed into whatever each terminal is showing now.\n", "Asked before Run on several sessions"),
+        CONFIRM_INSTALL_ONE("scripts.text.confirm.install.one", "Install %s as files on %s?\nA file already at a path is replaced.\n", "Asked before Install on one session"),
+        CONFIRM_INSTALL_MANY("scripts.text.confirm.install.many", "Install %s as files on these %d sessions, at the same time?\nA file already at a path is replaced.\n", "Asked before Install on several sessions"),
+        CONFIRM_SCRIPT("scripts.text.confirm.script", "\n  %s", "A script named in the question"),
+        CONFIRM_SCRIPT_PATH("scripts.text.confirm.scriptPath", "\n  %s  →  %s  (%s)", "A script named in the Install question, with its path and permissions"),
+        CONFIRM_SESSIONS("scripts.text.confirm.sessions", "\n\nSessions:", "The head of the sessions named in the question"),
+        CONFIRM_SESSION("scripts.text.confirm.session", "\n  %s", "A session named in the question"),
+        SENDING("scripts.text.sending", "Sending to %s…", "While Run is at work"),
+        INSTALLING("scripts.text.installing", "Installing on %s…", "While Install is at work"),
+        NO_REASON("scripts.text.noReason", "no reason given", "A failure the SSH client gave no reason for"),
+        FAILED_AT("scripts.text.failedAt", "%s: %s", "The script a send stopped at, and why"),
+        SESSION_FAILED("scripts.text.sessionFailed", "%s at %s", "The session a send stopped on, and where"),
+        SENT_ONE("scripts.text.sent.one", "%s sent to %s. The output is in its terminal.", "Run finished on one session"),
+        INSTALLED_ONE("scripts.text.installed.one", "%s installed on %s.", "Install finished on one session"),
+        STOPPED("scripts.text.stopped", "Stopped at %s", "A send to one session stopped at its first script"),
+        STOPPED_AFTER_SENT("scripts.text.stopped.sent", "Stopped at %s (%s sent to %s before it)", "Run on one session stopped after some scripts"),
+        STOPPED_AFTER_INSTALLED("scripts.text.stopped.installed", "Stopped at %s (%s installed on %s before it)", "Install on one session stopped after some scripts"),
+        SENT_MANY("scripts.text.sent.many", "%s sent to %d sessions. The output is in their terminals.", "Run finished on several sessions"),
+        INSTALLED_MANY("scripts.text.installed.many", "%s installed on %d sessions.", "Install finished on several sessions"),
+        SENT_PARTLY("scripts.text.sent.partly", "Sent to %d of %d sessions. Stopped on %s", "Run stopped on some of several sessions"),
+        INSTALLED_PARTLY("scripts.text.installed.partly", "Installed on %d of %d sessions. Stopped on %s", "Install stopped on some of several sessions"),
+        DELETE_ONE("scripts.text.delete.one", "Delete the script \"%s\"?", "Asked before one script is deleted"),
+        DELETE_MANY("scripts.text.delete.many", "Delete these %d scripts?", "Asked before several scripts are deleted"),
+        DELETED_ONE("scripts.text.deleted.one", "1 script deleted.", "One script was deleted"),
+        DELETED_MANY("scripts.text.deleted.many", "%d scripts deleted.", "Several scripts were deleted"),
+        SIZE_BYTES("scripts.text.size.bytes", "%d B", "A script's size under 1 KB"),
+        SIZE_KB("scripts.text.size.kb", "%.1f KB", "A script's size from 1 KB"),
+        SKIP_TOO_BIG("scripts.text.skip.tooBig", "%s (over 1 MB)", "An imported file over the size limit"),
+        SKIP_NOT_TEXT("scripts.text.skip.notText", "%s (not a text file)", "An imported file that is not text"),
+        SKIP_UNREADABLE("scripts.text.skip.unreadable", "%s (cannot be read: %s)", "An imported file that cannot be read"),
+        SKIP_REFUSED("scripts.text.skip.refused", "%s (%s)", "An imported file the script rules refuse, and why"),
+        IMPORTED_ONE("scripts.text.imported.one", "1 script imported.", "One file was imported"),
+        IMPORTED_MANY("scripts.text.imported.many", "%d scripts imported.", "Several files, or none, were imported"),
+        IMPORTED_SKIPPED("scripts.text.imported.skipped", "%s Skipped: %s", "An import that left files out"),
+        SAVED("scripts.text.saved", "Script \"%s\" saved.", "A script was saved");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        ScriptsText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** What the SSH Logins page and Open SSH say (2026-12-04): refusals, questions and status lines. The description says when. */
+    public enum SshLoginsText implements GetNameDescriptionDisplay {
+        NO_LABEL("sshLogins.text.noLabel", "Give the login a label.", "A login saved with no label"),
+        LABEL_TOO_LONG("sshLogins.text.labelTooLong", "A label is at most %d characters.", "A label over the limit"),
+        LABEL_TAKEN("sshLogins.text.labelTaken", "A login of yours already has the label \"%s\".", "A label another login has"),
+        NO_LOGIN_NAME("sshLogins.text.noLoginName", "Give the login name used on the remote host.", "A login saved with no login name"),
+        LOGIN_NAME_SPACES("sshLogins.text.loginNameSpaces", "A login name has no spaces.", "A login name with a space in it"),
+        NO_HOST("sshLogins.text.noHost", "Type the host to connect to.", "Connect with no host typed"),
+        HOST_SPACES("sshLogins.text.hostSpaces", "A host has no spaces.", "A host with a space in it"),
+        BAD_PORT("sshLogins.text.badPort", "A port is a number from 1 to 65535.", "A port that is not one"),
+        LOGINS_ONE("sshLogins.text.one", "1 login", "A count of one"),
+        LOGINS_MANY("sshLogins.text.many", "%d logins", "A count of several"),
+        LOGINS_SHOWN("sshLogins.text.shown", "%d of %d logins", "The count while a search hides some"),
+        NO_PASSWORD("sshLogins.text.noPassword", "Type the password.", "A password login saved with no password"),
+        NOT_PUBLIC_KEY("sshLogins.text.notPublicKey", "Not a public key line", "A public key line that cannot be published"),
+        PASSPHRASE_OF("sshLogins.text.passphraseOf", "Passphrase of %s", "Asked for an encrypted key file"),
+        KEY_UNREADABLE("sshLogins.text.keyUnreadable", "The public key of \"%s\" cannot be read: %s", "A stored key whose public line cannot be built"),
+        CONNECTING("sshLogins.text.connecting", "Connecting to %s…", "While Connect is at work"),
+        CONNECTED("sshLogins.text.connected", "Connected to %s.", "The host accepted the login"),
+        FAILURE("sshLogins.text.failure", "%s: %s", "The host or the client refused: where, and the reason as it came"),
+        NO_REASON("sshLogins.text.noReason", "no reason given", "A failure the SSH client gave no reason for"),
+        NO_ANSWER("sshLogins.text.noAnswer", "no answer from the SSH client", "The SSH client returned nothing"),
+        INTERRUPTED("sshLogins.text.interrupted", "interrupted", "The wait for the connection was interrupted"),
+        LOGIN_GONE("sshLogins.text.loginGone", "The login is no longer in your store", "A login deleted since the list was read"),
+        NO_SECRET("sshLogins.text.noSecret", "The login holds no secret", "A stored login with no password and no key"),
+        PUBLISH_QUESTION("sshLogins.text.publish.question", "Add the public key of \"%s\" to the authorized keys of %s?\nOne line is typed into whatever that terminal is showing now. Keys already there are kept.\nFor a Linux or Unix server.", "Asked before Publish key"),
+        NOT_PUBLISHED("sshLogins.text.publish.failed", "The key was not published to %s: %s", "Publish key failed"),
+        PUBLISHED("sshLogins.text.published", "Public key of \"%s\" sent to %s. The next login with it tells whether the server took it.", "Publish key was sent"),
+        DELETE_QUESTION("sshLogins.text.delete.question", "Delete the login \"%s\"?", "Asked before a login is deleted"),
+        DELETE_KEY_NOTE("sshLogins.text.delete.keyNote", "\nIts private key is deleted with it and cannot be recovered.", "Added to the question for a key login"),
+        DELETED("sshLogins.text.deleted", "Login \"%s\" deleted.", "A login was deleted"),
+        SAVED("sshLogins.text.saved", "Login \"%s\" saved.", "A login was saved"),
+        FILE_TOO_LARGE("sshLogins.text.file.tooLarge", "too large to be a private key", "A key file over 64 KB"),
+        FILE_UNREADABLE("sshLogins.text.file.unreadable", "%s cannot be read: %s", "A key file that cannot be read"),
+        FILE_NOT_KEY("sshLogins.text.file.notKey", "%s is not a private key SSH logins can hold: %s", "A file that is not a private key"),
+        FILE_KEY_KIND("sshLogins.text.file.keyKind", "%s: a %s key is not one SSH logins hold.", "A key of a kind SSH does not use"),
+        CHOOSE_AGAIN("sshLogins.text.chooseAgain", "The key file has to be chosen again", "An import saved after its key was dropped"),
+        KEYGEN_FAILED("sshLogins.text.keygenFailed", "The key pair could not be generated: %s", "Generating a key pair failed");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshLoginsText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** What the SSH Hosts page says (2026-12-04): refusals, questions and status lines. The description says when. */
+    public enum SshHostsText implements GetNameDescriptionDisplay {
+        NO_HOST("sshHosts.text.noHost", "Give the host name or address.", "A host saved with no address"),
+        LABEL_TOO_LONG("sshHosts.text.labelTooLong", "A label is at most %d characters.", "A label over the limit"),
+        LABEL_TAKEN("sshHosts.text.labelTaken", "A host of yours already has the label \"%s\".", "A label another host has"),
+        HOSTS_ONE("sshHosts.text.one", "1 host", "A count of one"),
+        HOSTS_MANY("sshHosts.text.many", "%d hosts", "A count of several"),
+        HOSTS_SHOWN("sshHosts.text.shown", "%d of %d hosts", "The count while a search or a group hides some"),
+        ASKING_LOGIN("sshHosts.text.askingLogin", "The SSH client is asking for the login to %s.", "Connect with the login typed in the SSH client"),
+        CONNECTING("sshHosts.text.connecting", "Connecting to %s…", "While Connect is at work"),
+        CONNECTED("sshHosts.text.connected", "Connected to %s.", "The host accepted the login"),
+        HOST_SAVED("sshHosts.text.host.saved", "Host \"%s\" saved.", "A host was saved"),
+        HOST_DELETE_QUESTION("sshHosts.text.host.delete.question", "Delete the host \"%s\" from your list?", "Asked before a host is deleted"),
+        HOST_DELETED("sshHosts.text.host.deleted", "Host \"%s\" deleted.", "A host was deleted"),
+        GROUP_NO_NAME("sshHosts.text.group.noName", "Give the group a name.", "A group saved with no name"),
+        GROUP_NAME_TOO_LONG("sshHosts.text.group.nameTooLong", "A group name is at most %d characters.", "A group name over the limit"),
+        GROUP_NAME_TAKEN("sshHosts.text.group.nameTaken", "A group of yours already has the name \"%s\".", "A name another group has"),
+        GROUP_NO_HOST("sshHosts.text.group.noHost", "Select at least one host for this group.", "A group saved with no host selected"),
+        GROUP_SAVED("sshHosts.text.group.saved", "Group \"%s\" saved.", "A group was saved"),
+        GROUP_DELETE_QUESTION("sshHosts.text.group.delete.question", "Delete the group \"%s\"? Its hosts stay in your list.", "Asked before a group is deleted"),
+        GROUP_DELETED("sshHosts.text.group.deleted", "Group \"%s\" deleted.", "A group was deleted"),
+        GROUP_CONFIRM("sshHosts.text.group.confirm", "Sign in with the login %s on the %s of the group \"%s\"?\nEach host is tried once, with this login only.\n\nHosts:", "Asked before Connect group"),
+        GROUP_CONFIRM_HOST("sshHosts.text.group.confirm.host", "\n  %s  (%s)", "A host named in the Connect group question"),
+        GROUP_CONNECTING("sshHosts.text.group.connecting", "Connecting to %s of \"%s\"…", "While Connect group is at work"),
+        GROUP_CONNECTED("sshHosts.text.group.connected", "Connected to the %s of \"%s\" as %s.", "Every host of the group accepted the login"),
+        GROUP_PARTLY("sshHosts.text.group.partly", "Connected to %d of %d hosts of \"%s\". Not connected: %s.", "Some hosts of the group refused, each with its reason");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SshHostsText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** What the unlock screen says (2026-12-04): hints, refusals, progress and store failures. The description says when. */
+    public enum UnlockText implements GetNameDescriptionDisplay {
+        CREATE_HINT("unlock.text.hint.create", "No vault here: a new vault, database and operator account will be created.", "A location with no vault"),
+        OPEN_HINT("unlock.text.hint.open", "Existing vault found: enter its password.", "A location with a vault"),
+        NO_LOCATION("unlock.text.noLocation", "Please choose a location.", "Open with no location"),
+        NO_VAULT_PASSWORD("unlock.text.noVaultPassword", "The vault password is required.", "Open with no vault password"),
+        NO_OPERATOR("unlock.text.noOperator", "The operator's username and password are required to create the store.", "Create with no operator"),
+        OPERATOR_MISMATCH("unlock.text.operatorMismatch", "The operator passwords do not match.", "Create with two different operator passwords"),
+        OPERATOR_RULE("unlock.text.operatorRule", "Operator password: %s", "An operator password the rules refuse, and why"),
+        NO_CREDENTIALS("unlock.text.noCredentials", "Username and password are required.", "Sign in with a blank field"),
+        NO_USERNAME("unlock.text.noUsername", "A username is required.", "Register with no username"),
+        NO_PASSWORD("unlock.text.noPassword", "A password is required.", "Register with no password"),
+        PASSWORD_MISMATCH("unlock.text.passwordMismatch", "Passwords do not match.", "Register with two different passwords"),
+        PASSWORD_RULES("unlock.text.passwordRules", "Password does not meet requirements.", "A password the rules refuse without a reason"),
+        CREATING("unlock.text.creating", "Creating the vault, the database and the operator account…", "While a store is created"),
+        OPENING("unlock.text.opening", "Opening the store…", "While a store is opened"),
+        NOT_CREATED("unlock.text.notCreated", "The store could not be created.", "Creating the store failed"),
+        NOT_OPENED("unlock.text.notOpened", "The store could not be opened.", "Opening the store failed"),
+        NOT_STARTED("unlock.text.notStarted", "The store opened, but the application could not start on it.", "The application failed on an opened store"),
+        DB_IN_USE("unlock.text.db.inUse", "The database file is in use by another program, most likely another NoSneak window on this store. Close it, then open the store again.", "The database file is locked"),
+        DB_REFUSED("unlock.text.db.refused", "The database refused the user name and password kept in the vault. The vault and the database in this directory do not belong together.", "The database refused the vault credentials"),
+        DB_NOT_DECRYPTED("unlock.text.db.notDecrypted", "The database could not be decrypted with the encryption password kept in the vault. The vault and the database in this directory do not belong together.", "The database encryption password is wrong"),
+        DB_DAMAGED("unlock.text.db.damaged", "The database file is damaged and could not be read. Restore it from a backup.", "The database file is corrupted"),
+        NO_REASON("unlock.text.noReason", "The reason was not given (%s).", "A failure with no message"),
+        REST_IN_LOG("unlock.text.restInLog", "%s (the rest is in the log)", "A failure reason cut to fit"),
+        OPEN_FIRST("unlock.text.openFirst", "Open the store first.", "Sign in before a store is open"),
+        REGISTERED("unlock.text.registered", "Registered successfully. Sign in with the new account.", "A registration succeeded"),
+        SIGNING_IN("unlock.text.signingIn", "Signing in…", "While a sign-in is checked");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        UnlockText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** What the Profile, API Keys and Settings pages say (2026-12-04): questions, refusals, results and status lines. The description says when. */
+    public enum AccountText implements GetNameDescriptionDisplay {
+        SYNC_FAILED("account.text.sync.failed", "Could not download the vendor list from wireshark.org: %s", "The MAC vendor sync failed"),
+        SYNC_NONE("account.text.sync.none", "No stored list yet — it is downloaded at sign-in, or sync now.", "No MAC vendor list is stored"),
+        SYNC_STORED("account.text.sync.stored", "%s vendors loaded · stored %s", "The stored MAC vendor list"),
+        SYNC_LAST("account.text.sync.last", " · last sync %s", "Added when the list was synced after it was stored"),
+        SIZE_B("account.text.size.b", "%d B", "A size under 1 KB"),
+        SIZE_KB("account.text.size.kb", "%d KB", "A size under 1 MB"),
+        SIZE_MB("account.text.size.mb", "%d MB", "A size from 1 MB"),
+        IN_BRACKETS("account.text.inBrackets", " (%s)", "A size added after a file name"),
+        PERCENT_OF("account.text.percentOf", "%d%% of %s", "A download with a known size"),
+        NOT_RESTORABLE("account.text.restore.notPossible", "This data store cannot be restored.", "Restore on a store that has none"),
+        RESTORE_WIPE("account.text.restore.wipe", "Every record in this store will be deleted and replaced with the contents of\n%s.\n\nThis cannot be undone. Continue?", "Asked before a restore that wipes the store"),
+        RESTORE_MERGE("account.text.restore.merge", "Records from %s will be added to this store, overwriting\nany that share the same id.\n\nContinue?", "Asked before a restore that adds to the store"),
+        RESTORE_DONE("account.text.restore.done", "Restore complete. You have been signed out — sign in again to use the restored data.", "A restore finished"),
+        NOT_EXPORTABLE("account.text.export.notPossible", "This data store cannot be exported.", "Export on a store that has none"),
+        EXPORT_REPLACE("account.text.export.replace", "%s already exists. Replace it?", "Asked before a backup file is overwritten"),
+        EXPORT_SIZE("account.text.export.size", "%s %s — %d KB", "A backup was written: the word, the file, its size"),
+        EXPORT_DONE("account.text.export.done", "Backup written to\n%s", "A backup was written"),
+        KIND_EMAIL("account.text.identifier.email", "Email", "An identifier that is an email address"),
+        KIND_USERNAME("account.text.identifier.username", "Username", "An identifier that is a username"),
+        BAD_EMAIL("account.text.identifier.badEmail", "Enter a valid email address.", "An email identifier that is not one"),
+        DELETE_NAMED("account.text.delete.named", "Delete '%s'? This permanently removes it.", "Asked before a named item is deleted"),
+        DELETE_UNNAMED("account.text.delete.unnamed", "Delete this %s? This permanently removes it.", "Asked before an item with no name is deleted"),
+        NOUN_IDENTIFIER("account.text.noun.identifier", "identifier", "The word for an identifier in a question"),
+        NOUN_ADDRESS("account.text.noun.address", "address", "The word for an address in a question"),
+        NOUN_API_KEY("account.text.noun.apiKey", "API key", "The word for an API key, and the label of a key with none"),
+        ADDRESS("account.text.address", "Address", "The label of an address with none"),
+        ADDRESS_DELETED("account.text.address.deleted", "Successfully deleted address", "An address was deleted"),
+        ADDRESS_EMPTY("account.text.address.empty", "Enter at least a label or a street before saving.", "An address saved with nothing in it"),
+        KEYS_ONE("account.text.keys.one", "1 key", "A count of one"),
+        KEYS_MANY("account.text.keys.many", "%d keys", "A count of several"),
+        KEYS_SHOWN("account.text.keys.shown", "%d of %d keys", "The count while a search hides some"),
+        PASSWORD_SET("account.text.password.set", "Password — set", "A password with no date"),
+        PASSWORD_TODAY("account.text.password.today", "Password — set · changed today", "A password changed today"),
+        PASSWORD_ONE_DAY("account.text.password.oneDay", "Password — set · last changed 1 day ago", "A password changed yesterday"),
+        PASSWORD_DAYS("account.text.password.days", "Password — set · last changed %d days ago", "A password changed days ago"),
+        PASSWORD_MISMATCH("account.text.password.mismatch", "New passwords do not match.", "Two different new passwords"),
+        PASSWORD_CHANGED("account.text.password.changed", "Password changed.", "The password was changed"),
+        KEY_MISSING("account.text.key.missing", "Label and API key are required.", "A key added with a blank field"),
+        KEY_NO_LABEL("account.text.key.noLabel", "Label is required.", "A key saved with no label"),
+        KEY_SCOPE("account.text.key.scope", "Provide both App ID and Domain ID, or leave both empty.", "A key with only one of the two scope fields"),
+        KEY_ADDED("account.text.key.added", "API key added.", "A key was added"),
+        KEY_UPDATED("account.text.key.updated", "API Key updated", "A key was changed"),
+        KEY_ROTATE_QUESTION("account.text.key.rotate.question", "Rotate this key? The current secret stops working immediately.", "Asked before a key is rotated"),
+        KEY_ROTATED("account.text.key.rotated", "Key rotated. Copy the new secret now.", "A key was rotated"),
+        KEY_DELETED("account.text.key.deleted", "API key Deleted.", "A key was deleted");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        AccountText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** What the Scan, Scan history, Probe library and Probe groups pages say (2026-12-04): questions, refusals, counts, notes and verdicts. The description says when. */
+    public enum ScanText implements GetNameDescriptionDisplay {
+        STOPPED("scan.text.stopped", "Scan stopped", "A stopped scan with no line to show"),
+        SESSION_ENDED("scan.text.sessionEnded", "The session that started this scan has ended; the report was not saved.", "A scan finished after its subject signed out"),
+        AND_MORE("scan.text.andMore", " and %d more", "The made-up name of a scan with many targets"),
+        NO_PROBES("scan.text.probes.none", "No probes", "A group with no member left"),
+        PROBE_ONE("scan.text.probes.one", "1 probe", "One probe selected on the form"),
+        PROBES("scan.text.probes.many", "%d probes", "A count of probes"),
+        PROBES_SHOWN("scan.text.probes.shown", "%d of %d probes", "The probe count while a search hides some"),
+        GROUPS("scan.text.groups.many", "%d groups", "A count of probe groups"),
+        GROUPS_SHOWN("scan.text.groups.shown", "%d of %d groups", "The group count while a search hides some"),
+        SCANS("scan.text.scans.many", "%d scans", "A count of scans"),
+        SCANS_SHOWN("scan.text.scans.shown", "%d of %d scans", "The scan count while a search hides some"),
+        TARGET_ONE("scan.text.targets.one", "1 target", "One target typed"),
+        TARGETS("scan.text.targets.many", "%d targets", "Several targets typed"),
+        MEMBER_MISSING("scan.text.member.missing", "%s (missing)", "A group member that is no longer a probe"),
+        COUNT_MISSING("scan.text.count.missing", "%d (%d missing)", "A group count with members that are gone"),
+        GROUP_MISSING_ONE("scan.text.group.missing.one", "Group \"%s\": 1 probe no longer exists (%s)", "A group with one member gone"),
+        GROUP_MISSING_MANY("scan.text.group.missing.many", "Group \"%s\": %d probes no longer exist (%s)", "A group with several members gone"),
+        GROUP_NO_NAME("scan.text.group.noName", "Give the group a name.", "A group saved with no name"),
+        GROUP_NO_PROBE("scan.text.group.noProbe", "Select at least one probe.", "A group saved with no probe"),
+        GROUP_UPDATED("scan.text.group.updated", "Updated group \"%s\" — select it under Add probe › Groups.", "A group was changed from the form"),
+        GROUP_SAVED("scan.text.group.saved", "Saved group \"%s\" — select it under Add probe › Groups.", "A group was saved from the form"),
+        GROUP_DELETE_QUESTION("scan.text.group.delete.question", "Delete the group \"%s\"? Its probes stay.", "Asked before a group is deleted"),
+        GROUP_EDIT_NONE("scan.text.group.edit.none", "no probe selected", "The group editor with no probe"),
+        GROUP_EDIT_ONE("scan.text.group.edit.one", "1 probe selected", "The group editor with one probe"),
+        GROUP_EDIT_MANY("scan.text.group.edit.many", "%d probes selected", "The group editor with several probes"),
+        PROBE_DELETE_QUESTION("scan.text.probe.delete.question", "Delete the probe \"%s\"?", "Asked before a probe is deleted"),
+        PORT_SCOPED_YES("scan.text.probe.portScoped.yes", "yes, declared ports only", "A probe that runs on its declared ports only"),
+        PORT_SCOPED_NO("scan.text.probe.portScoped.no", "no", "A probe that runs on any port"),
+        SECONDS("scan.text.seconds", "%s s", "A number of seconds"),
+        STATES_START("scan.text.probe.states", "%d, start at %s", "A probe's states and where it starts"),
+        PROBE_BROKEN("scan.text.probe.broken", "This probe no longer loads: %s", "A stored probe that does not parse"),
+        RESTORED_ONE("scan.text.probe.restored.one", "1 probe %s", "One bundled probe was restored"),
+        RESTORED_MANY("scan.text.probe.restored.many", "%d probes %s", "Several bundled probes were restored"),
+        ATTACH_DEFINITION("scan.text.attach.definition", "Probe definition", "The name of the probe definition sent to the chat"),
+        ATTACH_RESULT("scan.text.attach.result", "scan result", "The name of an unnamed report sent to the chat"),
+        PORTS_ANY("scan.text.probe.ports.any", "any", "A probe with no declared port"),
+        PROBE_VALID_ONE("scan.text.probe.valid.one", "Valid: %s · %s %s · 1 state from %s", "A draft that parses, with one state"),
+        PROBE_VALID_MANY("scan.text.probe.valid.many", "Valid: %s · %s %s · %d states from %s", "A draft that parses"),
+        PROBE_NOT_VALID("scan.text.probe.notValid", "Probe '%s' is not valid: %s", "A selected probe that does not parse"),
+        PROBE_SAVED("scan.text.probe.saved", "Saved probe \"%s\".", "A probe was saved"),
+        PROBE_UPDATED("scan.text.probe.updated", "Updated probe \"%s\".", "A probe was changed"),
+        PROBE_NAME_QUOTED("scan.text.probe.nameQuoted", "%s \"%s\".", "A refusal followed by the name it is about"),
+        DRAFT_EMPTY("scan.text.probe.draftEmpty", "Paste or type the JSON first.", "Check on an empty draft"),
+        PROMPT_SERVICE("scan.text.prompt.service", "the service", "The assistant prompt with no service typed"),
+        PROMPT_PORT("scan.text.prompt.port", " on port %s", "The assistant prompt with a port typed"),
+        PROMPT("scan.text.prompt", "Write a no-sneak probe for %s%s.\nReturn only one JSON object in a ```json fence, as section 13 of the attached probe definition says, with a one-line \"description\".", "The request sent to the assistant for a probe"),
+        SCAN_DELETE_ONE("scan.text.scan.delete.one", "Delete the scan \"%s\"?", "Asked before one scan is deleted"),
+        SCAN_DELETE_MANY("scan.text.scan.delete.many", "Delete the %d selected scans?", "Asked before several scans are deleted"),
+        SCAN_DELETE_MANY_TITLE("scan.text.scan.delete.many.title", "Delete scans", "The title of the question for several scans"),
+        SCAN_DELETE_ALL_ONE("scan.text.scan.delete.all.one", "Delete all 1 scan in your history? This cannot be undone.", "Asked before Delete all with one scan"),
+        SCAN_DELETE_ALL("scan.text.scan.delete.all", "Delete all %d scans in your history? This cannot be undone.", "Asked before Delete all"),
+        NO_COMMAND("scan.text.scan.noCommand", "This report did not record its command.", "Scan again on a report with no command"),
+        NOT_AVAILABLE("scan.text.scan.notAvailable", "That scan result is no longer available.", "A report deleted since the list was read"),
+        NO_DISCOVERED("scan.text.scan.noDiscovered", "no discovered host to scan", "Discovered hosts only with none"),
+        PORTS_OF_PROBES("scan.text.ports.ofProbes", "%s (selected probes)", "The ports the selected probes declare"),
+        TIMED_OUT("scan.text.timedOut", "Scan timed out after %d s: %s\nThe scan was stopped; what completed is shown and nothing was saved. A narrower range, fewer ports, or -t with a longer per-connection timeout gives it room.", "The wait for a scan ran out"),
+        CANCELLED("scan.text.cancelled", "%s\nWhat completed is shown; nothing was saved.", "A scan stopped by the subject"),
+        NOT_A_REPORT("scan.text.report.not", "not a scan report", "Text that is not a scan report"),
+        NOT_A_REPORT_WHY("scan.text.report.notWhy", "not a scan report: %s", "Text that is not a scan report, and why"),
+        NO_TLS("scan.text.posture.noTls", "No TLS", "A host with no TLS port"),
+        HYBRID_PQC("scan.text.posture.hybrid", "Hybrid PQC", "A host with a post-quantum key exchange"),
+        CLASSICAL("scan.text.posture.classical", "Classical", "A host with a classical key exchange"),
+        NOT_READY("scan.text.posture.notReady", "Not ready", "A host on TLS 1.2 or older"),
+        NO_TARGET("scan.text.form.noTarget", "at least one target is required", "Run with no target"),
+        PORTS_IGNORED("scan.text.form.portsIgnored", "Host discovery only (-sn): ports %s are not scanned. Unselect Host discovery only to scan them.", "Ports typed with host discovery only"),
+        MAX_IN_FLIGHT("scan.text.form.maxInFlight", "Max in flight", "The name of the field, in a refusal"),
+        MIN_RTT("scan.text.form.minRtt", "Min RTT timeout", "The name of the field, in a refusal"),
+        NOT_A_NUMBER("scan.text.form.notANumber", "%s must be a number", "A number field with something else in it"),
+        PORTS_TOOLTIP("scan.text.form.portsTooltip", "%s: %s. %s", "The Ports tooltip: what an empty field scans"),
+        WITH_COUNT("scan.text.withCount", "%s (%d)", "A text followed by a count"),
+        RESULT_COUNTS("scan.text.result.counts", "%d hosts up · %d open ports · %d TLS endpoints · %d PQC ready", "The totals under a result"),
+        HOST_OPEN_PORTS("scan.text.host.openPorts", "%d open ports", "A host's open ports, counted"),
+        HOST_LATENCY("scan.text.host.latency", " · %d ms", "A host's latency"),
+        CERT_ISSUED_BY("scan.text.cert.issuedBy", "issued by %s", "A certificate's issuer"),
+        CERT_EXPIRES("scan.text.cert.expires", "expires %s", "A certificate's end date"),
+        VERDICT_PQC("scan.text.verdict.pqc", "Negotiates a hybrid post-quantum key exchange.", "An endpoint with a hybrid key exchange"),
+        VERDICT_CLASSICAL("scan.text.verdict.classical", "TLS 1.3 with a classical key exchange: the server could offer a hybrid group, it does not.", "A TLS 1.3 endpoint without one"),
+        VERDICT_NOT_READY("scan.text.verdict.notReady", "TLS 1.2 or older: no post-quantum key exchange is possible on this version.", "An endpoint on TLS 1.2 or older"),
+        VERDICT_CERT("scan.text.verdict.cert", "Certificate: %s.", "A certificate that is not trusted, and how"),
+        VERDICT_NONE("scan.text.verdict.none", "No further notes.", "An endpoint with nothing to add"),
+        HOST_UP("scan.text.host.up", "up", "A host that answered"),
+        HOST_DOWN("scan.text.host.down", "down", "A host that did not answer");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        ScanText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** What the window, its menu and the About card say (2026-12-04). The description says when. */
+    public enum ShellText implements GetNameDescriptionDisplay {
+        TAGLINE("shell.text.tagline", "Network exposure and post-quantum readiness, with an AI assistant", "Under the name on the About card and in the Help"),
+        SUMMARY("shell.text.summary", "It looks, and it reports: host liveness, open ports, service banners, the MAC and vendor of each host, TLS handshakes and certificates, graded for post-quantum readiness. The assistant, on a provider you configure with your own API key, makes sense of the results. It does not exploit what it finds, guess passwords or flood a target; traffic leaves under this machine's own address. Point it at endpoints you own, administer, or have permission to test.", "The About card's paragraph"),
+        STORE_NOTE("shell.text.storeNote", "The vault holds the encrypted H2 store, opened with your own credentials; every scan report, chat, capture and skill in it is kept under your account.", "The About card's Store row and the header chip's tooltip"),
+        SIGN_OUT_QUESTION("shell.text.signOut.question", "Sign out of NoSneak?", "Asked before a sign out"),
+        SUPER_ADMIN("shell.text.superAdmin", "super-admin", "Beside the name of a super-admin in the header"),
+        ABOUT_TOOLTIP("shell.text.about.tooltip", "About %s: %s", "The tooltip of the version link"),
+        SKILL_PROBE_DEFINITION("shell.text.skill.probeDefinition", "Probe definition", "The built-in skill offered in the chat"),
+        SKILL_PROBE_DEFINITION_NOTE("shell.text.skill.probeDefinition.note", "PROBE-DEFINITION.md, the contract a probe file follows: attach it when asking for a probe", "What the built-in skill is"),
+        MAC_LOADING("shell.text.mac.loading", "Loading MAC vendors…", "While the MAC vendor list is read after sign-in"),
+        MAC_FAILED("shell.text.mac.failed", "The MAC vendor list could not be downloaded: %s\nScan reports will not name vendors until the next sign-in with a connection.", "The MAC vendor list could not be downloaded"),
+        MAC_DIALOG("shell.text.mac.dialog", "MAC vendors", "The title of the MAC vendor warning");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        ShellText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The reasons the session refuses an action with (2026-12-04), shown by the pages as they come. The description says when. */
+    public enum SessionText implements GetNameDescriptionDisplay {
+        INVALID_CREDENTIALS("session.text.invalidCredentials", "Invalid Credentials", "A sign-in that was refused"),
+        NOT_SIGNED_IN("session.text.notSignedIn", "Not signed in", "An action that needs a signed-in subject"),
+        USERNAME_TAKEN("session.text.usernameTaken", "That username is already taken", "A registration under a taken username"),
+        KEY_NOT_GENERATED("session.text.key.notGenerated", "Could not generate a key", "An API key could not be generated"),
+        KEY_EMPTY("session.text.key.empty", "Key cannot be empty", "An API key stored with no secret"),
+        KEY_BAD_SCOPE("session.text.key.badScope", "Invalid domain or app ID", "An API key scoped to an app that does not exist"),
+        KEY_NO_PROPERTIES("session.text.key.noProperties", "Key cannot store properties", "An API key of a kind with no properties"),
+        KEY_NONE("session.text.key.none", "Empty Key", "An action on no API key"),
+        KEY_EXTERNAL("session.text.key.external", "Cannot rotate external key", "Rotate on a provider key"),
+        KEY_INVALID("session.text.key.invalid", "Invalid API Key", "An API key that is not one"),
+        IDENTIFIER_EMPTY("session.text.identifier.empty", "Identifier cannot be empty", "An identifier removed with none picked"),
+        IDENTIFIER_ONLY("session.text.identifier.only", "Cannot remove the only identifier", "The last identifier cannot be removed"),
+        IDENTIFIER_NOT_REMOVED("session.text.identifier.notRemoved", "Could not remove identifier", "An identifier could not be removed"),
+        PASSWORD_WRONG("session.text.password.wrong", "Current password is incorrect", "A password change with a wrong current password"),
+        PASSWORD_RULES("session.text.password.rules", "New password does not meet requirements", "A new password the rules refuse"),
+        ADDRESS_INVALID("session.text.address.invalid", "Invalid address", "An action on no address"),
+        ADDRESS_NOT_FOUND("session.text.address.notFound", "Address not found", "An address that is no longer stored"),
+        ADDRESS_NONE("session.text.address.none", "No addresses to delete", "A delete with no stored address"),
+        NOT_A_SCRIPT("session.text.notAScript", "Not a script", "A row saved as a script that is not one"),
+        NOT_A_HOST_GROUP("session.text.notAHostGroup", "Not a host group", "A row saved as a host group that is not one"),
+        CREDENTIAL_NO_SECRET("session.text.credential.noSecret", "The credential has no secret", "A login saved with no password and no key"),
+        REGISTRATION_FAILED("session.text.registrationFailed", "Registration failed: %s", "A registration the store refused, and why"),
+        VENDOR_LIST_EMPTY("session.text.vendorListEmpty", "the vendor list from %s is empty or not a manuf file", "A MAC vendor download that is not the list"),
+        NO_SCAN_SOCKET("session.text.noScanSocket", "Could not open the scanning socket: %s", "The scanner could not start");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        SessionText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** Why a store is not created or does not open (2026-12-04), shown on the unlock screen. The description says when. */
+    public enum StoreText implements GetNameDescriptionDisplay {
+        NO_VAULT_CHOOSE("store.text.noVault.choose", "no vault at %s: choose an existing installation, or create one here", "Open on a directory with no vault"),
+        NO_OPERATOR("store.text.noOperator", "the operator's username is required", "Create with no operator"),
+        OPERATOR_PASSWORD_RULES("store.text.operatorPasswordRules", "the operator's password does not meet the password rules", "Create with a weak operator password"),
+        NOT_A_DIRECTORY("store.text.notADirectory", "%s is not a directory", "A location that is a file"),
+        VAULT_EXISTS("store.text.vaultExists", "a vault already exists at %s: open it instead", "Create where a vault already is"),
+        INI_EXISTS("store.text.iniExists", "a Shiro INI already exists at %s without a vault: move it away first", "Create where a stray INI is"),
+        SETUP_FAILED("store.text.setupFailed", "the data store set-up failed (exit %d)", "The set-up tool failed"),
+        SETUP_FAILED_WHY("store.text.setupFailed.why", "the data store set-up failed (exit %d): %s", "The set-up tool failed, and why"),
+        NO_REGISTRAR("store.text.noRegistrar", "app %s has no registrar", "The app has no registrar"),
+        NO_APP("store.text.noApp", "the data store holds no %s app", "The store has no NoSneak app"),
+        NO_VAULT("store.text.noVault", "no vault at %s", "Open with no vault file"),
+        NO_INI("store.text.noIni", "no %s at %s: the installation was not set up by this version", "Open with no Shiro INI"),
+        VAULT_OLD("store.text.vaultOld", "%s lacks the mandatory entries %s: the installation predates the current set-up model, create a new one", "A vault from an older version"),
+        NO_APP_SETUP("store.text.noApp.setup", "the data store holds no %s app: run H2PSetup command=setup on its vault", "A store never set up for NoSneak"),
+        NO_ROLE("store.text.noRole", "app %s has no %s role", "The app lacks its user role"),
+        NOT_OPEN("store.text.notOpen", "The data store is not open: load the vault first", "An action before a store is open");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        StoreText(String name, String displayName, String description) {
             gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
         }
 
@@ -1733,9 +2291,9 @@ public class NSAppUtil {
         PAGE("scanPage", "", "The scan set-up, its probes and the run's result"),
         SUBTITLE("scanPage.subtitle", "Scan the targets hosts and see which ports and services are exposed.", null),
         NEW_SCAN("scanPage.newScan", "New scan", "Start over: clear the targets, ports, name, options, probes and the last result"),
-        PROBES_AREA("scanPage.probes.area", "none · no probing", "The probes this scan runs. Read-only: tick and untick them under Add probe, or tick Service detection for all"),
+        PROBES_AREA("scanPage.probes.area", "none · no probing", "The probes this scan runs. Read-only: select and unselect them under Add probe, or select Service detection for all"),
         PROBES_COUNT("scanPage.probes.count", "", null),
-        ADD_PROBE("scanPage.probes.add", "Add probe", "Tick or untick probes and groups, or unselect all"),
+        ADD_PROBE("scanPage.probes.add", "Add probe", "Select or unselect probes and groups, or unselect all"),
         SESSION_ENDED_DIALOG("scanPage.sessionEnded.dialog", "Scan", null),
         USAGE_DIALOG("scanPage.usage.dialog", "Usage", null),
         SEND_TO_CHAT_DIALOG("scanPage.sendToChat.dialog", "Send to chat", null);
@@ -1768,7 +2326,7 @@ public class NSAppUtil {
         SECTION_PROBES("probeMenu.probes", "Probes", null),
         EMPTY_PROBES("probeMenu.probes.empty", "No probes yet", null),
         ALL("probeMenu.all", "All", null),
-        NONE("probeMenu.none", "Unselect all", "Untick every probe");
+        NONE("probeMenu.none", "Unselect all", "Unselect every probe");
 
         private final GetNameDescriptionDisplay gndd;
 

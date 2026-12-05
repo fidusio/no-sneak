@@ -15,6 +15,8 @@ import io.xlogistx.nosneak.app.NSAppUtil;
 import io.xlogistx.nosneak.app.NSAppUtil.SshHostEditor;
 import io.xlogistx.nosneak.app.NSAppUtil.SshHostGroupEditor;
 import io.xlogistx.nosneak.app.NSAppUtil.SshHostsPage;
+import io.xlogistx.nosneak.app.NSAppUtil.SshHostsText;
+import io.xlogistx.nosneak.app.NSAppUtil.SshLoginsText;
 import io.xlogistx.nosneak.app.ui.ssh.SshHostModel;
 import io.xlogistx.nosneak.app.ui.ssh.SshHostModel.Group;
 import io.xlogistx.nosneak.app.ui.ssh.SshHostModel.Row;
@@ -503,13 +505,13 @@ public class SshHostsPanel extends JPanel {
         int p = row.port();
         if (login == null || login == SshLauncher.BY_HAND) {
             controller.open(h, p, null);
-            say(true, "The SSH client is asking for the login to " + row.endpoint() + ".");
+            say(true, NSAppUtil.text(SshHostsText.ASKING_LOGIN, row.endpoint()));
             return;
         }
         String where = SshLoginModel.endpoint(login.loginName(), h, p);
         busy = true;
         updateActions();
-        lastStatus = "Connecting to " + where + "…";
+        lastStatus = NSAppUtil.text(SshHostsText.CONNECTING, where);
         status.info(lastStatus);
         String guid = login.login().getGUID();
         SwingWorker<SessionActionResult, Void> worker = new SwingWorker<>() {
@@ -524,10 +526,10 @@ public class SshHostsPanel extends JPanel {
                 updateActions();
                 try {
                     SessionActionResult result = get();
-                    if (result.success()) say(true, "Connected to " + where + ".");
+                    if (result.success()) say(true, NSAppUtil.text(SshHostsText.CONNECTED, where));
                     else say(false, SshLauncher.failure(login.loginName(), h, p, result));
                 } catch (Exception e) {
-                    say(false, where + ": " + e.getMessage());
+                    say(false, NSAppUtil.text(SshLoginsText.FAILURE, where, e.getMessage()));
                 }
             }
         };
@@ -550,7 +552,7 @@ public class SshHostsPanel extends JPanel {
                 SshHostModel.confirmConnect(login.summary(), groupName, hosts))) return;
         busy = true;
         updateActions();
-        lastStatus = "Connecting to " + (hosts.size() == 1 ? "1 host" : hosts.size() + " hosts") + " of \"" + groupName + "\"…";
+        lastStatus = NSAppUtil.text(SshHostsText.GROUP_CONNECTING, SshHostModel.hostsText(hosts.size()), groupName);
         status.info(lastStatus);
         String guid = login.login().getGUID();
         String loginName = login.loginName();
@@ -571,7 +573,7 @@ public class SshHostsPanel extends JPanel {
                         SessionActionResult result = get();
                         if (!result.success()) failures.add(SshLauncher.failure(loginName, h, p, result));
                     } catch (Exception e) {
-                        failures.add(SshLoginModel.endpoint(loginName, h, p) + ": " + e.getMessage());
+                        failures.add(NSAppUtil.text(SshLoginsText.FAILURE, SshLoginModel.endpoint(loginName, h, p), e.getMessage()));
                     }
                     if (--pending[0] > 0) return;
                     busy = false;
@@ -588,14 +590,14 @@ public class SshHostsPanel extends JPanel {
     private void onDelete() {
         Row row = selectedRow();
         if (row == null) return;
-        if (!confirm.test(SshHostsPage.DELETE_DIALOG.getDisplayName(), "Delete the host \"" + row.label() + "\" from your list?")) return;
+        if (!confirm.test(SshHostsPage.DELETE_DIALOG.getDisplayName(), NSAppUtil.text(SshHostsText.HOST_DELETE_QUESTION, row.label()))) return;
         List<Group> current = groups;
         BackgroundTask.run(this, delete, () -> {
             ctx.session().deleteSshHost(row.host());
             relabelInGroups(current, row.label(), null);
             return row.label();
         }, label -> {
-            say(true, "Host \"" + label + "\" deleted.");
+            say(true, NSAppUtil.text(SshHostsText.HOST_DELETED, label));
             table.clearSelection();
             reload();
         });
@@ -615,12 +617,12 @@ public class SshHostsPanel extends JPanel {
         Group group = pickedGroup();
         if (group == null) return;
         if (!confirm.test(SshHostsPage.DELETE_GROUP_DIALOG.getDisplayName(),
-                "Delete the group \"" + group.name() + "\"? Its hosts stay in your list.")) return;
+                NSAppUtil.text(SshHostsText.GROUP_DELETE_QUESTION, group.name()))) return;
         BackgroundTask.run(this, deleteGroup, () -> {
             ctx.session().deleteSshHostGroup(group.row());
             return group.name();
         }, name -> {
-            say(true, "Group \"" + name + "\" deleted.");
+            say(true, NSAppUtil.text(SshHostsText.GROUP_DELETED, name));
             groupBox.setSelectedIndex(0);
             reload();
         });
@@ -681,6 +683,7 @@ public class SshHostsPanel extends JPanel {
             JCheckBox box = new JCheckBox(row.label() + "   " + row.endpoint(), group != null && group.has(row.label()));
             box.setName(row.label());
             box.setOpaque(false);
+            box.addActionListener(_ -> groupMessage.clear()); // a stale refusal goes once a host is selected
             groupChecks.add(box);
         }
         groupChecks.revalidate();
@@ -727,7 +730,7 @@ public class SshHostsPanel extends JPanel {
             ctx.session().saveSshHostGroup(SshHostModel.fillGroup(target == null ? null : target.row(), name, members));
             return name;
         }, saved -> {
-            say(true, "Group \"" + saved + "\" saved.");
+            say(true, NSAppUtil.text(SshHostsText.GROUP_SAVED, saved));
             closeGroupEditor();
             groupToPick = saved;
             reload();
@@ -826,7 +829,7 @@ public class SshHostsPanel extends JPanel {
             if (before != null && !before.equals(label)) relabelInGroups(current, before, label);
             return label;
         }, saved -> {
-            say(true, "Host \"" + saved + "\" saved.");
+            say(true, NSAppUtil.text(SshHostsText.HOST_SAVED, saved));
             closeEditor();
             reloadThen(saved);
         });

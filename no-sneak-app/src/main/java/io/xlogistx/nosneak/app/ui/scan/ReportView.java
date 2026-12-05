@@ -1,5 +1,7 @@
 package io.xlogistx.nosneak.app.ui.scan;
 
+import io.xlogistx.nosneak.app.NSAppUtil;
+
 import org.zoxweb.server.util.GSONUtil;
 import org.zoxweb.shared.util.GetNameValue;
 import org.zoxweb.shared.util.NVGenericMap;
@@ -200,9 +202,9 @@ public final class ReportView {
         try {
             m = GSONUtil.fromJSONGenericMap(json, null, SharedBase64.Base64Type.DEFAULT);
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("not a scan report: " + e.getMessage(), e);
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.NOT_A_REPORT_WHY, e.getMessage()), e);
         }
-        if (m == null) throw new IllegalArgumentException("not a scan report");
+        if (m == null) throw new IllegalArgumentException(NSAppUtil.ScanText.NOT_A_REPORT.getDisplayName());
         List<Host> hosts = new ArrayList<>();
         for (NVGenericMap h : maps(m, "hosts")) hosts.add(host(h));
         return new Report(str(m, "command"), str(m, "startTime"), lng(m, "durationMs"),
@@ -300,15 +302,15 @@ public final class ReportView {
 
     static Posture postureOf(Host h) {
         Port worst = h.worstTlsPort();
-        if (worst == null) return new Posture(null, null, "No TLS", Tone.NEUTRAL);
+        if (worst == null) return new Posture(null, null, NSAppUtil.ScanText.NO_TLS.getDisplayName(), Tone.NEUTRAL);
         boolean anyPqc = false;
         for (Port p : h.tlsPorts()) if (isPqcReady(p)) anyPqc = true;
         String letter = worst.gradeLetter != null ? worst.gradeLetter : "?";
-        String pqcWord = anyPqc ? "Hybrid PQC"
+        String pqcWord = anyPqc ? NSAppUtil.ScanText.HYBRID_PQC.getDisplayName()
                 : worst.pqc == null ? ""
                 : switch (worst.pqc.toUpperCase()) {
-            case "CLASSICAL" -> "Classical";
-            case "NOT_READY" -> "Not ready";
+            case "CLASSICAL" -> NSAppUtil.ScanText.CLASSICAL.getDisplayName();
+            case "NOT_READY" -> NSAppUtil.ScanText.NOT_READY.getDisplayName();
             default -> "";
         };
         Tone tone = switch (letterRank(letter)) {

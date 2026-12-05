@@ -14,6 +14,7 @@ import io.xlogistx.jssh.control.SSHClientController;
 import io.xlogistx.nosneak.app.NSAppUtil;
 import io.xlogistx.nosneak.app.NSAppUtil.ScriptEditor;
 import io.xlogistx.nosneak.app.NSAppUtil.ScriptsPage;
+import io.xlogistx.nosneak.app.NSAppUtil.ScriptsText;
 import io.xlogistx.nosneak.app.ui.ssh.ScriptModel;
 import io.xlogistx.nosneak.app.ui.ssh.ScriptModel.Row;
 import io.xlogistx.nosneak.app.ui.utility.AppContext;
@@ -97,6 +98,11 @@ public class ScriptsPanel extends JPanel {
     BiPredicate<String, String> confirm = (title, question) -> JOptionPane.showConfirmDialog(this, question, title,
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
 
+    /** Types a request into the open chat and shows it; set by the shell. Throws when no chat is open. */
+    private java.util.function.Consumer<String> askAssistant;
+    /** Asks what the script should do; null = cancelled. A field so a test can answer. */
+    java.util.function.Supplier<String> askWhat = this::askWhatDialog;
+
     /** Follows JSSH's sessions while the page is in a window; JSSH calls it on the event thread. */
     private final SessionListener sessionListener = new SessionListener() {
         @Override
@@ -159,6 +165,9 @@ public class ScriptsPanel extends JPanel {
         JButton importFiles = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/folder.svg", 16, UITokens.text())), ScriptsPage.IMPORT);
         importFiles.addActionListener(_ -> onImport());
         page.action(importFiles);
+        JButton withAssistant = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/chat.svg", 16, UITokens.text())), ScriptsPage.WRITE_WITH_ASSISTANT);
+        withAssistant.addActionListener(_ -> onWriteWithAssistant());
+        page.action(withAssistant);
 
         JPanel bar = new JPanel(new MigLayout("insets 0, gapx 8", "[260!][]push"));
         bar.setOpaque(false);
@@ -496,7 +505,7 @@ public class ScriptsPanel extends JPanel {
         if (!confirm.test(title, ScriptModel.confirmText(install, picked, targets))) return;
         sending = true;
         updateActions();
-        lastStatus = (install ? "Installing on " : "Sending to ") + ScriptModel.sessionsLabel(targets) + "…";
+        lastStatus = NSAppUtil.text(install ? ScriptsText.INSTALLING : ScriptsText.SENDING, ScriptModel.sessionsLabel(targets));
         status.info(lastStatus);
         Batch batch = new Batch(targets);
         for (SessionInfo session : targets) sendNext(install, picked, 0, session, batch);
@@ -516,14 +525,14 @@ public class ScriptsPanel extends JPanel {
                     ? controller.install(session.sessionId(), row.text(), row.path(), ScriptModel.parsePermissions(row.permissions()))
                     : controller.run(session.sessionId(), row.text());
         } catch (RuntimeException e) {
-            finishSend(install, index, session, row.name() + ": " + e.getMessage(), batch);
+            finishSend(install, index, session, NSAppUtil.text(ScriptsText.FAILED_AT, row.name(), e.getMessage()), batch);
             return;
         }
         result.whenComplete((r, failure) -> SwingUtilities.invokeLater(() -> {
             if (failure != null || r == null || !r.success()) {
                 String why = failure != null ? String.valueOf(failure.getMessage())
-                        : r == null || r.message() == null ? "no reason given" : r.message();
-                finishSend(install, index, session, row.name() + ": " + why, batch);
+                        : r == null || r.message() == null ? ScriptsText.NO_REASON.getDisplayName() : r.message();
+                finishSend(install, index, session, NSAppUtil.text(ScriptsText.FAILED_AT, row.name(), why), batch);
             } else {
                 sendNext(install, picked, index + 1, session, batch);
             }
@@ -533,22 +542,22 @@ public class ScriptsPanel extends JPanel {
     /** One session is through, well or not; the status line speaks when the last one is. */
     private void finishSend(boolean install, int done, SessionInfo session, String failure, Batch batch) {
         if (session == batch.targets.getFirst()) batch.doneOnFirst = done;
-        if (failure != null) batch.failures.add(batch.targets.size() == 1 ? failure : ScriptModel.sessionLabel(session) + " at " + failure);
+        if (failure != null) batch.failures.add(batch.targets.size() == 1 ? failure : NSAppUtil.text(ScriptsText.SESSION_FAILED, ScriptModel.sessionLabel(session), failure));
         if (--batch.pending > 0) return;
         sending = false;
         updateActions();
         int all = batch.targets.size();
         if (all == 1) {
             int n = batch.doneOnFirst;
-            String sent = n + (n == 1 ? " script " : " scripts ") + (install ? "installed on " : "sent to ") + ScriptModel.sessionLabel(session);
-            if (batch.failures.isEmpty()) say(true, sent + (install ? "." : ". The output is in its terminal."));
-            else say(false, "Stopped at " + batch.failures.getFirst() + (n > 0 ? " (" + sent + " before it)" : ""));
+            String scripts = ScriptModel.scriptsText(n), where = ScriptModel.sessionLabel(session), at = batch.failures.isEmpty() ? null : batch.failures.getFirst();
+            if (at == null) say(true, NSAppUtil.text(install ? ScriptsText.INSTALLED_ONE : ScriptsText.SENT_ONE, scripts, where));
+            else if (n == 0) say(false, NSAppUtil.text(ScriptsText.STOPPED, at));
+            else say(false, NSAppUtil.text(install ? ScriptsText.STOPPED_AFTER_INSTALLED : ScriptsText.STOPPED_AFTER_SENT, at, scripts, where));
             return;
         }
-        String what = done + (done == 1 ? " script " : " scripts ") + (install ? "installed on " : "sent to ");
-        if (batch.failures.isEmpty()) say(true, what + all + " sessions." + (install ? "" : " The output is in their terminals."));
-        else say(false, (install ? "Installed on " : "Sent to ") + (all - batch.failures.size()) + " of " + all
-                + " sessions. Stopped on " + String.join("; ", batch.failures));
+        if (batch.failures.isEmpty()) say(true, NSAppUtil.text(install ? ScriptsText.INSTALLED_MANY : ScriptsText.SENT_MANY, ScriptModel.scriptsText(done), all));
+        else say(false, NSAppUtil.text(install ? ScriptsText.INSTALLED_PARTLY : ScriptsText.SENT_PARTLY,
+                all - batch.failures.size(), all, String.join("; ", batch.failures)));
     }
 
     /** The last thing the status line said; empty when it says nothing. */
@@ -567,14 +576,14 @@ public class ScriptsPanel extends JPanel {
     private void onDelete() {
         List<Row> picked = selectedRows();
         if (picked.isEmpty()) return;
-        String question = picked.size() == 1 ? "Delete the script \"" + picked.getFirst().name() + "\"?"
-                : "Delete these " + picked.size() + " scripts?";
+        String question = picked.size() == 1 ? NSAppUtil.text(ScriptsText.DELETE_ONE, picked.getFirst().name())
+                : NSAppUtil.text(ScriptsText.DELETE_MANY, picked.size());
         if (!confirm.test(ScriptsPage.DELETE_DIALOG.getDisplayName(), question)) return;
         BackgroundTask.run(this, delete, () -> {
             for (Row r : picked) ctx.session().deleteScript(r.script());
             return picked.size();
         }, n -> {
-            say(true, n + (n == 1 ? " script deleted." : " scripts deleted."));
+            say(true, n == 1 ? ScriptsText.DELETED_ONE.getDisplayName() : NSAppUtil.text(ScriptsText.DELETED_MANY, n));
             table.clearSelection();
             reload();
         });
@@ -608,18 +617,18 @@ public class ScriptsPanel extends JPanel {
                 String name = f.getName();
                 try {
                     if (f.length() > ScriptModel.MAX_BYTES) {
-                        skipped.add(name + " (over 1 MB)");
+                        skipped.add(NSAppUtil.text(ScriptsText.SKIP_TOO_BIG, name));
                         continue;
                     }
                     byte[] bytes = Files.readAllBytes(f.toPath());
                     if (!isText(bytes)) {
-                        skipped.add(name + " (not a text file)");
+                        skipped.add(NSAppUtil.text(ScriptsText.SKIP_NOT_TEXT, name));
                         continue;
                     }
                     String text = new String(bytes, StandardCharsets.UTF_8);
                     String why = ScriptModel.validate(name, null, null, text, known, null);
                     if (why != null) {
-                        skipped.add(name + " (" + why + ")");
+                        skipped.add(NSAppUtil.text(ScriptsText.SKIP_REFUSED, name, why));
                         continue;
                     }
                     DataContent saved = ctx.session().saveScript(
@@ -627,15 +636,15 @@ public class ScriptsPanel extends JPanel {
                     known.add(ScriptModel.row(saved));
                     imported.add(name);
                 } catch (java.io.IOException e) {
-                    skipped.add(name + " (cannot be read: " + e.getMessage() + ")");
+                    skipped.add(NSAppUtil.text(ScriptsText.SKIP_UNREADABLE, name, e.getMessage()));
                 }
             }
             return List.of(imported, skipped);
         }, outcome -> {
             List<String> imported = outcome.get(0), skipped = outcome.get(1);
-            String text = imported.size() + (imported.size() == 1 ? " script imported." : " scripts imported.");
+            String text = imported.size() == 1 ? ScriptsText.IMPORTED_ONE.getDisplayName() : NSAppUtil.text(ScriptsText.IMPORTED_MANY, imported.size());
             if (skipped.isEmpty()) say(true, text);
-            else say(false, text + " Skipped: " + String.join("; ", skipped));
+            else say(false, NSAppUtil.text(ScriptsText.IMPORTED_SKIPPED, text, String.join("; ", skipped)));
             reloadThen(imported);
         });
     }
@@ -698,6 +707,62 @@ public class ScriptsPanel extends JPanel {
         return page;
     }
 
+    /**
+     * The assistant's way in (2026-12-04; the maintainer: "I can ask the AI assistant, I need a
+     * script for XYZ … move it to the script page as a new script"): the <i>Save as script</i>
+     * button of a reply. The reply's code ({@link ScriptModel#fromReply}) is put in the editor as
+     * a new script and the app goes to the Scripts page. Nothing is stored until the subject
+     * names it and presses Save, and nothing is sent anywhere.
+     *
+     * @throws IllegalArgumentException when the reply holds no text; the chat shows the message
+     */
+    public void newScriptFromChat(String name, String reply) {
+        String text = ScriptModel.fromReply(reply);
+        if (text.isEmpty()) throw new IllegalArgumentException(ScriptsText.CHAT_EMPTY.getDisplayName());
+        if (ctx.nav() != null) ctx.nav().show(NSAppUtil.Screen.SCRIPTS);
+        openEditor(null);
+        if (name != null) nameField.setText(name.trim());
+        textArea.setText(text);
+        textArea.setCaretPosition(0);
+        editorMessage.info(ScriptsText.CHAT_REVIEW.getDisplayName());
+    }
+
+    /** The shell's hook for <i>Write with the assistant</i>: the request goes into the open chat's prompt. */
+    public void setAskAssistant(java.util.function.Consumer<String> askAssistant) {
+        this.askAssistant = askAssistant;
+    }
+
+    private String askWhatDialog() {
+        JTextField what = GUIUtil.applyProp(new JTextField(32), ScriptsPage.ASK_FIELD);
+        JPanel ask = new JPanel(new MigLayout("insets 0, wrap 1, gapy 6", "[grow,fill]"));
+        ask.add(GUIUtil.applyProp(new JLabel(), ScriptsPage.ASK_LABEL));
+        ask.add(what);
+        WrapLabel hint = GUIUtil.applyProp(new WrapLabel(""), ScriptsPage.ASK_HINT);
+        hint.setWrapWidth(360);
+        hint.setForeground(UITokens.muted());
+        ask.add(hint, "gaptop 6");
+        int ok = JOptionPane.showConfirmDialog(this, ask, ScriptsPage.ASK_DIALOG.getDisplayName(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        return ok == JOptionPane.OK_OPTION ? what.getText() : null;
+    }
+
+    /**
+     * Write with the assistant (2026-12-04): asks what the script should do, types the request
+     * into the open chat and goes there; the subject presses Send, and the reply's
+     * <i>Save as script</i> button brings the script back ({@link #newScriptFromChat}). With no
+     * chat open the assistant's own message shows and the app goes to Chat, where one is made.
+     */
+    void onWriteWithAssistant() {
+        String prompt = ScriptModel.assistantPrompt(askWhat.get());
+        if (prompt == null || askAssistant == null) return;
+        try {
+            askAssistant.accept(prompt);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), ScriptsPage.ASK_FAILED_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
+        }
+        if (ctx.nav() != null) ctx.nav().show(NSAppUtil.Screen.CHAT);
+    }
+
     /** Opens the editor on {@code row}, or blank for a new script. */
     void openEditor(Row row) {
         clearEditor();
@@ -746,7 +811,7 @@ public class ScriptsPanel extends JPanel {
         BackgroundTask.run(this, save,
                 () -> ctx.session().saveScript(ScriptModel.fill(target, name, description, path, permissions, source, text)),
                 saved -> {
-                    say(true, "Script \"" + saved.getName() + "\" saved.");
+                    say(true, NSAppUtil.text(ScriptsText.SAVED, saved.getName()));
                     closeEditor();
                     reloadThen(List.of(saved.getName()));
                 });

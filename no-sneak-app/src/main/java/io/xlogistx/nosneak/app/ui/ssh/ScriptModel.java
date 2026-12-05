@@ -1,6 +1,7 @@
 package io.xlogistx.nosneak.app.ui.ssh;
 
 import io.xlogistx.nosneak.app.NSAppUtil;
+import io.xlogistx.nosneak.app.NSAppUtil.ScriptsText;
 import org.zoxweb.shared.data.DataContent;
 import org.zoxweb.shared.session.SessionInfo;
 
@@ -172,19 +173,19 @@ public final class ScriptModel extends AbstractTableModel {
     public static String validate(String name, String path, String permissions, String text,
                                   List<Row> existing, String selfGuid) {
         String n = name == null ? "" : name.trim();
-        if (n.isEmpty()) return "Give the script a name.";
-        if (n.length() > NAME_MAX) return "A script name is at most " + NAME_MAX + " characters.";
-        if (nameTaken(n, existing, selfGuid)) return "A script of yours already has the name \"" + n + "\".";
-        if (text == null || text.isBlank()) return "The script is empty.";
-        if (text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) return "A script is at most 1 MB.";
+        if (n.isEmpty()) return ScriptsText.NO_NAME.getDisplayName();
+        if (n.length() > NAME_MAX) return NSAppUtil.text(ScriptsText.NAME_TOO_LONG, NAME_MAX);
+        if (nameTaken(n, existing, selfGuid)) return NSAppUtil.text(ScriptsText.NAME_TAKEN, n);
+        if (text == null || text.isBlank()) return ScriptsText.EMPTY.getDisplayName();
+        if (text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) return ScriptsText.TOO_BIG.getDisplayName();
         String p = path == null ? "" : path.trim();
         if (!p.isEmpty() && (p.endsWith("/") || p.indexOf('\n') >= 0 || p.indexOf('\r') >= 0))
-            return "The install path must name a file, such as " + defaultPath(n) + ".";
+            return NSAppUtil.text(ScriptsText.BAD_PATH, defaultPath(n));
         // Install replaces the file: on authorized_keys it would drop every key already there
         if (p.equals("authorized_keys") || p.endsWith("/authorized_keys"))
-            return "A script is not installed over authorized_keys: that would remove the keys already there.";
+            return ScriptsText.NOT_OVER_KEYS.getDisplayName();
         if (parsePermissions(permissions) < 0 && permissions != null && !permissions.isBlank())
-            return "Permissions are an octal mode such as 0755.";
+            return ScriptsText.BAD_PERMISSIONS.getDisplayName();
         return null;
     }
 
@@ -220,13 +221,40 @@ public final class ScriptModel extends AbstractTableModel {
     }
 
     public static String sizeText(int bytes) {
-        return bytes < 1024 ? bytes + " B" : String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        return bytes < 1024 ? NSAppUtil.text(ScriptsText.SIZE_BYTES, bytes) : NSAppUtil.text(ScriptsText.SIZE_KB, bytes / 1024.0);
     }
 
     /** {@code 1 script} / {@code 3 scripts} / {@code 2 of 3 scripts}; the empty text for none. */
     public static String countText(int shown, int all, String empty) {
         if (all == 0) return empty;
-        return shown == all ? all + (all == 1 ? " script" : " scripts") : shown + " of " + all + " scripts";
+        return shown == all ? scriptsText(all) : NSAppUtil.text(ScriptsText.SCRIPTS_SHOWN, shown, all);
+    }
+
+    /** {@code 1 script} / {@code 3 scripts}. */
+    /**
+     * The script inside an assistant reply (2026-12-04): its fenced code block, the longest when
+     * there are several (the others are usually one-line usage examples), or the whole reply when
+     * it has none. Line breaks are LF and the text ends with one. Empty when there is nothing.
+     */
+    public static String fromReply(String reply) {
+        if (reply == null) return "";
+        String text = "";
+        for (String block : io.xlogistx.nosneak.ai.assistant.AssistantMDDecoder.codeBlocks(reply)) {
+            if (block != null && block.trim().length() > text.trim().length()) text = block;
+        }
+        if (text.trim().isEmpty()) text = reply;
+        text = text.replace("\r\n", "\n").strip();
+        return text.isEmpty() ? "" : text + "\n";
+    }
+
+    /** The request <i>Write with the assistant</i> types into the chat for {@code what}; null when nothing was asked. */
+    public static String assistantPrompt(String what) {
+        String w = what == null ? "" : what.strip();
+        return w.isEmpty() ? null : NSAppUtil.text(ScriptsText.CHAT_PROMPT, w);
+    }
+
+    public static String scriptsText(int n) {
+        return n == 1 ? ScriptsText.SCRIPTS_ONE.getDisplayName() : NSAppUtil.text(ScriptsText.SCRIPTS_MANY, n);
     }
 
     /** The question asked before anything is sent: what, how many, and to which session. */
@@ -237,28 +265,24 @@ public final class ScriptModel extends AbstractTableModel {
     /** The question before a send: the scripts, and every session they go to, by name. */
     public static String confirmText(boolean install, List<Row> scripts, List<SessionInfo> sessions) {
         boolean one = sessions.size() == 1;
-        StringBuilder sb = new StringBuilder(install ? "Install " : "Run ");
-        sb.append(scripts.size() == 1 ? "this script" : "these " + scripts.size() + " scripts");
-        if (one) sb.append(install ? " as files on " : " in the terminal of ").append(sessionLabel(sessions.getFirst()));
-        else sb.append(install ? " as files on " : " in the terminals of ").append("these ").append(sessions.size()).append(" sessions, at the same time");
-        sb.append("?\n");
-        sb.append(install ? "A file already at a path is replaced.\n"
-                : one ? "The lines are typed into whatever that terminal is showing now.\n"
-                : "The lines are typed into whatever each terminal is showing now.\n");
+        String what = scripts.size() == 1 ? ScriptsText.THIS_SCRIPT.getDisplayName() : NSAppUtil.text(ScriptsText.THESE_SCRIPTS, scripts.size());
+        StringBuilder sb = new StringBuilder(one
+                ? NSAppUtil.text(install ? ScriptsText.CONFIRM_INSTALL_ONE : ScriptsText.CONFIRM_RUN_ONE, what, sessionLabel(sessions.getFirst()))
+                : NSAppUtil.text(install ? ScriptsText.CONFIRM_INSTALL_MANY : ScriptsText.CONFIRM_RUN_MANY, what, sessions.size()));
         for (Row r : scripts) {
-            sb.append("\n  ").append(r.name());
-            if (install) sb.append("  →  ").append(r.path()).append("  (").append(r.permissions()).append(")");
+            sb.append(install ? NSAppUtil.text(ScriptsText.CONFIRM_SCRIPT_PATH, r.name(), r.path(), r.permissions())
+                    : NSAppUtil.text(ScriptsText.CONFIRM_SCRIPT, r.name()));
         }
         if (!one) {
-            sb.append("\n\nSessions:");
-            for (SessionInfo s : sessions) sb.append("\n  ").append(sessionLabel(s));
+            sb.append(ScriptsText.CONFIRM_SESSIONS.getDisplayName());
+            for (SessionInfo s : sessions) sb.append(NSAppUtil.text(ScriptsText.CONFIRM_SESSION, sessionLabel(s)));
         }
         return sb.toString();
     }
 
     /** {@code root@10.0.0.5:22} for one session, {@code 3 sessions} for several. */
     public static String sessionsLabel(List<SessionInfo> sessions) {
-        return sessions.size() == 1 ? sessionLabel(sessions.getFirst()) : sessions.size() + " sessions";
+        return sessions.size() == 1 ? sessionLabel(sessions.getFirst()) : NSAppUtil.text(ScriptsText.SESSIONS_MANY, sessions.size());
     }
 
     private static String str(String s) {

@@ -149,7 +149,7 @@ public final class NoSneakStore {
             return open(location, vaultPassword);
         }
         if (firstRun == null) {
-            throw new IOException("no vault at " + vaultFile(location) + ": choose an existing installation, or create one here");
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.NO_VAULT_CHOOSE, vaultFile(location)));
         }
         return create(location, vaultPassword, firstRun);
     }
@@ -171,23 +171,23 @@ public final class NoSneakStore {
             throws IOException, GeneralSecurityException {
         SUS.checkIfNulls("location, vault password and first-run answers can't be null", location, vaultPassword, firstRun);
         if (SUS.isEmpty(firstRun.adminID())) {
-            throw new IllegalArgumentException("the operator's username is required");
+            throw new IllegalArgumentException(NSAppUtil.StoreText.NO_OPERATOR.getDisplayName());
         }
         if (!FilterType.PASSWORD.isValid(new String(firstRun.adminPassword()))) {
-            throw new IllegalArgumentException("the operator's password does not meet the password rules");
+            throw new IllegalArgumentException(NSAppUtil.StoreText.OPERATOR_PASSWORD_RULES.getDisplayName());
         }
         OPSecUtil.singleton();
         File dir = new File(location.trim());
         if (!dir.isDirectory()) {
-            throw new IOException(dir + " is not a directory");
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.NOT_A_DIRECTORY, dir));
         }
         File vault = vaultFile(location);
         if (vault.exists()) {
-            throw new IOException("a vault already exists at " + vault + ": open it instead");
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.VAULT_EXISTS, vault));
         }
         File ini = iniFile(location);
         if (ini.exists()) {
-            throw new IOException("a Shiro INI already exists at " + ini + " without a vault: move it away first");
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.INI_EXISTS, ini));
         }
         // the set-up prints the registrar keys once; no-sneak does not keep them, so the output is dropped
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -209,7 +209,7 @@ public final class NoSneakStore {
                 H2PSetup.Param.SHIRO_INI.getName() + "=" + ini.getPath());
         if (code != H2PSetup.EXIT_OK) {
             String reason = err.toString(StandardCharsets.UTF_8).trim();
-            throw new IOException("the data store set-up failed (exit " + code + ")" + (reason.isEmpty() ? "" : ": " + reason));
+            throw new IOException(reason.isEmpty() ? NSAppUtil.text(NSAppUtil.StoreText.SETUP_FAILED, code) : NSAppUtil.text(NSAppUtil.StoreText.SETUP_FAILED_WHY, code, reason));
         }
         ShiroDSDomainSecurityManager dsm = open(location, vaultPassword);
         try {
@@ -243,7 +243,7 @@ public final class NoSneakStore {
         SUS.checkIfNulls("manager and password can't be null", dsm, password);
         SubjectIdentifier registrar = dsm.lookupRegistrar(requireApp(dsm));
         if (registrar == null) {
-            throw new IllegalStateException("app " + APP_ID + " has no registrar");
+            throw new IllegalStateException(NSAppUtil.text(NSAppUtil.StoreText.NO_REGISTRAR, APP_ID));
         }
         for (CredentialInfo existing : dsm.lookupCredentialsBySubjectGUID(registrar.getSubjectGUID(), CredentialInfo.Type.PASSWORD)) {
             if (existing != null) {
@@ -257,7 +257,7 @@ public final class NoSneakStore {
         SUS.checkIfNulls("manager can't be null", dsm);
         AppIDDefault app = dsm.lookupApp(Session.NO_SNEAK_DOMAIN_ID, Session.NO_SNEAK_APP_ID);
         if (app == null) {
-            throw new IllegalStateException("the data store holds no " + APP_ID + " app");
+            throw new IllegalStateException(NSAppUtil.text(NSAppUtil.StoreText.NO_APP, APP_ID));
         }
         return app;
     }
@@ -284,19 +284,18 @@ public final class NoSneakStore {
         OPSecUtil.singleton();
         File file = vaultFile(location);
         if (!file.isFile()) {
-            throw new IOException("no vault at " + file);
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.NO_VAULT, file));
         }
         File ini = iniFile(location);
         if (!ini.isFile()) {
-            throw new IOException("no " + SHIRO_INI_NAME + " at " + ini + ": the installation was not set up by this version");
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.NO_INI, SHIRO_INI_NAME, ini));
         }
         String url, user, password, encPassword, superAdminID;
         SecretKey masterKey;
         try (SecretStore vault = SecretStore.open(file, vaultPassword)) {
             List<SecretStore.StoreParam> missing = vault.missingMandatory();
             if (!missing.isEmpty()) {
-                throw new IllegalStateException(file + " lacks the mandatory entries " + missing
-                        + ": the installation predates the current set-up model, create a new one");
+                throw new IllegalStateException(NSAppUtil.text(NSAppUtil.StoreText.VAULT_OLD, file, missing));
             }
             SecretKey stored = vault.getSecretKey(SecretStore.StoreParam.MASTER_KEY.getName());
             // detach from the keystore entry: the key outlives the vault handle
@@ -343,7 +342,7 @@ public final class NoSneakStore {
                 manager.setGlobalSessionTimeout(-1); // never expire
             }
             if (dsm.lookupApp(Session.NO_SNEAK_DOMAIN_ID, Session.NO_SNEAK_APP_ID) == null) {
-                throw new IllegalStateException("the data store holds no " + APP_ID + " app: run H2PSetup command=setup on its vault");
+                throw new IllegalStateException(NSAppUtil.text(NSAppUtil.StoreText.NO_APP_SETUP, APP_ID));
             }
             return dsm;
         } catch (RuntimeException | Error e) {
@@ -402,7 +401,7 @@ public final class NoSneakStore {
         AppIDDefault app = requireApp(dsm);
         RoleInfo appUser = dsm.lookupRole(ShiroUtil.scopeLabel(app), SecurityModel.Role.APP_USER.getName());
         if (appUser == null) {
-            throw new IllegalStateException("app " + APP_ID + " has no " + SecurityModel.Role.APP_USER.getName() + " role");
+            throw new IllegalStateException(NSAppUtil.text(NSAppUtil.StoreText.NO_ROLE, APP_ID, SecurityModel.Role.APP_USER.getName()));
         }
         for (var grant : dsm.getRoleGrants(subject.getGUID(), app)) {
             if (appUser.getGUID().equals(grant.getRoleGUID())) {
@@ -414,6 +413,6 @@ public final class NoSneakStore {
 
     /** The one message the login screen shows for a store that was opened without its vault. */
     public static AccessSecurityException notOpened() {
-        return new AccessSecurityException("The data store is not open: load the vault first");
+        return new AccessSecurityException(NSAppUtil.StoreText.NOT_OPEN.getDisplayName());
     }
 }

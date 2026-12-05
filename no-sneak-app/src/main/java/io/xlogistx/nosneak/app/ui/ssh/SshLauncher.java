@@ -4,6 +4,7 @@ import io.xlogistx.opsec.OPSecUtil;
 import io.xlogistx.gui.BackgroundTask;
 import io.xlogistx.jssh.control.SSHClientController;
 import io.xlogistx.nosneak.app.NSAppUtil;
+import io.xlogistx.nosneak.app.NSAppUtil.SshLoginsText;
 import io.xlogistx.nosneak.app.ui.utility.Session;
 import org.zoxweb.shared.io.BytesArray;
 import org.zoxweb.shared.security.CredentialInfo;
@@ -99,8 +100,8 @@ public final class SshLauncher {
     }
 
     public static String failure(String loginName, String host, int port, SessionActionResult result) {
-        String why = result == null || result.message() == null ? "no reason given" : result.message();
-        return SshLoginModel.endpoint(loginName, host, port) + ": " + why;
+        String why = result == null || result.message() == null ? SshLoginsText.NO_REASON.getDisplayName() : result.message();
+        return NSAppUtil.text(SshLoginsText.FAILURE, SshLoginModel.endpoint(loginName, host, port), why);
     }
 
     /**
@@ -110,9 +111,9 @@ public final class SshLauncher {
      */
     public SessionActionResult connect(String guid, String host, int port) {
         SubjectCredential login = session.getSubjectCredential(guid);
-        if (login == null) return failed("The login is no longer in your store");
+        if (login == null) return failed(SshLoginsText.LOGIN_GONE.getDisplayName());
         byte[] secret = login.getSecret();
-        if (secret == null || secret.length == 0) return failed("The login holds no secret");
+        if (secret == null || secret.length == 0) return failed(SshLoginsText.NO_SECRET.getDisplayName());
         CompletableFuture<SessionActionResult> pending;
         try {
             if (login.getCredentialType() == CredentialInfo.Type.PASSWORD) {
@@ -140,10 +141,10 @@ public final class SshLauncher {
         }
         try {
             SessionActionResult result = pending.get();
-            return result != null ? result : failed("no answer from the SSH client");
+            return result != null ? result : failed(SshLoginsText.NO_ANSWER.getDisplayName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return failed("interrupted");
+            return failed(SshLoginsText.INTERRUPTED.getDisplayName());
         } catch (java.util.concurrent.ExecutionException e) {
             return failed(String.valueOf(e.getCause() != null ? e.getCause().getMessage() : e.getMessage()));
         }

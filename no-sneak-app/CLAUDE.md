@@ -1254,6 +1254,24 @@ session"). Sidebar section **SSH** (`Shell.SECTION_SSH`, between Scan and Assist
 - **Import files** (`importFiles`, a multi-select chooser on `AppPrefs.fileDirectory`): each
   file becomes a script named after it. A file is skipped with its reason, and nothing is
   overwritten, when the name exists, it is empty, over 1 MB, or has a NUL byte.
+- **From the chat** (2026-12-04; the maintainer: "I can ask the AI assistant, I need a script
+  for XYZ … move it to the script page as a new script"): `AppShell` registers
+  `assistantPanel.addSaveTarget("script", scriptsPanel::newScriptFromChat)`
+  (`ScriptsText.CHAT_TARGET`), so every assistant reply has a **Save as script** button (and
+  the skill editor's *Save as* combo offers it). `newScriptFromChat` goes to the Scripts page
+  and opens the editor as a new script on `ScriptModel.fromReply(reply)`: the reply's fenced
+  code block, the longest when there are several, or the whole reply when it has none; LF line
+  breaks. An info line says to read it, name it and Save. Nothing is stored before Save and
+  nothing is sent; an empty reply is refused with a message in the chat.
+  `ScriptModelTest.theScriptOfAnAssistantReplyIsItsCode`, and a step of `ScriptsPanelTest`
+  (render `scripts-from-chat.png`). The button was not clicked in the running app.
+  **Write with the assistant** (same day; "add a write with the assistant button on the
+  scripts page"): a third head button. A small dialog asks what the script should do
+  (`askWhat`, a field so a test can answer), `ScriptModel.assistantPrompt` builds the request
+  (`ScriptsText.CHAT_PROMPT`: one fenced block, `#!/bin/sh`) and the hook `AppShell` sets,
+  `setAskAssistant(assistantPanel::askInChat)`, types it into the open chat's prompt and the
+  app goes to Chat. Nothing is sent: the subject presses Send. With no chat open the
+  assistant's "Open a chat first" shows and the app still goes to Chat.
 - **Sessions** come from the controller: `refreshSessions()` fills the **list** (a multi-select
   `JList` since 2026-12-04; the maintainer: "select multi-SSH session, not one. So it will send
   simultaneously") from `sessions()`, keeps the picks by id, else takes `currentSession()`; a
@@ -1270,7 +1288,7 @@ session"). Sidebar section **SSH** (`Shell.SECTION_SSH`, between Scan and Assist
   on admin@host at name: reason*). The page opens no connection, holds no credential
   and never reads the terminal: success means delivered.
 - **Sign out** empties the table, the editor and the status line (`resetPanel`).
-- Strings: `NSAppUtil.ScriptsPage`, `ScriptEditor`, `ScriptColumn`. Tests: `ScriptModelTest`
+- Strings: `NSAppUtil.ScriptsPage`, `ScriptEditor`, `ScriptColumn`, and since 2026-12-04 **`ScriptsText`**: every message the page says (refusals, questions, status lines, counts). The rule for all three SSH pages: no text literal in a panel or in a `ui.ssh` model; a text with values is a `String.format` template filled by `NSAppUtil.text(constant, values…)`. The same day the rule was applied to the whole module: `UnlockText`, `AccountText`, `ScanText`, `ShellText`, `SessionText`, `StoreText` hold the messages of the older pages, of `Session` and of `NoSneakStore`. Only console lines, developer-facing argument checks and data keys stay literal. Tests: `ScriptModelTest`
   (5, the pure rules), `ScriptsPanelTest` (2, a real store and a fake controller: per-subject
   storage, import, the editor's refusal and save, Run of two, Install of one with its path and
   mode, no send without the confirmation, a failure stops the rest, sign out; renders in both
@@ -1344,7 +1362,7 @@ JSSHMain.controller(), new SshLauncher(ctx.session(), JSSHMain.controller()))`.
   `controller.run(sessionId, publishScript(line))`. The page learns only that the line was
   typed; whether the server took the key shows at the next login with it.
 - **Sign out** empties the table, the host, the editor and the status line.
-- Strings: `NSAppUtil.SshLoginsPage`, `SshLoginEditor`, `SshLoginColumn`, and
+- Strings: `NSAppUtil.SshLoginsPage`, `SshLoginEditor`, `SshLoginColumn`, **`SshLoginsText`** (its messages, and those of `SshLauncher`), and
   `HostDetail.SSH_CHOOSE_*` / `SSH_BY_HAND` / `SSH_FAILED_DIALOG`. Tests: `SshLoginModelTest`
   (14: the rules, the publish script, and for all seven key types that the PEM handed to JSSH
   is read by JSSH's loader as the same key; OpenSSH key files imported plain and under a
@@ -1397,7 +1415,7 @@ lists it; built as `new SshHostsPanel(ctx, JSSHMain.controller(), new SshLaunche
   table is single-select; only *Connect group* goes over several hosts (the *SSH delivery*
   rules of the root file).
 - **Sign out** empties the table, the Login box, the editor and the status line.
-- Strings: `NSAppUtil.SshHostsPage`, `SshHostEditor`, `SshHostGroupEditor`, `SshHostColumn`. Test:
+- Strings: `NSAppUtil.SshHostsPage`, `SshHostEditor`, `SshHostGroupEditor`, `SshHostColumn`, **`SshHostsText`** (its messages). Test:
   `SshHostsPanelTest` (5; the two of 2026-12-04 cover the group rules and a group built in
   its editor, connected after one confirmation, declined, with one host refusing, a host
   renamed and deleted, the group deleted, sign out; a real store and a recording controller: the pure rules, a host kept

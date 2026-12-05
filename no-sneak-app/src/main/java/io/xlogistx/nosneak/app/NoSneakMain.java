@@ -223,7 +223,7 @@ public class NoSneakMain {
                 showSignedIn(true);
                 return;
             }
-            unlock.signInfo("Loading MAC vendors…");
+            unlock.signInfo(NSAppUtil.ShellText.MAC_LOADING.getDisplayName());
             BackgroundTask.run(this, null, () -> {
                 try {
                     ctx.session().loadMacVendors();
@@ -235,9 +235,8 @@ public class NoSneakMain {
                 if (failure != null && !macVendorWarningShown) {
                     macVendorWarningShown = true;
                     JOptionPane.showMessageDialog(this,
-                            "The MAC vendor list could not be downloaded: " + failure
-                                    + "\nScan reports will not name vendors until the next sign-in with a connection.",
-                            "MAC vendors", JOptionPane.WARNING_MESSAGE);
+                            NSAppUtil.text(NSAppUtil.ShellText.MAC_FAILED, failure),
+                            NSAppUtil.ShellText.MAC_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
                 }
                 showSignedIn(true);
             });

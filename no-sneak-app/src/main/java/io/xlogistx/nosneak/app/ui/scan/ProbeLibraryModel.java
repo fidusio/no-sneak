@@ -83,7 +83,7 @@ public final class ProbeLibraryModel extends AbstractTableModel {
 
     /** "22, 2222"; "any" for a probe with no declared port (the fallback tier). */
     public static String ports(ProbeDefinition def) {
-        if (def == null || def.getPorts() == null || def.getPorts().length == 0) return "any";
+        if (def == null || def.getPorts() == null || def.getPorts().length == 0) return NSAppUtil.ScanText.PORTS_ANY.getDisplayName();
         StringBuilder sb = new StringBuilder();
         for (int p : def.getPorts()) {
             if (sb.length() > 0) sb.append(", ");
@@ -120,11 +120,11 @@ public final class ProbeLibraryModel extends AbstractTableModel {
         ProbeDefinition def = ProbeDefinitionLoader.parse(unfence(draft), "draft");
         String form = ProbeSelection.nameForm(def.getName());
         if (form != null) {
-            throw new IllegalArgumentException(NSAppUtil.ProbeEditor.NAME_FORM.getDisplayName() + " \"" + form + "\".");
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_NAME_QUOTED, NSAppUtil.ProbeEditor.NAME_FORM.getDisplayName(), form));
         }
         int states = def.getStates() == null ? 0 : def.getStates().size();
-        return "Valid: " + def.getName() + " · " + def.getTransport() + " " + ports(def)
-                + " · " + states + " state" + (states == 1 ? "" : "s") + " from " + def.getStart();
+        return states == 1 ? NSAppUtil.text(NSAppUtil.ScanText.PROBE_VALID_ONE, def.getName(), def.getTransport(), ports(def), def.getStart())
+                : NSAppUtil.text(NSAppUtil.ScanText.PROBE_VALID_MANY, def.getName(), def.getTransport(), ports(def), states, def.getStart());
     }
 
     /**
@@ -132,11 +132,9 @@ public final class ProbeLibraryModel extends AbstractTableModel {
      * definition it attaches; §13 of that document is the output contract the request cites.
      */
     public static String assistantPrompt(String service, String port) {
-        String what = service == null || service.isBlank() ? "the service" : service.trim();
-        String where = port == null || port.isBlank() ? "" : " on port " + port.trim();
-        return "Write a no-sneak probe for " + what + where + ".\n"
-                + "Return only one JSON object in a ```json fence, as section 13 of the attached probe definition says,"
-                + " with a one-line \"description\".";
+        String what = service == null || service.isBlank() ? NSAppUtil.ScanText.PROMPT_SERVICE.getDisplayName() : service.trim();
+        String where = port == null || port.isBlank() ? "" : NSAppUtil.text(NSAppUtil.ScanText.PROMPT_PORT, port.trim());
+        return NSAppUtil.text(NSAppUtil.ScanText.PROMPT, what, where);
     }
 
     static String unfence(String text) {

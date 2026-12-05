@@ -42,7 +42,7 @@ public final class ProbeGroupModel extends AbstractTableModel {
 
         /** {@code 4}, or {@code 4 (1 missing)}: the resolved count, and what did not resolve. */
         public String count() {
-            return missing.isEmpty() ? String.valueOf(keys.size()) : keys.size() + " (" + missing.size() + " missing)";
+            return missing.isEmpty() ? String.valueOf(keys.size()) : NSAppUtil.text(NSAppUtil.ScanText.COUNT_MISSING, keys.size(), missing.size());
         }
     }
 
@@ -155,8 +155,9 @@ public final class ProbeGroupModel extends AbstractTableModel {
     /** The inline note for a group with members that no longer exist; null when nothing is missing. */
     public static String missingNote(ProbeGroup g, List<String> missing) {
         if (missing.isEmpty()) return null;
-        return "Group \"" + g.getName() + "\": " + missing.size() + " probe" + (missing.size() == 1 ? "" : "s")
-                + " no longer exist" + (missing.size() == 1 ? "s" : "") + " (" + String.join(", ", missing) + ")";
+        String names = String.join(", ", missing);
+        return missing.size() == 1 ? NSAppUtil.text(NSAppUtil.ScanText.GROUP_MISSING_ONE, g.getName(), names)
+                : NSAppUtil.text(NSAppUtil.ScanText.GROUP_MISSING_MANY, g.getName(), missing.size(), names);
     }
 
     /** The stored group a name would replace (case-insensitive), or null when it is new. */
@@ -171,8 +172,8 @@ public final class ProbeGroupModel extends AbstractTableModel {
 
     /** Null when a group can be saved, else the reason: a blank name, or no probes. */
     public static String validate(String name, Set<String> probes) {
-        if (name == null || name.isBlank()) return "Give the group a name.";
-        if (probes == null || probes.stream().noneMatch(p -> p != null && !p.isBlank())) return "Tick at least one probe.";
+        if (name == null || name.isBlank()) return NSAppUtil.ScanText.GROUP_NO_NAME.getDisplayName();
+        if (probes == null || probes.stream().noneMatch(p -> p != null && !p.isBlank())) return NSAppUtil.ScanText.GROUP_NO_PROBE.getDisplayName();
         return null;
     }
 

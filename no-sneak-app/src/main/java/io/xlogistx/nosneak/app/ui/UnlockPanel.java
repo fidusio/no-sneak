@@ -22,6 +22,7 @@ import io.xlogistx.nosneak.app.ui.utility.AppPrefs;
 import io.xlogistx.nosneak.app.ui.utility.Session;
 import io.xlogistx.nosneak.app.NSAppUtil.SignInForm;
 import io.xlogistx.nosneak.app.NSAppUtil.UnlockPage;
+import io.xlogistx.nosneak.app.NSAppUtil.UnlockText;
 import io.xlogistx.shiro.ds.ShiroDSDomainSecurityManager;
 import net.miginfocom.swing.MigLayout;
 import org.zoxweb.shared.filters.FilterType;
@@ -74,8 +75,8 @@ public class UnlockPanel extends JPanel {
 
     /** The two steps' decisions, free of Swing. */
     public static final class Form {
-        public static final String CREATE_HINT = "No vault here: a new vault, database and operator account will be created.";
-        public static final String OPEN_HINT = "Existing vault found: enter its password.";
+        public static final String CREATE_HINT = UnlockText.CREATE_HINT.getDisplayName();
+        public static final String OPEN_HINT = UnlockText.OPEN_HINT.getDisplayName();
         /**
          * Shown under the vault password field on every run and in its tooltip (2026-10-29): the
          * vault password is the one secret nothing can bring back.
@@ -103,14 +104,14 @@ public class UnlockPanel extends JPanel {
          */
         public static String validateStore(String location, char[] vaultPassword, boolean create,
                                            String operator, char[] operatorPassword, char[] operatorConfirm) {
-            if (SUS.isEmpty(location)) return "Please choose a location.";
-            if (vaultPassword == null || vaultPassword.length == 0) return "The vault password is required.";
+            if (SUS.isEmpty(location)) return UnlockText.NO_LOCATION.getDisplayName();
+            if (vaultPassword == null || vaultPassword.length == 0) return UnlockText.NO_VAULT_PASSWORD.getDisplayName();
             if (create) {
                 if (SUS.isEmpty(operator) || operatorPassword == null || operatorPassword.length == 0)
-                    return "The operator's username and password are required to create the store.";
-                if (!Arrays.equals(operatorPassword, operatorConfirm)) return "The operator passwords do not match.";
+                    return UnlockText.NO_OPERATOR.getDisplayName();
+                if (!Arrays.equals(operatorPassword, operatorConfirm)) return UnlockText.OPERATOR_MISMATCH.getDisplayName();
                 String rule = passwordRuleFailure(operatorPassword);
-                if (rule != null) return "Operator password: " + rule;
+                if (rule != null) return NSAppUtil.text(UnlockText.OPERATOR_RULE, rule);
             }
             return null;
         }
@@ -118,15 +119,15 @@ public class UnlockPanel extends JPanel {
         /** What stops a sign-in, or null. */
         public static String validateSignIn(String username, char[] password) {
             if (SUS.isEmpty(username) || password == null || password.length == 0)
-                return "Username and password are required.";
+                return UnlockText.NO_CREDENTIALS.getDisplayName();
             return null;
         }
 
         /** What stops a registration, or null: blank fields, a mismatch, then the password rules. */
         public static String validateRegister(String username, char[] password, char[] confirm) {
-            if (SUS.isEmpty(username)) return "A username is required.";
-            if (password == null || password.length == 0) return "A password is required.";
-            if (!Arrays.equals(password, confirm)) return "Passwords do not match.";
+            if (SUS.isEmpty(username)) return UnlockText.NO_USERNAME.getDisplayName();
+            if (password == null || password.length == 0) return UnlockText.NO_PASSWORD.getDisplayName();
+            if (!Arrays.equals(password, confirm)) return UnlockText.PASSWORD_MISMATCH.getDisplayName();
             return passwordRuleFailure(password);
         }
 
@@ -139,7 +140,7 @@ public class UnlockPanel extends JPanel {
             } catch (Exception ex) {
                 if (ex.getMessage() != null && !ex.getMessage().isBlank()) return ex.getMessage();
             }
-            return "Password does not meet requirements.";
+            return UnlockText.PASSWORD_RULES.getDisplayName();
         }
     }
 
@@ -483,7 +484,7 @@ public class UnlockPanel extends JPanel {
                 ? new NoSneakStore.FirstRun(operator, opPwd, dbUser.getText().trim(),
                 new String(dbPassword.getPassword()), new String(dbEncryptionPassword.getPassword()))
                 : null;
-        storeMessage.info(create ? "Creating the vault, the database and the operator account…" : "Opening the store…");
+        storeMessage.info((create ? UnlockText.CREATING : UnlockText.OPENING).getDisplayName());
         showStoreFailure(null);
 
         BackgroundTask.run(this, openButton, () -> {
@@ -503,7 +504,7 @@ public class UnlockPanel extends JPanel {
         }, result -> {
             if (result instanceof Throwable e) {
                 e.printStackTrace(); // the whole chain for the log; the screen shows the reason
-                storeMessage.error(create ? "The store could not be created." : "The store could not be opened.");
+                storeMessage.error((create ? UnlockText.NOT_CREATED : UnlockText.NOT_OPENED).getDisplayName());
                 showStoreFailure(storeFailureReason(e));
                 vaultPassword.requestFocusInWindow();
                 return;
@@ -514,7 +515,7 @@ public class UnlockPanel extends JPanel {
                 // undo (it closes the store), the screen stays on step 1 and says why
                 onStoreOpened.accept(dsm);
             } catch (RuntimeException | Error e) {
-                storeMessage.error("The store opened, but the application could not start on it.");
+                storeMessage.error(UnlockText.NOT_STARTED.getDisplayName());
                 showStoreFailure(storeFailureReason(e));
                 return;
             }
@@ -601,26 +602,26 @@ public class UnlockPanel extends JPanel {
         }
         String text = all.toString().toLowerCase(java.util.Locale.ROOT);
         if (text.contains("already in use") || text.contains("locked by another process") || text.contains("90020")) {
-            return "The database file is in use by another program, most likely another NoSneak window on this store. Close it, then open the store again.";
+            return UnlockText.DB_IN_USE.getDisplayName();
         }
         if (text.contains("wrong user name or password") || text.contains("28000")) {
-            return "The database refused the user name and password kept in the vault. The vault and the database in this directory do not belong together.";
+            return UnlockText.DB_REFUSED.getDisplayName();
         }
         if (text.contains("encryption error") || text.contains("90049")) {
-            return "The database could not be decrypted with the encryption password kept in the vault. The vault and the database in this directory do not belong together.";
+            return UnlockText.DB_NOT_DECRYPTED.getDisplayName();
         }
         if (text.contains("file corrupted") || text.contains("90030")) {
-            return "The database file is damaged and could not be read. Restore it from a backup.";
+            return UnlockText.DB_DAMAGED.getDisplayName();
         }
         String m = failure.getMessage();
         if (m == null || m.isBlank()) m = deepest.getMessage();
-        if (m == null || m.isBlank()) return "The reason was not given (" + deepest.getClass().getName() + ").";
+        if (m == null || m.isBlank()) return NSAppUtil.text(UnlockText.NO_REASON, deepest.getClass().getName());
         m = m.strip();
         int line = m.indexOf('\n');
         if (line > 0) m = m.substring(0, line).strip();
         if (m.length() > FAILURE_MAX) {
             int cut = m.lastIndexOf(' ', FAILURE_MAX);
-            m = m.substring(0, cut > 0 ? cut : FAILURE_MAX) + " (the rest is in the log)";
+            m = NSAppUtil.text(UnlockText.REST_IN_LOG, m.substring(0, cut > 0 ? cut : FAILURE_MAX));
         }
         return m;
     }
@@ -696,7 +697,7 @@ public class UnlockPanel extends JPanel {
 
     private void onSign() {
         if (session == null) {
-            signMessage.error("Open the store first.");
+            signMessage.error(UnlockText.OPEN_FIRST.getDisplayName());
             return;
         }
         String user = username.getText().trim();
@@ -720,7 +721,7 @@ public class UnlockPanel extends JPanel {
                 confirmPassword.setText("");
                 registering = false;
                 applySignMode();
-                signMessage.ok("Registered successfully. Sign in with the new account.");
+                signMessage.ok(UnlockText.REGISTERED.getDisplayName());
                 password.requestFocusInWindow();
             });
         } else {
@@ -730,7 +731,7 @@ public class UnlockPanel extends JPanel {
                 Arrays.fill(pwd, '\0');
                 return;
             }
-            signMessage.info("Signing in…");
+            signMessage.info(UnlockText.SIGNING_IN.getDisplayName());
             BackgroundTask.run(this, signButton, () -> attempt(() -> session.loginUsernamePassword(user, pwd), pwd), failure -> {
                 if (failure != null) {
                     signMessage.error(failure);

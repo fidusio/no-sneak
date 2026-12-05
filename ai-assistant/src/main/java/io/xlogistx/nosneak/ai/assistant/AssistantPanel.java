@@ -196,6 +196,20 @@ public class AssistantPanel extends JPanel {
         showPage(Page.CHAT);
     }
 
+    /**
+     * Types a request into the open chat's prompt and shows the Chat page, with nothing attached
+     * (2026-12-04): the host's Scripts page asks for a script this way. Nothing is sent.
+     *
+     * @throws org.zoxweb.shared.security.AccessSecurityException if there is no chat open
+     */
+    public void askInChat(String composerText) {
+        if (context.currentChat() == null)
+            throw new org.zoxweb.shared.security.AccessSecurityException("Open a chat first (Chat > New chat)");
+        chatPanel.setComposerText(composerText);
+        chatPanel.showConversation();
+        showPage(Page.CHAT);
+    }
+
     public void resetPanel() {
         context.resetContext();
 

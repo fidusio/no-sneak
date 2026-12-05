@@ -404,6 +404,36 @@ class ScriptsPanelTest {
                 return p;
             });
             await(() -> panel.scriptCount() == 3, "the scripts are loaded");
+
+            // a reply of the assistant opens the editor on its code; nothing is stored or sent by that
+            onEDT(() -> {
+                panel.newScriptFromChat("", "Use this:\n\n```sh\n#!/bin/sh\nfree -m\n```\n");
+                return null;
+            });
+            assertEquals("#!/bin/sh\nfree -m\n", onEDT(() -> this.<JTextArea>find(panel, NSAppUtil.ScriptEditor.TEXT.getName()).getText()));
+            assertEquals("", onEDT(() -> this.<JTextField>find(panel, NSAppUtil.ScriptEditor.NAME_FIELD.getName()).getText()));
+            assertThrows(IllegalArgumentException.class, () -> panel.newScriptFromChat("", "  "), "an empty reply is refused");
+            assertEquals(3, ctx.session().getAllScripts().size(), "nothing is stored until Save");
+            assertTrue(controller.calls.isEmpty(), "nothing is sent");
+            render(panel, "scripts-from-chat.png");
+
+            // Write with the assistant: the request goes to the chat hook, and only when something was asked
+            List<String> asked = new java.util.ArrayList<>();
+            onEDT(() -> {
+                panel.showPage();
+                panel.setAskAssistant(asked::add);
+                assertNotNull(this.<JButton>find(panel, NSAppUtil.ScriptsPage.WRITE_WITH_ASSISTANT.getName()));
+                panel.askWhat = () -> null;
+                panel.onWriteWithAssistant();
+                panel.askWhat = () -> "  ";
+                panel.onWriteWithAssistant();
+                panel.askWhat = () -> "show the disk usage";
+                panel.onWriteWithAssistant();
+                return null;
+            });
+            assertEquals(1, asked.size(), "cancelled or blank asks nothing");
+            assertTrue(asked.get(0).contains("show the disk usage") && asked.get(0).contains("one fenced code block"));
+            render(panel, "scripts-list-with-assistant.png");
             ctx.session().logout();
             await(() -> panel.scriptCount() == 0, "signed out: the table is empty");
             assertEquals("", panel.statusText());

@@ -339,8 +339,8 @@ public class ScanFormPanel extends JPanel {
     public void setPortsPlaceholder(String text) {
         String hint = text != null ? text : PORTS_DEFAULT_HINT;
         ports.putClientProperty("JTextField.placeholderText", hint);
-        ports.setToolTipText(NSAppUtil.ScanForm.PORTS_EMPTY.getDisplayName() + ": " + hint + ". "
-                + NSAppUtil.ScanForm.PORTS_FIELD.getDescription()); // the field is narrow
+        ports.setToolTipText(NSAppUtil.text(NSAppUtil.ScanText.PORTS_TOOLTIP, NSAppUtil.ScanForm.PORTS_EMPTY.getDisplayName(), hint,
+                NSAppUtil.ScanForm.PORTS_FIELD.getDescription())); // the field is narrow
         ports.repaint();
     }
 
@@ -437,7 +437,7 @@ public class ScanFormPanel extends JPanel {
         discoveredOnly.setEnabled(!discovered.isEmpty());
         discoveredOnly.setToolTipText(discovered.isEmpty()
                 ? NSAppUtil.ScanForm.DISCOVERED_ONLY_NONE.getDisplayName()
-                : NSAppUtil.ScanForm.DISCOVERED_ONLY.getDescription() + " (" + discovered.size() + ")");
+                : NSAppUtil.text(NSAppUtil.ScanText.WITH_COUNT, NSAppUtil.ScanForm.DISCOVERED_ONLY.getDescription(), discovered.size()));
     }
 
     /** The <i>Discovered hosts only</i> box, for tests. */
@@ -464,7 +464,7 @@ public class ScanFormPanel extends JPanel {
     private void countTargets() {
         int n = 0;
         for (String t : targets.getText().trim().split("\\s+")) if (!t.isEmpty()) n++;
-        targetCount.setText(n == 0 ? "" : n == 1 ? "1 target" : n + " targets");
+        targetCount.setText(n == 0 ? "" : n == 1 ? NSAppUtil.ScanText.TARGET_ONE.getDisplayName() : NSAppUtil.text(NSAppUtil.ScanText.TARGETS, n));
     }
 
     /**
@@ -536,7 +536,7 @@ public class ScanFormPanel extends JPanel {
      */
     public NMapConfig toConfig() {
         NMapConfig cfg = configOf();
-        if (cfg.targets.isEmpty()) throw new IllegalArgumentException("at least one target is required");
+        if (cfg.targets.isEmpty()) throw new IllegalArgumentException(NSAppUtil.ScanText.NO_TARGET.getDisplayName());
         return cfg;
     }
 
@@ -737,7 +737,7 @@ public class ScanFormPanel extends JPanel {
     private void noteIgnoredPorts() {
         String spec = ports.getText().trim();
         if (discoveryOnly.isSelected() && !spec.isEmpty()) {
-            message.info("Host discovery only (-sn): ports " + spec + " are not scanned. Untick it to scan them.");
+            message.info(NSAppUtil.text(NSAppUtil.ScanText.PORTS_IGNORED, spec));
         }
     }
 
@@ -765,9 +765,9 @@ public class ScanFormPanel extends JPanel {
         cfg.openOnly(openOnly.isSelected());
         NMapConfig.Timing t = timing.<NMapConfig.Timing>selectedSource();
         if (t != null) cfg.timing(t);
-        Integer inFlight = intOf(maxInFlight.getText(), "Max in flight");
+        Integer inFlight = intOf(maxInFlight.getText(), NSAppUtil.ScanText.MAX_IN_FLIGHT.getDisplayName());
         if (inFlight != null) cfg.maxInFlight = Math.max(1, inFlight);
-        Integer rtt = intOf(minRtt.getText(), "Min RTT timeout");
+        Integer rtt = intOf(minRtt.getText(), NSAppUtil.ScanText.MIN_RTT.getDisplayName());
         if (rtt != null) cfg.minRttTimeoutMs(rtt);
         else cfg.minRttTimeoutMs(NMapConfig.DEFAULT_MIN_RTT_TIMEOUT_MS);
     }
@@ -778,7 +778,7 @@ public class ScanFormPanel extends JPanel {
         try {
             return Integer.parseInt(s);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(what + " must be a number");
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.NOT_A_NUMBER, what));
         }
     }
 

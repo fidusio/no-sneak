@@ -420,14 +420,14 @@ public class ScanPanel extends JPanel {
                 // Stopped by the subject or by the wait budget: show what completed, save nothing.
                 if (outcome.json() != null) resultView.setReport(scanName, outcome.json(), outcome.stopped(), false);
                 else resultView.clear();
-                form.showError(outcome.stopped().lines().findFirst().orElse("Scan stopped"));
+                form.showError(outcome.stopped().lines().findFirst().orElse(NSAppUtil.ScanText.STOPPED.getDisplayName()));
                 return;
             }
             // The scan belongs to whoever started it. If that subject is gone, so is the report.
             if (!ctx.session().isAuthenticated()
                     || !Objects.equals(subjectAtStart, ctx.session().getSubjectGUID())) {
                 JOptionPane.showMessageDialog(this,
-                        "The session that started this scan has ended; the report was not saved.",
+                        NSAppUtil.ScanText.SESSION_ENDED.getDisplayName(),
                         NSAppUtil.ScanPage.SESSION_ENDED_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -475,7 +475,7 @@ public class ScanPanel extends JPanel {
         if (targets.isEmpty()) return "";
         String all = String.join(" ", targets);
         if (targets.size() <= 3 && all.length() <= ScanFormPanel.NAME_MAX) return all;
-        String more = targets.size() > 1 ? " and " + (targets.size() - 1) + " more" : "";
+        String more = targets.size() > 1 ? NSAppUtil.text(NSAppUtil.ScanText.AND_MORE, targets.size() - 1) : "";
         String first = targets.get(0);
         int room = ScanFormPanel.NAME_MAX - more.length();
         return (first.length() > room ? first.substring(0, room) : first) + more;
@@ -512,7 +512,7 @@ public class ScanPanel extends JPanel {
             if (tickedProbes.contains(row.key())) names.add(row.label());
         }
         probeArea.setText(String.join(", ", names));
-        probeCount.setText(names.isEmpty() ? "" : names.size() == 1 ? "1 probe" : names.size() + " probes");
+        probeCount.setText(names.isEmpty() ? "" : names.size() == 1 ? NSAppUtil.ScanText.PROBE_ONE.getDisplayName() : NSAppUtil.text(NSAppUtil.ScanText.PROBES, names.size()));
         form.setServiceDetection(!names.isEmpty()); // -sV mirrors the ticks both ways, as applyTo does
         // an empty Ports field means the ticked probes' ports (2026-10-31): say which
         form.setPortsPlaceholder(ProbeSelection.portsPlaceholder(tickedDefinitions()));
@@ -601,9 +601,9 @@ public class ScanPanel extends JPanel {
     private static String groupTip(ProbeGroupModel.Row row) {
         List<String> parts = new ArrayList<>();
         for (String name : ProbeGroupModel.members(row.group())) {
-            parts.add(row.missing().contains(name) ? name + " (missing)" : name);
+            parts.add(row.missing().contains(name) ? NSAppUtil.text(NSAppUtil.ScanText.MEMBER_MISSING, name) : name);
         }
-        return parts.isEmpty() ? "No probes" : String.join(", ", parts);
+        return parts.isEmpty() ? NSAppUtil.ScanText.NO_PROBES.getDisplayName() : String.join(", ", parts);
     }
 
     /** Ticks what exists of the group (or unticks exactly that), and says what no longer exists. */
@@ -649,7 +649,7 @@ public class ScanPanel extends JPanel {
         boolean updated = existing != null;
         BackgroundTask.run(this, null, () -> ctx.session().saveProbeGroup(g), saved -> {
             reloadProbeGroups();
-            form.showNote((updated ? "Updated group \"" : "Saved group \"") + g.getName() + "\" — tick it under Add probe › Groups.");
+            form.showNote(NSAppUtil.text(updated ? NSAppUtil.ScanText.GROUP_UPDATED : NSAppUtil.ScanText.GROUP_SAVED, g.getName()));
         });
     }
 
@@ -895,7 +895,7 @@ public class ScanPanel extends JPanel {
         deleteProbe.addActionListener(_ -> {
             ProbeLibraryModel.Row row = selectedLibraryRow();
             if (row == null) return;
-            int ok = JOptionPane.showConfirmDialog(this, "Delete the probe \"" + row.name() + "\"?", NSAppUtil.ProbeLibraryPage.DELETE_DIALOG.getDisplayName(),
+            int ok = JOptionPane.showConfirmDialog(this, NSAppUtil.text(NSAppUtil.ScanText.PROBE_DELETE_QUESTION, row.name()), NSAppUtil.ProbeLibraryPage.DELETE_DIALOG.getDisplayName(),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) onRemoveProbe(row.content());
         });
@@ -933,13 +933,13 @@ public class ScanPanel extends JPanel {
             probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_TRANSPORT.getDisplayName(), d.getTransport());
             probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_PORTS.getDisplayName(), ProbeLibraryModel.ports(d));
             probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_PRIORITY.getDisplayName(), String.valueOf(d.getPriority()));
-            probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_PORT_SCOPED.getDisplayName(), d.isPortScoped() ? "yes, declared ports only" : "no");
-            if (d.getOverallTimeoutSec() != null) probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_WATCHDOG.getDisplayName(), d.getOverallTimeoutSec() + " s");
+            probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_PORT_SCOPED.getDisplayName(), (d.isPortScoped() ? NSAppUtil.ScanText.PORT_SCOPED_YES : NSAppUtil.ScanText.PORT_SCOPED_NO).getDisplayName());
+            if (d.getOverallTimeoutSec() != null) probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_WATCHDOG.getDisplayName(), NSAppUtil.text(NSAppUtil.ScanText.SECONDS, d.getOverallTimeoutSec()));
             int states = d.getStates() == null ? 0 : d.getStates().size();
-            probeFacts.putMono(NSAppUtil.ProbeLibraryPage.FACT_STATES.getDisplayName(), states + ", start at " + d.getStart());
+            probeFacts.putMono(NSAppUtil.ProbeLibraryPage.FACT_STATES.getDisplayName(), NSAppUtil.text(NSAppUtil.ScanText.STATES_START, states, d.getStart()));
             probeProblem.clear();
         } else {
-            probeProblem.error("This probe no longer loads: " + row.error());
+            probeProblem.error(NSAppUtil.text(NSAppUtil.ScanText.PROBE_BROKEN, row.error()));
         }
         probeFacts.put(NSAppUtil.ProbeLibraryPage.FACT_SOURCE.getDisplayName(),
                 (ProbeSelection.isBundledCopy(row.content()) ? NSAppUtil.ProbeLibraryPage.SOURCE_BUNDLED : NSAppUtil.ProbeLibraryPage.SOURCE_MINE).getDisplayName());
@@ -992,7 +992,7 @@ public class ScanPanel extends JPanel {
             }
         });
         int shown = libraryTable.getRowCount(), all = libraryModel.getRowCount();
-        libraryCount.setText(all == 0 ? "" : shown == all ? all + " probes" : shown + " of " + all + " probes");
+        libraryCount.setText(all == 0 ? "" : shown == all ? NSAppUtil.text(NSAppUtil.ScanText.PROBES, all) : NSAppUtil.text(NSAppUtil.ScanText.PROBES_SHOWN, shown, all));
     }
 
     /** Opens the editor on an empty draft. */
@@ -1009,7 +1009,8 @@ public class ScanPanel extends JPanel {
         BackgroundTask.run(this, button, () -> ctx.session().seedBundledProbes(true), restored -> {
             reloadProbes();
             String text = restored == 0 ? NSAppUtil.ProbeLibraryPage.RESTORE_NONE.getDisplayName()
-                    : restored + " probe" + (restored == 1 ? "" : "s") + " " + NSAppUtil.ProbeLibraryPage.RESTORE_DONE.getDisplayName();
+                    : restored == 1 ? NSAppUtil.text(NSAppUtil.ScanText.RESTORED_ONE, NSAppUtil.ProbeLibraryPage.RESTORE_DONE.getDisplayName())
+                    : NSAppUtil.text(NSAppUtil.ScanText.RESTORED_MANY, restored, NSAppUtil.ProbeLibraryPage.RESTORE_DONE.getDisplayName());
             JOptionPane.showMessageDialog(this, text, NSAppUtil.ProbeLibraryPage.RESTORE_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
         });
     }
@@ -1037,7 +1038,7 @@ public class ScanPanel extends JPanel {
         if (ok != JOptionPane.OK_OPTION) return;
         String prompt = ProbeLibraryModel.assistantPrompt(service.getText(), port.getText());
         try {
-            sendToChat.send(ProbeDefinitionLoader.probeDefinition(), "Probe definition", prompt);
+            sendToChat.send(ProbeDefinitionLoader.probeDefinition(), NSAppUtil.ScanText.ATTACH_DEFINITION.getDisplayName(), prompt);
         } catch (AccessSecurityException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), NSAppUtil.AskProbe.FAILED_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             ctx.nav().show(NSAppUtil.Screen.CHAT); // no chat open: the Chat page lands on the list, New chat is there
@@ -1212,7 +1213,7 @@ public class ScanPanel extends JPanel {
         delete.addActionListener(_ -> {
             ProbeGroupModel.Row row = selectedGroupRow();
             if (row == null || row.preset()) return;
-            int ok = JOptionPane.showConfirmDialog(this, "Delete the group \"" + row.name() + "\"? Its probes stay.",
+            int ok = JOptionPane.showConfirmDialog(this, NSAppUtil.text(NSAppUtil.ScanText.GROUP_DELETE_QUESTION, row.name()),
                     NSAppUtil.ProbeGroupsPage.DELETE_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) onRemoveGroup(row.group());
         });
@@ -1301,7 +1302,7 @@ public class ScanPanel extends JPanel {
             }
         });
         int shown = groupTable.getRowCount(), all = groupModel.getRowCount();
-        groupCount.setText(all == 0 ? "" : shown == all ? all + " groups" : shown + " of " + all + " groups");
+        groupCount.setText(all == 0 ? "" : shown == all ? NSAppUtil.text(NSAppUtil.ScanText.GROUPS, all) : NSAppUtil.text(NSAppUtil.ScanText.GROUPS_SHOWN, shown, all));
     }
 
     /** Opens the editor on {@code group} (a stored row) or, with null, an empty draft. */
@@ -1400,7 +1401,7 @@ public class ScanPanel extends JPanel {
         String q = groupEditSearch.getText().trim().toLowerCase(Locale.ROOT);
         addGroupEditSection(NSAppUtil.ProbeGroupEditor.SECTION_PROBES, probeRows(), q, NSAppUtil.ProbeGroupEditor.EMPTY_PROBES);
         int n = groupEditTicks.size();
-        groupEditCount.setText(n == 0 ? "no probe ticked" : n + " probe" + (n == 1 ? "" : "s") + " ticked");
+        groupEditCount.setText(n == 0 ? NSAppUtil.ScanText.GROUP_EDIT_NONE.getDisplayName() : n == 1 ? NSAppUtil.ScanText.GROUP_EDIT_ONE.getDisplayName() : NSAppUtil.text(NSAppUtil.ScanText.GROUP_EDIT_MANY, n));
         groupEditList.revalidate();
         groupEditList.repaint();
     }
@@ -1629,9 +1630,10 @@ public class ScanPanel extends JPanel {
         delete.addActionListener(_ -> {
             List<ReportContent> rows = selectedHistoryRows();
             if (rows.isEmpty()) return;
-            String what = rows.size() == 1 ? "the scan \"" + rows.get(0).getName() + "\""
-                    : "the " + rows.size() + " selected scans";
-            int ok = JOptionPane.showConfirmDialog(this, "Delete " + what + "?", NSAppUtil.ScanHistoryPage.DELETE_DIALOG.getDisplayName() + (rows.size() == 1 ? "" : "s"),
+            boolean one = rows.size() == 1;
+            int ok = JOptionPane.showConfirmDialog(this,
+                    one ? NSAppUtil.text(NSAppUtil.ScanText.SCAN_DELETE_ONE, rows.get(0).getName()) : NSAppUtil.text(NSAppUtil.ScanText.SCAN_DELETE_MANY, rows.size()),
+                    one ? NSAppUtil.ScanHistoryPage.DELETE_DIALOG.getDisplayName() : NSAppUtil.ScanText.SCAN_DELETE_MANY_TITLE.getDisplayName(),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) onRemoveScanResults(rows);
         });
@@ -1639,7 +1641,7 @@ public class ScanPanel extends JPanel {
             int all = historyModel.getRowCount();
             if (all == 0) return;
             int ok = JOptionPane.showConfirmDialog(this,
-                    "Delete all " + all + " scan" + (all == 1 ? "" : "s") + " in your history? This cannot be undone.",
+                    all == 1 ? NSAppUtil.ScanText.SCAN_DELETE_ALL_ONE.getDisplayName() : NSAppUtil.text(NSAppUtil.ScanText.SCAN_DELETE_ALL, all),
                     NSAppUtil.ScanHistoryPage.DELETE_ALL_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) onRemoveAllScanResults();
         });
@@ -1668,7 +1670,7 @@ public class ScanPanel extends JPanel {
     private void updateHistoryCount() {
         int shown = historyTable.getRowCount();
         int all = historyModel.getRowCount();
-        historyCount.setText(all == 0 ? NSAppUtil.ScanHistoryPage.COUNT_EMPTY.getDisplayName() : shown == all ? all + " scans" : shown + " of " + all + " scans");
+        historyCount.setText(all == 0 ? NSAppUtil.ScanHistoryPage.COUNT_EMPTY.getDisplayName() : shown == all ? NSAppUtil.text(NSAppUtil.ScanText.SCANS, all) : NSAppUtil.text(NSAppUtil.ScanText.SCANS_SHOWN, shown, all));
         historyDeleteAll.setEnabled(all > 0);
     }
 
@@ -1753,7 +1755,7 @@ public class ScanPanel extends JPanel {
         String command = commandOf(scan);
         if (command != null) command = command.split("\s+·\s+", 2)[0].trim();
         if (SUS.isEmpty(command)) {
-            JOptionPane.showMessageDialog(this, "This report did not record its command.", NSAppUtil.ScanHistoryPage.AGAIN_DIALOG.getDisplayName(),
+            JOptionPane.showMessageDialog(this, NSAppUtil.ScanText.NO_COMMAND.getDisplayName(), NSAppUtil.ScanHistoryPage.AGAIN_DIALOG.getDisplayName(),
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -1765,7 +1767,7 @@ public class ScanPanel extends JPanel {
         String original = command;
         BackgroundTask.run(this, null, () -> ctx.session().getScanResult(scan.getGUID()), full -> {
             if (full == null) {
-                JOptionPane.showMessageDialog(this, "That scan result is no longer available.",
+                JOptionPane.showMessageDialog(this, NSAppUtil.ScanText.NOT_AVAILABLE.getDisplayName(),
                         NSAppUtil.ScanHistoryPage.NOT_FOUND_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
                 reloadScanResults();
                 return;
@@ -1817,7 +1819,7 @@ public class ScanPanel extends JPanel {
         if (row == null) return;
         BackgroundTask.run(this, null, () -> ctx.session().getScanResult(row.getGUID()), full -> {
             if (full == null) {
-                JOptionPane.showMessageDialog(this, "That scan result is no longer available.",
+                JOptionPane.showMessageDialog(this, NSAppUtil.ScanText.NOT_AVAILABLE.getDisplayName(),
                         NSAppUtil.ScanHistoryPage.NOT_FOUND_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
                 reloadScanResults();
                 return;
@@ -1835,7 +1837,7 @@ public class ScanPanel extends JPanel {
         if (row == null) return;
         BackgroundTask.run(this, null, () -> ctx.session().getScanResult(row.getGUID()), full -> {
             if (full == null) {
-                JOptionPane.showMessageDialog(this, "That scan result is no longer available.",
+                JOptionPane.showMessageDialog(this, NSAppUtil.ScanText.NOT_AVAILABLE.getDisplayName(),
                         NSAppUtil.ScanHistoryPage.NOT_FOUND_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
                 reloadScanResults();
                 return;
@@ -1896,7 +1898,7 @@ public class ScanPanel extends JPanel {
         if (row == null) return;
         BackgroundTask.run(this, null, () -> ctx.session().getScanResult(row.getGUID()), full -> {
             if (full == null) {
-                JOptionPane.showMessageDialog(this, "That scan result is no longer available.",
+                JOptionPane.showMessageDialog(this, NSAppUtil.ScanText.NOT_AVAILABLE.getDisplayName(),
                         NSAppUtil.ScanHistoryPage.NOT_FOUND_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
                 reloadScanResults();
                 return;
@@ -2043,7 +2045,7 @@ public class ScanPanel extends JPanel {
     /** The Check button: the loader's verdict on the draft, inline. */
     private void checkDraft() {
         if (viewProbeTextArea.getText().isBlank()) {
-            editCheck.info("Paste or type the JSON first.");
+            editCheck.info(NSAppUtil.ScanText.DRAFT_EMPTY.getDisplayName());
             return;
         }
         try {
@@ -2071,7 +2073,7 @@ public class ScanPanel extends JPanel {
             reloadProbes();
             ctx.nav().show(NSAppUtil.Screen.PROBES);
             JOptionPane.showMessageDialog(this,
-                    (updated ? "Updated probe \"" : "Saved probe \"") + p.getName() + "\".",
+                    NSAppUtil.text(updated ? NSAppUtil.ScanText.PROBE_UPDATED : NSAppUtil.ScanText.PROBE_SAVED, p.getName()),
                     NSAppUtil.ProbeEditor.SAVED_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
         });
     }
@@ -2096,10 +2098,10 @@ public class ScanPanel extends JPanel {
         ProbeDefinition def = ProbeDefinitionLoader.parse(json, SUS.isEmpty(name) ? "probe" : name);
         String form = ProbeSelection.nameForm(def.getName());
         if (form != null) {
-            throw new IllegalArgumentException(NSAppUtil.ProbeEditor.NAME_FORM.getDisplayName() + " \"" + form + "\".");
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_NAME_QUOTED, NSAppUtil.ProbeEditor.NAME_FORM.getDisplayName(), form));
         }
         if (SUS.isNotEmpty(target.getGUID()) && ProbeSelection.nameTaken(probes, def.getName(), target.getGUID())) {
-            throw new IllegalArgumentException(NSAppUtil.ProbeEditor.NAME_TAKEN.getDisplayName() + " \"" + def.getName() + "\".");
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_NAME_QUOTED, NSAppUtil.ProbeEditor.NAME_TAKEN.getDisplayName(), def.getName()));
         }
         ProbeType row = target;
         if (SUS.isEmpty(target.getGUID())) {
@@ -2174,7 +2176,7 @@ public class ScanPanel extends JPanel {
     public void setSendToChat(String content, String name) {
         if (SUS.isEmpty(content) || sendToChat == null) return;
         try {
-            sendToChat.send(content, SUS.isEmpty(name) ? "scan result" : name, null);
+            sendToChat.send(content, SUS.isEmpty(name) ? NSAppUtil.ScanText.ATTACH_RESULT.getDisplayName() : name, null);
         } catch (AccessSecurityException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), NSAppUtil.ScanPage.SEND_TO_CHAT_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;

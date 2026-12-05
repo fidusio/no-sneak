@@ -145,6 +145,11 @@ has chosen to use.
 >   markdown)`, with a `RuntimeException` from the handler shown under "Not a valid <label>" and
 >   nothing else done. The app registers "probe", so a reply that is a probe definition goes
 >   straight into the probe library (the skill editor's "Save as" combo still offers it too).
+>   Since 2026-12-04 it also registers "script": *Save as script* opens the app's script editor
+>   on the reply's code (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*), and
+>   `AssistantPanel.askInChat(text)` types a request into the open chat with nothing attached
+>   (it throws when no chat is open); the Scripts page's *Write with the assistant* uses it. The same day the module's
+>   displayed texts say select / unselect, never tick.
 > - **An assistant reply can be shown as a PDF (2026-09-23).** The PDF-icon button (`IconUtil.PDFIcon`, 2026-10-07; a plain file icon before) beside
 >   *Copy* on every assistant bubble runs `AssistantUtil.showAsPDF`: the bubble's markdown goes
 >   through the toolkit's `io.xlogistx.gui.MDToPDF` (commonmark with the same GFM extensions as

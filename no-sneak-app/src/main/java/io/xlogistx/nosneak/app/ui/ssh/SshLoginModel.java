@@ -1,6 +1,7 @@
 package io.xlogistx.nosneak.app.ui.ssh;
 
 import io.xlogistx.nosneak.app.NSAppUtil;
+import io.xlogistx.nosneak.app.NSAppUtil.SshLoginsText;
 import org.zoxweb.shared.crypto.CryptoConst;
 import org.zoxweb.shared.security.CredentialInfo;
 import org.zoxweb.shared.security.SubjectCredential;
@@ -148,27 +149,27 @@ public final class SshLoginModel extends AbstractTableModel {
     /** Why the label and the login name cannot be saved, or null: both given, the label free ({@code selfGuid} is the row being edited). */
     public static String validate(String label, String loginName, List<Row> existing, String selfGuid) {
         String l = label == null ? "" : label.trim();
-        if (l.isEmpty()) return "Give the login a label.";
-        if (l.length() > LABEL_MAX) return "A label is at most " + LABEL_MAX + " characters.";
+        if (l.isEmpty()) return SshLoginsText.NO_LABEL.getDisplayName();
+        if (l.length() > LABEL_MAX) return NSAppUtil.text(SshLoginsText.LABEL_TOO_LONG, LABEL_MAX);
         if (existing != null) {
             for (Row r : existing) {
                 if (r.label().equalsIgnoreCase(l) && (selfGuid == null || !selfGuid.equals(r.login().getGUID())))
-                    return "A login of yours already has the label \"" + l + "\".";
+                    return NSAppUtil.text(SshLoginsText.LABEL_TAKEN, l);
             }
         }
         String n = loginName == null ? "" : loginName.trim();
-        if (n.isEmpty()) return "Give the login name used on the remote host.";
+        if (n.isEmpty()) return SshLoginsText.NO_LOGIN_NAME.getDisplayName();
         if (n.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c)))
-            return "A login name has no spaces.";
+            return SshLoginsText.LOGIN_NAME_SPACES.getDisplayName();
         return null;
     }
 
     /** Why this host and port cannot be connected to, or null. */
     public static String validateEndpoint(String host, String port) {
         String h = host == null ? "" : host.trim();
-        if (h.isEmpty()) return "Type the host to connect to.";
-        if (h.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) return "A host has no spaces.";
-        return parsePort(port) < 0 ? "A port is a number from 1 to 65535." : null;
+        if (h.isEmpty()) return SshLoginsText.NO_HOST.getDisplayName();
+        if (h.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) return SshLoginsText.HOST_SPACES.getDisplayName();
+        return parsePort(port) < 0 ? SshLoginsText.BAD_PORT.getDisplayName() : null;
     }
 
     /** The port typed, {@link #DEFAULT_PORT} for a blank field, -1 when it is not a port. */
@@ -201,7 +202,7 @@ public final class SshLoginModel extends AbstractTableModel {
     public static String publishScript(String publicKeyLine) {
         String line = publicKeyLine == null ? "" : publicKeyLine.trim();
         if (line.isEmpty() || !line.matches("[A-Za-z0-9+/=@._ -]+"))
-            throw new IllegalArgumentException("Not a public key line");
+            throw new IllegalArgumentException(SshLoginsText.NOT_PUBLIC_KEY.getDisplayName());
         return "umask 077; mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && { grep -qxF '" + line
                 + "' ~/.ssh/authorized_keys || echo '" + line + "' >> ~/.ssh/authorized_keys; }";
     }
@@ -210,7 +211,8 @@ public final class SshLoginModel extends AbstractTableModel {
 
     public static String countText(int shown, int all, String empty) {
         if (all == 0) return empty;
-        return shown == all ? all + (all == 1 ? " login" : " logins") : shown + " of " + all + " logins";
+        if (shown != all) return NSAppUtil.text(SshLoginsText.LOGINS_SHOWN, shown, all);
+        return all == 1 ? SshLoginsText.LOGINS_ONE.getDisplayName() : NSAppUtil.text(SshLoginsText.LOGINS_MANY, all);
     }
 
     public static String endpoint(String loginName, String host, int port) {

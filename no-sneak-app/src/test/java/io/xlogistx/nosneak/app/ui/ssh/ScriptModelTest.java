@@ -108,6 +108,15 @@ class ScriptModelTest {
     }
 
     @Test
+    void theScriptOfAnAssistantReplyIsItsCode() {
+        String reply = "Here is the script:\n\n```bash\n#!/bin/sh\r\ndf -h\nuptime\n```\n\nRun it with:\n\n```\nsh disk.sh\n```\n";
+        assertEquals("#!/bin/sh\ndf -h\nuptime\n", ScriptModel.fromReply(reply), "the longest block, LF, one line break at the end");
+        assertEquals("echo hi\n", ScriptModel.fromReply("  echo hi  "), "no fence: the whole reply");
+        assertEquals("", ScriptModel.fromReply("   "));
+        assertEquals("", ScriptModel.fromReply(null));
+    }
+
+    @Test
     void permissionsAreOctal() {
         assertEquals(0755, ScriptModel.parsePermissions("0755"));
         assertEquals(0644, ScriptModel.parsePermissions(" 644 "));

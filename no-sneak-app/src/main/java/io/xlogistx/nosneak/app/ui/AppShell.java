@@ -82,15 +82,18 @@ public class AppShell extends JPanel {
         subjectPanel.setOnThemeChange(ctx::switchTheme);
         subjectPanel.setThemeSwitchBlocked(scanPanel::isScanning);
         assistantPanel.addSaveTarget("probe", scanPanel::saveProbeFromEditor);
-        // the probe definition as a built-in skill in the composer's + popup (2026-10-30): ticked, it
+        // the probe definition as a built-in skill in the composer's + popup (2026-10-30): selected, it
         // goes with the message, so a probe can be asked for from any chat, not only from the library
-        assistantPanel.addBuiltInSkill("Probe definition",
-                "PROBE-DEFINITION.md, the contract a probe file follows: attach it when asking for a probe",
+        assistantPanel.addBuiltInSkill(NSAppUtil.ShellText.SKILL_PROBE_DEFINITION.getDisplayName(),
+                NSAppUtil.ShellText.SKILL_PROBE_DEFINITION_NOTE.getDisplayName(),
                 ProbeDefinitionLoader::probeDefinition);
         managerPanel = new SubjectSecManagerPanel(ctx);
         // the SSH scripts (2026-12-02): sent to a session the subject opened in JSSH, through its controller
         scriptsPanel = new ScriptsPanel(ctx, io.xlogistx.jssh.JSSHMain.controller());
         // the SSH logins (2026-12-02): the subject's remote credentials, and connecting with one
+        // a reply of the assistant becomes a new script (2026-12-04): Save as script opens the editor on its code
+        assistantPanel.addSaveTarget(NSAppUtil.ScriptsText.CHAT_TARGET.getDisplayName(), scriptsPanel::newScriptFromChat);
+        scriptsPanel.setAskAssistant(assistantPanel::askInChat);
         sshLoginsPanel = new SshLoginsPanel(ctx, io.xlogistx.jssh.JSSHMain.controller(),
                 new io.xlogistx.nosneak.app.ui.ssh.SshLauncher(ctx.session(), io.xlogistx.jssh.JSSHMain.controller()));
         // the SSH hosts (2026-12-02): the hosts the subject keeps, and connecting to one with a picked login
@@ -137,7 +140,7 @@ public class AppShell extends JPanel {
             if ((boolean) e.getNewValue()) {
                 String principal = ctx.session().getPrincipalID();
                 boolean admin = isSuperAdmin();
-                header.setSubject(principal, admin ? "super-admin" : null);
+                header.setSubject(principal, admin ? NSAppUtil.ShellText.SUPER_ADMIN.getDisplayName() : null);
                 nav.setSectionVisible(NSAppUtil.Shell.SECTION_ADMIN.getName(), admin);
                 assistantPanel.reloadProviders();
                 assistantPanel.refreshHistory();
@@ -199,7 +202,7 @@ public class AppShell extends JPanel {
         JButton signOut = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/logout.svg", 16, UITokens.text())), NSAppUtil.Shell.SIGN_OUT);
         signOut.putClientProperty("JButton.buttonType", "toolBarButton");
         signOut.addActionListener(_ -> {
-            int ok = JOptionPane.showConfirmDialog(this, "Sign out of NoSneak?", NSAppUtil.Shell.SIGN_OUT_DIALOG.getDisplayName(),
+            int ok = JOptionPane.showConfirmDialog(this, NSAppUtil.ShellText.SIGN_OUT_QUESTION.getDisplayName(), NSAppUtil.Shell.SIGN_OUT_DIALOG.getDisplayName(),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) ctx.session().logout();
         });
@@ -244,7 +247,7 @@ public class AppShell extends JPanel {
         version.setForeground(UITokens.muted());
         version.setHorizontalAlignment(SwingConstants.LEFT);
         version.setBorder(BorderFactory.createEmptyBorder(6, 12, 2, 12));
-        version.setToolTipText("About " + NoSneakMain.VERSION.getName() + ": " + NSAppUtil.Shell.VERSION.getDescription());
+        version.setToolTipText(NSAppUtil.text(NSAppUtil.ShellText.ABOUT_TOOLTIP, NoSneakMain.VERSION.getName(), NSAppUtil.Shell.VERSION.getDescription()));
         version.addActionListener(_ -> menus.showAbout());
         nav.footer(version);
     }

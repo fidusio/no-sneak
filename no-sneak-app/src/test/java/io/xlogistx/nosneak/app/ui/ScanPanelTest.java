@@ -62,17 +62,17 @@ class ScanPanelTest {
      */
     @Test
     void thePortsPlaceholderNamesTheTickedProbesPorts() {
-        assertEquals("22,443,2222,8443 (ticked probes)",
+        assertEquals("22,443,2222,8443 (selected probes)",
                 ProbeSelection.portsPlaceholder(bundledNamed("ssh", "https-pqc")));
-        assertEquals("U:53 (ticked probes)",
+        assertEquals("U:53 (selected probes)",
                 ProbeSelection.portsPlaceholder(bundledNamed("dns")), "a UDP probe's ports in the U: half");
-        assertEquals("22,2222,U:53 (ticked probes)",
+        assertEquals("22,2222,U:53 (selected probes)",
                 ProbeSelection.portsPlaceholder(bundledNamed("ssh", "dns")));
         assertEquals(io.xlogistx.nosneak.app.ui.scan.ScanFormPanel.PORTS_DEFAULT_HINT,
                 ProbeSelection.portsPlaceholder(List.of()), "no chip: the engine's default list");
         assertEquals(io.xlogistx.nosneak.app.ui.scan.ScanFormPanel.PORTS_DEFAULT_HINT,
                 ProbeSelection.portsPlaceholder(bundledNamed("tls-scan")), "tls-scan declares no port");
-        assertEquals("6379 (ticked probes)",
+        assertEquals("6379 (selected probes)",
                 ProbeSelection.portsPlaceholder(defs("my-redis")), "a probe written here counts the same");
     }
 

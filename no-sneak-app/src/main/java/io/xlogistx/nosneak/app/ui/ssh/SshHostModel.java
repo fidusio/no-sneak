@@ -1,6 +1,8 @@
 package io.xlogistx.nosneak.app.ui.ssh;
 
 import io.xlogistx.nosneak.app.NSAppUtil;
+import io.xlogistx.nosneak.app.NSAppUtil.SshHostsText;
+import io.xlogistx.nosneak.app.NSAppUtil.SshLoginsText;
 import org.zoxweb.shared.data.DataContent;
 import org.zoxweb.shared.net.IPAddress;
 
@@ -133,13 +135,13 @@ public final class SshHostModel extends AbstractTableModel {
     /** Why this host cannot be saved, or null: a host, a port, a free label ({@code selfGuid} is the row being edited). */
     public static String validate(String label, String address, String port, List<Row> existing, String selfGuid) {
         String why = SshLoginModel.validateEndpoint(address, port);
-        if (why != null) return why.replace("Type the host to connect to.", "Give the host name or address.");
+        if (why != null) return why.replace(SshLoginsText.NO_HOST.getDisplayName(), SshHostsText.NO_HOST.getDisplayName());
         String l = labelFor(label, address);
-        if (l.length() > LABEL_MAX) return "A label is at most " + LABEL_MAX + " characters.";
+        if (l.length() > LABEL_MAX) return NSAppUtil.text(SshHostsText.LABEL_TOO_LONG, LABEL_MAX);
         if (existing != null) {
             for (Row r : existing) {
                 if (r.label().equalsIgnoreCase(l) && (selfGuid == null || !selfGuid.equals(r.host().getGUID())))
-                    return "A host of yours already has the label \"" + l + "\".";
+                    return NSAppUtil.text(SshHostsText.LABEL_TAKEN, l);
             }
         }
         return null;
@@ -214,42 +216,40 @@ public final class SshHostModel extends AbstractTableModel {
     /** Why this group cannot be saved, or null: a name, free among the groups ({@code selfGuid} is the one edited), and a host. */
     public static String validateGroup(String name, int ticked, List<Group> existing, String selfGuid) {
         String n = str(name);
-        if (n.isEmpty()) return "Give the group a name.";
-        if (n.length() > GROUP_NAME_MAX) return "A group name is at most " + GROUP_NAME_MAX + " characters.";
+        if (n.isEmpty()) return SshHostsText.GROUP_NO_NAME.getDisplayName();
+        if (n.length() > GROUP_NAME_MAX) return NSAppUtil.text(SshHostsText.GROUP_NAME_TOO_LONG, GROUP_NAME_MAX);
         if (existing != null) {
             for (Group g : existing) {
                 if (g.name().equalsIgnoreCase(n) && (selfGuid == null || !selfGuid.equals(g.row().getGUID())))
-                    return "A group of yours already has the name \"" + n + "\".";
+                    return NSAppUtil.text(SshHostsText.GROUP_NAME_TAKEN, n);
             }
         }
-        if (ticked == 0) return "Tick at least one host.";
+        if (ticked == 0) return SshHostsText.GROUP_NO_HOST.getDisplayName();
         return null;
     }
 
     /** What the subject is asked before Connect group: the login, the group, every host by name. */
     public static String confirmConnect(String loginSummary, String group, List<Row> hosts) {
-        StringBuilder sb = new StringBuilder("Sign in with the login ").append(loginSummary).append(" on the ")
-                .append(hostsText(hosts.size())).append(" of the group \"").append(group)
-                .append("\"?\nEach host is tried once, with this login only.\n\nHosts:");
-        for (Row r : hosts) sb.append("\n  ").append(r.label()).append("  (").append(r.endpoint()).append(")");
+        StringBuilder sb = new StringBuilder(NSAppUtil.text(SshHostsText.GROUP_CONFIRM, loginSummary, hostsText(hosts.size()), group));
+        for (Row r : hosts) sb.append(NSAppUtil.text(SshHostsText.GROUP_CONFIRM_HOST, r.label(), r.endpoint()));
         return sb.toString();
     }
 
     /** What Connect group reports: all connected, or how many and each host that was not, with its reason. */
     public static String groupResult(String group, String loginName, int total, List<String> failures) {
         if (failures == null || failures.isEmpty())
-            return "Connected to the " + hostsText(total) + " of \"" + group + "\" as " + loginName + ".";
-        return "Connected to " + (total - failures.size()) + " of " + total + " hosts of \"" + group + "\". Not connected: "
-                + String.join("; ", failures) + ".";
+            return NSAppUtil.text(SshHostsText.GROUP_CONNECTED, hostsText(total), group, loginName);
+        return NSAppUtil.text(SshHostsText.GROUP_PARTLY, total - failures.size(), total, group, String.join("; ", failures));
     }
 
-    private static String hostsText(int n) {
-        return n == 1 ? "1 host" : n + " hosts";
+    /** {@code 1 host} / {@code 3 hosts}. */
+    public static String hostsText(int n) {
+        return n == 1 ? SshHostsText.HOSTS_ONE.getDisplayName() : NSAppUtil.text(SshHostsText.HOSTS_MANY, n);
     }
 
     public static String countText(int shown, int all, String empty) {
         if (all == 0) return empty;
-        return shown == all ? all + (all == 1 ? " host" : " hosts") : shown + " of " + all + " hosts";
+        return shown == all ? hostsText(all) : NSAppUtil.text(SshHostsText.HOSTS_SHOWN, shown, all);
     }
 
     private static String str(String s) {

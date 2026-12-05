@@ -1,5 +1,7 @@
 package io.xlogistx.nosneak.app.ui.scan;
 
+import io.xlogistx.nosneak.app.NSAppUtil;
+
 import io.xlogistx.scan.data.ProbeType;
 import io.xlogistx.scan.model.ProbeDefinition;
 import io.xlogistx.scan.model.ProbeDefinitionLoader;
@@ -57,7 +59,7 @@ public final class ProbeSelection {
      * @throws IllegalArgumentException when the command does not parse or there is no target
      */
     public static String rerunCommand(String command, List<String> targets) {
-        if (targets == null || targets.isEmpty()) throw new IllegalArgumentException("no discovered host to scan");
+        if (targets == null || targets.isEmpty()) throw new IllegalArgumentException(NSAppUtil.ScanText.NO_DISCOVERED.getDisplayName());
         NMapConfig cfg = NMap.parseCommand(command);
         cfg.targets.clear();
         for (String t : targets) cfg.target(t);
@@ -113,7 +115,7 @@ public final class ProbeSelection {
                 defs.add(ProbeDefinitionLoader.parse(p.getDefinition(), p.getName()));
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException(
-                        "Probe '" + p.getName() + "' is not valid: " + e.getMessage(), e);
+                        NSAppUtil.text(NSAppUtil.ScanText.PROBE_NOT_VALID, p.getName(), e.getMessage()), e);
             }
         }
         return new Selection(defs);
@@ -156,7 +158,7 @@ public final class ProbeSelection {
         if (ticked == null || ticked.isEmpty()) return ScanFormPanel.PORTS_DEFAULT_HINT;
         NMap.PortSpec spec = NMap.probePorts(ticked);
         if (spec.tcp().length == 0 && spec.udp().length == 0) return ScanFormPanel.PORTS_DEFAULT_HINT;
-        return NMap.portSpec(spec.tcp(), spec.udp()) + " (ticked probes)";
+        return NSAppUtil.text(NSAppUtil.ScanText.PORTS_OF_PROBES, NMap.portSpec(spec.tcp(), spec.udp()));
     }
 
     /**
@@ -193,16 +195,12 @@ public final class ProbeSelection {
     /** What the subject reads when the wait budget runs out. The scan has been stopped. */
     public static String timeoutMessage(NMapConfig cfg, long budgetMs) {
         long seconds = Math.max(1, (budgetMs + 999) / 1000);
-        return "Scan timed out after " + seconds + " s: " + String.join(" ", cfg.targets)
-                + "\nThe scan was stopped; what completed is shown and nothing was saved."
-                + " A narrower range, fewer ports, or -t with a longer per-connection timeout"
-                + " gives it room.";
+        return NSAppUtil.text(NSAppUtil.ScanText.TIMED_OUT, seconds, String.join(" ", cfg.targets));
     }
 
     /** What the subject reads after pressing Stop. */
     public static String cancelledMessage(ScanReport report) {
-        return NMapScanner.progress(report).cancelledLine()
-                + "\nWhat completed is shown; nothing was saved.";
+        return NSAppUtil.text(NSAppUtil.ScanText.CANCELLED, NMapScanner.progress(report).cancelledLine());
     }
 
     /**

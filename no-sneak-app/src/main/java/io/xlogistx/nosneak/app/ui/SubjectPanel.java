@@ -1,6 +1,7 @@
 package io.xlogistx.nosneak.app.ui;
 
 import io.xlogistx.nosneak.app.NSAppUtil;
+import io.xlogistx.nosneak.app.NSAppUtil.AccountText;
 import io.xlogistx.datastore.h2p.H2PDataStore;
 import io.xlogistx.gui.GUIUtil;
 import io.xlogistx.gui.IconUtil;
@@ -288,7 +289,7 @@ public class SubjectPanel extends JPanel {
             try {
                 return ctx.session().syncMacVendors();
             } catch (IOException e) {
-                throw new AccessSecurityException("Could not download the vendor list from wireshark.org: " + e.getMessage(), e);
+                throw new AccessSecurityException(NSAppUtil.text(AccountText.SYNC_FAILED, e.getMessage()), e);
             }
         }, status -> syncStatus.setText(syncStatusText(status)));
     }
@@ -310,11 +311,10 @@ public class SubjectPanel extends JPanel {
     }
 
     static String syncStatusText(Session.MacVendorStatus status) {
-        if (!status.stored()) return "No stored list yet — it is downloaded at sign-in, or sync now.";
+        if (!status.stored()) return AccountText.SYNC_NONE.getDisplayName();
         StringBuilder sb = new StringBuilder();
-        sb.append(NumberFormat.getIntegerInstance(Locale.US).format(status.entries())).append(" vendors loaded · stored ")
-                .append(day(status.storedTs()));
-        if (status.syncedTs() > status.storedTs()) sb.append(" · last sync ").append(day(status.syncedTs()));
+        sb.append(NSAppUtil.text(AccountText.SYNC_STORED, NumberFormat.getIntegerInstance(Locale.US).format(status.entries()), day(status.storedTs())));
+        if (status.syncedTs() > status.storedTs()) sb.append(NSAppUtil.text(AccountText.SYNC_LAST, day(status.syncedTs())));
         return sb.toString();
     }
 
@@ -663,7 +663,7 @@ public class SubjectPanel extends JPanel {
                 // not on disk: nothing changes until Download has fetched it
                 status.setForeground(UITokens.muted());
                 status.setText(NSAppUtil.SettingsPage.SPEECH_MISSING.getDisplayName() + " " + speech.modelsDir()
-                        + (choice.size() > 0 ? " (" + choice.size() + " MB)" : ""));
+                        + (choice.size() > 0 ? NSAppUtil.text(AccountText.IN_BRACKETS, NSAppUtil.text(AccountText.SIZE_MB, choice.size())) : ""));
                 status.setToolTipText(null);
             }
         });
@@ -683,9 +683,9 @@ public class SubjectPanel extends JPanel {
 
     /** A byte count in the unit that fits it: bytes under 1 KB, whole KB under 1 MB, whole MB from there. */
     static String sizeText(long bytes) {
-        if (bytes < Const.SizeInBytes.K.SIZE) return bytes + " B";
-        if (bytes < Const.SizeInBytes.M.SIZE) return bytes / Const.SizeInBytes.K.SIZE + " KB";
-        return bytes / Const.SizeInBytes.M.SIZE + " MB";
+        if (bytes < Const.SizeInBytes.K.SIZE) return NSAppUtil.text(AccountText.SIZE_B, bytes);
+        if (bytes < Const.SizeInBytes.M.SIZE) return NSAppUtil.text(AccountText.SIZE_KB, bytes / Const.SizeInBytes.K.SIZE);
+        return NSAppUtil.text(AccountText.SIZE_MB, bytes / Const.SizeInBytes.M.SIZE);
     }
 
     /**
@@ -699,7 +699,7 @@ public class SubjectPanel extends JPanel {
      */
     static String speechDownloadText(long current, long total) {
         String head = NSAppUtil.SettingsPage.SPEECH_DOWNLOADING.getDisplayName() + " ";
-        return total > 0 ? head + new PercentConverter(0, total).iPercent(current) + "% of " + sizeText(total)
+        return total > 0 ? head + NSAppUtil.text(AccountText.PERCENT_OF, new PercentConverter(0, total).iPercent(current), sizeText(total))
                 : head + sizeText(current);
     }
 
@@ -708,7 +708,7 @@ public class SubjectPanel extends JPanel {
         java.nio.file.Path model = speech.model();
         if (model != null) {
             return NSAppUtil.SettingsPage.SPEECH_READY.getDisplayName() + " " + model.getFileName()
-                    + " (" + sizeText(model.toFile().length()) + ")";
+                    + NSAppUtil.text(AccountText.IN_BRACKETS, sizeText(model.toFile().length()));
         }
         if (source == null || source.isBlank()) return NSAppUtil.SettingsPage.SPEECH_NONE.getDisplayName();
         return NSAppUtil.SettingsPage.SPEECH_MISSING.getDisplayName() + " " + speech.modelsDir();
@@ -797,7 +797,7 @@ public class SubjectPanel extends JPanel {
 
     private void onRestoreBackup(JButton restore, JLabel status, int modeIndex) {
         if (!(ctx.session().getDomainSecurityManager().getDataStore() instanceof H2PDataStore ds)) {
-            JOptionPane.showMessageDialog(this, "This data store cannot be restored.",
+            JOptionPane.showMessageDialog(this, AccountText.NOT_RESTORABLE.getDisplayName(),
                     NSAppUtil.SettingsPage.RESTORE_ERROR_DIALOG.getDisplayName(), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -814,10 +814,8 @@ public class SubjectPanel extends JPanel {
         File source = chooser.getSelectedFile();
         AppPrefs.fileDirectory(source);
         String warning = mode == H2PDataStore.RestoreMode.WIPE_AND_LOAD
-                ? "Every record in this store will be deleted and replaced with the contents of\n"
-                + source.getName() + ".\n\nThis cannot be undone. Continue?"
-                : "Records from " + source.getName() + " will be added to this store, overwriting\n"
-                + "any that share the same id.\n\nContinue?";
+                ? NSAppUtil.text(AccountText.RESTORE_WIPE, source.getName())
+                : NSAppUtil.text(AccountText.RESTORE_MERGE, source.getName());
 
         if (JOptionPane.showConfirmDialog(this, warning, NSAppUtil.SettingsPage.RESTORE_DIALOG.getDisplayName(),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
@@ -838,8 +836,7 @@ public class SubjectPanel extends JPanel {
                     status.setText(NSAppUtil.SettingsPage.RESTORED.getDisplayName() + " " + source.getName());
                     ctx.session().logout();
                     JOptionPane.showMessageDialog(this,
-                            "Restore complete. You have been signed out — sign in again to use the "
-                                    + "restored data.");
+                            AccountText.RESTORE_DONE.getDisplayName());
                 });
     }
 
@@ -865,7 +862,7 @@ public class SubjectPanel extends JPanel {
 
     private void onExportBackup(JButton export, JLabel status) {
         if (!(ctx.session().getDomainSecurityManager().getDataStore() instanceof H2PDataStore ds)) {
-            JOptionPane.showMessageDialog(this, "This data store cannot be exported.",
+            JOptionPane.showMessageDialog(this, AccountText.NOT_EXPORTABLE.getDisplayName(),
                     NSAppUtil.SettingsPage.BACKUP_ERROR_DIALOG.getDisplayName(), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -879,7 +876,7 @@ public class SubjectPanel extends JPanel {
         File target = chooser.getSelectedFile();
         AppPrefs.fileDirectory(target);
         if (target.exists() && JOptionPane.showConfirmDialog(this,
-                target.getName() + " already exists. Replace it?", NSAppUtil.SettingsPage.EXPORT_DIALOG.getDisplayName(),
+                NSAppUtil.text(AccountText.EXPORT_REPLACE, target.getName()), NSAppUtil.SettingsPage.EXPORT_DIALOG.getDisplayName(),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
             return;
         }
@@ -896,8 +893,8 @@ public class SubjectPanel extends JPanel {
                     return target.length();
                 }),
                 size -> {
-                    status.setText(NSAppUtil.SettingsPage.EXPORTED.getDisplayName() + " " + target.getName() + " — " + (size / 1024) + " KB");
-                    JOptionPane.showMessageDialog(this, "Backup written to\n" + target.getAbsolutePath());
+                    status.setText(NSAppUtil.text(AccountText.EXPORT_SIZE, NSAppUtil.SettingsPage.EXPORTED.getDisplayName(), target.getName(), size / 1024));
+                    JOptionPane.showMessageDialog(this, NSAppUtil.text(AccountText.EXPORT_DONE, target.getAbsolutePath()));
                 });
     }
 
@@ -1001,7 +998,7 @@ public class SubjectPanel extends JPanel {
     }
 
     private void onAddIdentifier() {
-        JComboBox<String> kind = new JComboBox<>(new String[]{"Email", "Username"});
+        JComboBox<String> kind = new JComboBox<>(new String[]{AccountText.KIND_EMAIL.getDisplayName(), AccountText.KIND_USERNAME.getDisplayName()});
         JTextField value = new JTextField(24);
         JPanel form = new JPanel(new MigLayout("wrap 2, insets 8, gapx 10, gapy 6", "[left][grow,fill]"));
         addRow(form, NSAppUtil.ProfilePage.ADD_IDENTIFIER_KIND.getDisplayName(), GUIUtil.applyProp(kind, NSAppUtil.ProfilePage.ADD_IDENTIFIER_KIND));
@@ -1013,8 +1010,8 @@ public class SubjectPanel extends JPanel {
 
         String id = value.getText().trim();
         if (id.isEmpty()) return;
-        if ("Email".equals(kind.getSelectedItem()) && !FilterType.EMAIL.isValid(id)) {
-            JOptionPane.showMessageDialog(this, "Enter a valid email address.",
+        if (AccountText.KIND_EMAIL.getDisplayName().equals(kind.getSelectedItem()) && !FilterType.EMAIL.isValid(id)) {
+            JOptionPane.showMessageDialog(this, AccountText.BAD_EMAIL.getDisplayName(),
                     NSAppUtil.ProfilePage.INVALID_EMAIL_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1024,13 +1021,12 @@ public class SubjectPanel extends JPanel {
     }
 
     private static String deleteConfirm(String name, String noun) {
-        String subject = (name == null || name.isBlank()) ? "this " + noun : "'" + name + "'";
-        return "Delete " + subject + "? This permanently removes it.";
+        return name == null || name.isBlank() ? NSAppUtil.text(AccountText.DELETE_UNNAMED, noun) : NSAppUtil.text(AccountText.DELETE_NAMED, name);
     }
 
     private void onRemoveIdentifier(PrincipalIdentifier p) {
         int ok = JOptionPane.showConfirmDialog(this,
-                deleteConfirm(p.getPrincipalID(), "identifier"), NSAppUtil.ProfilePage.DELETE_IDENTIFIER_DIALOG.getDisplayName(),
+                deleteConfirm(p.getPrincipalID(), AccountText.NOUN_IDENTIFIER.getDisplayName()), NSAppUtil.ProfilePage.DELETE_IDENTIFIER_DIALOG.getDisplayName(),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         BackgroundTask.runCatching(this, null,
@@ -1054,7 +1050,7 @@ public class SubjectPanel extends JPanel {
         if (!label.isBlank()) return label;
         String s = field(a, A_STREET).trim(), c = field(a, A_CITY).trim();
         String joined = (s.isBlank() || c.isBlank()) ? (s + c) : (s + ", " + c);
-        return joined.isBlank() ? "Address" : joined;
+        return joined.isBlank() ? AccountText.ADDRESS.getDisplayName() : joined;
     }
 
     private void onAddAddress() {
@@ -1071,14 +1067,14 @@ public class SubjectPanel extends JPanel {
 
     private void onRemoveAddress(NVGenericMap addr) {
         int ok = JOptionPane.showConfirmDialog(this,
-                deleteConfirm(addressLabel(addr), "address"),
+                deleteConfirm(addressLabel(addr), AccountText.NOUN_ADDRESS.getDisplayName()),
                 NSAppUtil.ProfilePage.DELETE_ADDRESS_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         BackgroundTask.runCatching(this, null,
                 () -> ctx.session().deleteAddress(addr),
                 () -> {
                     addressSection.refresh();
-                    JOptionPane.showMessageDialog(this, "Successfully deleted address");
+                    JOptionPane.showMessageDialog(this, AccountText.ADDRESS_DELETED.getDisplayName());
                 });
     }
 
@@ -1130,7 +1126,7 @@ public class SubjectPanel extends JPanel {
         // Require at least a label or street so we don't store an empty "Address" row.
         if (addrLabel.getText().isBlank() && addrStreet.getText().isBlank()) {
             JOptionPane.showMessageDialog(this,
-                    "Enter at least a label or a street before saving.",
+                    AccountText.ADDRESS_EMPTY.getDisplayName(),
                     NSAppUtil.AddressEditor.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1366,7 +1362,7 @@ public class SubjectPanel extends JPanel {
         Session session = ctx.session();
         boolean external = session.isExternalKey(k);
         String label = k.getName();
-        if (label == null || label.isBlank()) label = "API key";
+        if (label == null || label.isBlank()) label = AccountText.NOUN_API_KEY.getDisplayName();
         String scope;
         if (external) {
             String d = session.vendorDomainOf(k), a = session.vendorAppOf(k);
@@ -1407,7 +1403,7 @@ public class SubjectPanel extends JPanel {
         });
         int shown = apiKeyTable.getRowCount(), all = apiKeyModel.getRowCount();
         apiKeyCount.setText(all == 0 ? NSAppUtil.ApiKeysPage.KEYS_EMPTY.getDisplayName()
-                : shown == all ? all + (all == 1 ? " key" : " keys") : shown + " of " + all + " keys");
+                : shown != all ? NSAppUtil.text(AccountText.KEYS_SHOWN, shown, all) : all == 1 ? AccountText.KEYS_ONE.getDisplayName() : NSAppUtil.text(AccountText.KEYS_MANY, all));
     }
 
     /** A key as the table shows it; {@code matches} is the search box's rule. */
@@ -1486,10 +1482,10 @@ public class SubjectPanel extends JPanel {
 
     static String passwordLabel(CIPassword p) {
         long ts = Math.max(p.getLastTimeUpdated(), p.getCreationTime());
-        if (ts <= 0) return "Password — set";
+        if (ts <= 0) return AccountText.PASSWORD_SET.getDisplayName();
         long days = (System.currentTimeMillis() - ts) / 86_400_000L;
-        if (days <= 0) return "Password — set · changed today";
-        return "Password — set · last changed " + days + (days == 1 ? " day ago" : " days ago");
+        if (days <= 0) return AccountText.PASSWORD_TODAY.getDisplayName();
+        return days == 1 ? AccountText.PASSWORD_ONE_DAY.getDisplayName() : NSAppUtil.text(AccountText.PASSWORD_DAYS, days);
     }
 
     // ============================ Add API key ============================
@@ -1571,13 +1567,13 @@ public class SubjectPanel extends JPanel {
 
         if (!generating && (label.isBlank() || key.isBlank())) {
             JOptionPane.showMessageDialog(this,
-                    "Label and API key are required.",
+                    AccountText.KEY_MISSING.getDisplayName(),
                     NSAppUtil.ApiKeysPage.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (!generating && (appId.isBlank() != domainId.isBlank())) {
             JOptionPane.showMessageDialog(this,
-                    "Provide both App ID and Domain ID, or leave both empty.",
+                    AccountText.KEY_SCOPE.getDisplayName(),
                     NSAppUtil.ApiKeysPage.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1586,7 +1582,7 @@ public class SubjectPanel extends JPanel {
                 () -> ctx.session().storeAPIKey(label, description, domainId, appId, key, provider, baseURI, authScheme, headerName, !generating),
                 () -> {
                     reloadApiKeys();
-                    JOptionPane.showMessageDialog(this, "API key added.");
+                    JOptionPane.showMessageDialog(this, AccountText.KEY_ADDED.getDisplayName());
                 });
     }
 
@@ -1661,14 +1657,14 @@ public class SubjectPanel extends JPanel {
         char[] next = newPwd.getPassword();
 
         if (!Arrays.equals(next, confirmPwd.getPassword())) {
-            JOptionPane.showMessageDialog(this, "New passwords do not match.", NSAppUtil.PasswordEditor.ERROR_DIALOG.getDisplayName(), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, AccountText.PASSWORD_MISMATCH.getDisplayName(), NSAppUtil.PasswordEditor.ERROR_DIALOG.getDisplayName(), JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         BackgroundTask.runCatching(this, submit,
                 () -> ctx.session().changePassword(cur, next),
                 () -> {
-                    JOptionPane.showMessageDialog(this, "Password changed.");
+                    JOptionPane.showMessageDialog(this, AccountText.PASSWORD_CHANGED.getDisplayName());
                     currentPwd.setText("");
                     newPwd.setText("");
                     confirmPwd.setText("");
@@ -1802,7 +1798,7 @@ public class SubjectPanel extends JPanel {
 
         if (label.isBlank()) {
             JOptionPane.showMessageDialog(this,
-                    "Label is required.",
+                    AccountText.KEY_NO_LABEL.getDisplayName(),
                     NSAppUtil.ApiKeysPage.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1811,7 +1807,7 @@ public class SubjectPanel extends JPanel {
         String domainID = keyDomainID.getText().trim();
         if (appID.isBlank() != domainID.isBlank()) {
             JOptionPane.showMessageDialog(this,
-                    "Provide both App ID and Domain ID, or leave both empty.",
+                    AccountText.KEY_SCOPE.getDisplayName(),
                     NSAppUtil.ApiKeysPage.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1824,7 +1820,7 @@ public class SubjectPanel extends JPanel {
                 () -> ctx.session().changeAPIDetails(selectedKey, label, description, domainID, appID,
                         provider, uri, scheme, header),
                 () -> {
-                    JOptionPane.showMessageDialog(this, "API Key updated");
+                    JOptionPane.showMessageDialog(this, AccountText.KEY_UPDATED.getDisplayName());
                     selectedKey = null;
                     editKeySecret.setText("");
                     editKeyLabel.setText("");
@@ -1842,7 +1838,7 @@ public class SubjectPanel extends JPanel {
     private void onRotateAPIKey(JButton src) {
         if (selectedKey == null) return;
         int ok = JOptionPane.showConfirmDialog(this,
-                "Rotate this key? The current secret stops working immediately.",
+                AccountText.KEY_ROTATE_QUESTION.getDisplayName(),
                 NSAppUtil.ApiKeysPage.ROTATE_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
 
@@ -1852,14 +1848,14 @@ public class SubjectPanel extends JPanel {
                     // rotate mutates selectedKey in place; re-populate so the new secret shows.
                     onEditAPIKey(selectedKey);
                     reloadApiKeys();
-                    JOptionPane.showMessageDialog(this, "Key rotated. Copy the new secret now.");
+                    JOptionPane.showMessageDialog(this, AccountText.KEY_ROTATED.getDisplayName());
                 });
     }
 
     private void onDeleteAPIKey(SubjectAPIKey key) {
         if (key == null) return;
         int ok = JOptionPane.showConfirmDialog(this,
-                deleteConfirm(key.getName(), "API key"),
+                deleteConfirm(key.getName(), AccountText.NOUN_API_KEY.getDisplayName()),
                 NSAppUtil.ApiKeysPage.DELETE_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
 
@@ -1872,7 +1868,7 @@ public class SubjectPanel extends JPanel {
                     }
                     apiKeyTable.clearSelection();
                     reloadApiKeys();
-                    JOptionPane.showMessageDialog(this, "API key Deleted.");
+                    JOptionPane.showMessageDialog(this, AccountText.KEY_DELETED.getDisplayName());
                 });
     }
 }
