@@ -204,7 +204,8 @@ io.xlogistx.nosneak.app
     │   ├── ProbeLibraryModel.java ← the Probe library's table: rows over the subject's probes, the Origin column, the search (pure; ProbeLibraryModelTest)
     │   ├── ProbeGroupModel.java   ← probe groups (2026-11-01): the groups table, names ↔ tick keys, tick/untick, missing members, a rename followed into the groups (pure; ProbeGroupModelTest)
     │   └── ReportView.java        ← the engine's JSON parsed into records (pure; ReportViewTest)
-    ├── MenuBarFactory.java        ← builds the application menu bar
+    ├── MenuBarFactory.java        ← builds the application menu bar; owns the Statistics window (showStatistics, 2026-12-04)
+    ├── StatisticsModel.java       ← Help → Statistics: what NoSneak adds to the snapshot (two big figures, its list, the sessions table); the panel and the generic figures are gui-audio's (2026-12-05)
     ├── assistant/                 ← app-side bindings for the ai-assistant module
     │   ├── SessionAICredentialSource.java ← the subject's API keys + which are assistant-enabled (AICredentialSource)
     │   └── AssistantStorage.java  ← AIRepository impl (chats + skills + provider configs), GUID-keyed over the H2P APIDataStore
@@ -969,7 +970,7 @@ button still navigates here) nor a stored report open on its card — then
   host chosen (`JSSHMain.open()`), for a connection to any host; `MenuBar.TOOLS` /
   `TOOLS_SSH`, `MenuBarFactory.sshLauncher`, `MenuBarToolsSshTest`. **Since 2026-12-02 every
   JSSH call goes through its controller** (`JSSHMain.controller()`, an
-  `io.xlogistx.jssh.control.SSHClientController`; jssh 1.3.9): `open(host, port, null)` from
+  `io.xlogistx.jssh.control.SSHClientController`; jssh 1.3.10 since 2026-12-04): `open(host, port, null)` from
   both result views, `open()` from Tools → SSH, `close()` on sign out and on exit. The
   behaviour is the same as before; the static `JSSHMain.open` / `close` are no longer called
   from this module. It is step 1 of the SSH control plan
@@ -1113,6 +1114,21 @@ the merge of 2026-10-26). The reply carries a **Save as probe** button (the assi
 save targets, registered by `AppShell.addSaveTarget("probe", scanPanel::saveProbeFromEditor)`),
 so the loop is: ask, send, click. Pinned by `ProbeLibraryModelTest` (rows, order, the broken
 stored row, the filter, the check message, the prompt).
+**A reply with several probes saves them all (2026-12-05;** the maintainer: "it returned two
+probes, one for TCP and one for UDP … it only added UDP"**).** The save path read the first
+fenced block only. Now `ProbeLibraryModel.probeBlocks(reply)` returns every definition of the
+reply: each fenced block that is a JSON object, each object of a block that is a JSON array;
+any other block (a shell example) is skipped, and a reply with no fence is one definition as
+before. `saveProbeFromEditor` checks every one with `probeToSave` **before saving any**: an
+invalid one is refused as *Probe 2 of 3: reason*, two with one name are refused (a probe is
+known by its name; the message says to name them apart, `x-tcp` / `x-udp`), fences with no
+JSON object say *No probe definition was found*, and in each case nothing is saved. The
+result is one dialog, *2 probes saved: openvpn-tcp, openvpn-udp (updated)*. The typed request
+(`ScanText.PROMPT`) and §13 of `PROBE-DEFINITION.md` now ask for one object per transport,
+each in its own fence with its own name. A reply with one probe behaves as before; the skill
+editor's *Save as: probe* goes the same way.
+`ProbeLibraryModelTest.everyProbeOfAReplyIsReadAndOtherBlocksAreSkipped`; the save loop itself
+ends in a dialog and was not run headless or in the running app.
 
 **Probe groups (2026-11-01, plan `PLAN-probe-groups.md` at the repo root).** A subject saves
 named sets of probes and ticks a whole group when setting up a scan. The entity is core's
@@ -1254,6 +1270,20 @@ session"). Sidebar section **SSH** (`Shell.SECTION_SSH`, between Scan and Assist
 - **Import files** (`importFiles`, a multi-select chooser on `AppPrefs.fileDirectory`): each
   file becomes a script named after it. A file is skipped with its reason, and nothing is
   overwritten, when the name exists, it is empty, over 1 MB, or has a NUL byte.
+- **Install in folder** (2026-12-04; the maintainer: "pop up like a file window where the user
+  could use the GUI to select where to install the script"): a button after Install.
+  `installInFolder` calls the controller's new `chooseDirectory(sessionId, null, window)`
+  (jssh 1.3.10: JSSH's own remote folder dialog, modal over the NoSneak window, on the
+  **first** picked session), then sends `ScriptModel.inFolder(selectedRows(), folder)`
+  through the ordinary Install: rows copied with the path `<folder>/<file name of the stored
+  path>`, so the confirmation names each new path and every picked session, and all sessions
+  get the same folder (created where missing). The folder holds for that one install; the
+  stored path is not changed and nothing is remembered. Cancel does nothing; a session
+  whose folders cannot be read is said on the status line (`ScriptsText.BROWSE_FAILED`).
+  Only folder names are listed, on the subject's own session. `ScriptModelTest.
+  installInFolderKeepsTheFileNameAndLeavesTheRowAlone`, a step of `ScriptsPanelTest` with the
+  fake controller answering; JSSH's side is tested there (`JSSHControllerTest`,
+  `JSSHControllerLiveTest`). The real folder window was not opened from the running app.
 - **From the chat** (2026-12-04; the maintainer: "I can ask the AI assistant, I need a script
   for XYZ … move it to the script page as a new script"): `AppShell` registers
   `assistantPanel.addSaveTarget("script", scriptsPanel::newScriptFromChat)`
@@ -1423,6 +1453,71 @@ lists it; built as `new SshHostsPanel(ctx, JSSHMain.controller(), new SshLaunche
   other, a refusal, the client's dialog, an edit in place, delete, sign out; renders in both
   themes with `-Drender.dir`). **Not done:** a click-through in the running app; the SSH
   Logins page still takes a typed host and does not offer the saved ones.
+
+### `StatisticsPanel` (Help → Statistics)
+**2026-12-05: the panel is gui-audio's, and it draws the generic part itself** (the
+maintainer: "move the panel to gui-audio"; "replace Tile, Group, Table and Data with zoxweb
+types too"; then, on what belongs where: "the whole idea of app statistics, so it have a NV
+generic map addition, is to add customization per application"). `io.xlogistx.gui.StatisticsPanel`
+reads the `VMInfo` and shows, by itself, memory, processor and the Application and Background
+tasks lists; `gui-audio/CLAUDE.md` has the contract. The app's own `ui/StatisticsPanel.java` is
+deleted. **NoSneak only adds its own** to the snapshot's properties, in
+`StatisticsModel.add(info, own)`: two big figures (`TILE_SSH`, `TILE_SCAN`), one list
+(`GROUP_NOSNEAK`: scan, store size, signed in, speech model, as `NVPair` lines) and the
+sessions table (`sessionTable`, each session's cells under the `COL_*` names). The window is
+`new StatisticsPanel(Statistics.WINDOW, () -> StatisticsModel.add(statisticsSource.get(),
+ownStatistics()), Statistics.values())`: the enum is the labels, found by name. The generic
+words left `NSAppUtil` with it: `TILE_MEMORY`, `TILE_PROCESSOR`, `MEMORY_OF`,
+`MEMORY_NO_LIMIT`, `CORES`, `CORES_IN_USE`, `GROUP_APPLICATION`, `GROUP_TASKS`,
+`SESSIONS_TITLE` and `SESSIONS_COUNT` are gone, and `SESSIONS_NONE` is named
+`statistics.sessions.table.empty`. On screen the NoSneak list now comes after Application and
+Background tasks (it was first). Install gui-audio from io-xlogistx first. The bullets below
+are the first day's account: where they describe the model building the memory, processor,
+application or task figures, read gui-audio's panel.
+
+2026-12-04 (the maintainer: "added SSH statistics on SSH client. I want to do the same thing
+under no sneak"; then "theme of no sneak, not the one SSH. It's very bland"). A modeless,
+read-only window in the house look, read again every second while it shows (a Swing timer
+that skips a hidden window). Nothing is stored or sent.
+
+- **One snapshot, from JSSH.** `SSHClientController.statistics()` (jssh 1.3.10) returns
+  zoxweb-core's `VMInfo`: memory and cores in its fields, `cpu_load`, threads, uptime and the
+  `task-processor` / `task-scheduler` maps in its properties (`AppStatistics.runtime()`), plus
+  JSSH's `ssh` map (`sessions_open`, `sessions_connected`, `sessions`). It answers without
+  the SSH window ever opened. `MenuBarFactory.statisticsSource` is that call, a field so a
+  test answers.
+- **NoSneak's own four figures** are `StatisticsModel.Own`, read by
+  `MenuBarFactory.ownStatistics()`: the scan in flight (`ScanPanel.runningScanName()`, handed
+  over by `AppShell` as `menus.runningScan`), the size of `no-sneak.mv.db` in
+  `AppPrefs.storeLocation()`, the time since `Session.signedInAt()`, and the speech model's
+  file name with `SpeechInput.isLoaded()` (new, never blocks). They are **not** added to the
+  `VMInfo`: its generic rows print raw values, and these need a size and a duration format.
+- **`StatisticsModel`** (pure) turns the two into what is shown: four tiles (`NamedValue<String>`:
+  memory with its share of the limit, processor, SSH connected / open, scan), three blocks
+  (`NVGenericMap`: NoSneak,
+  Application = `AppStatistics.rows` minus every nested map's lines, so a figure added in
+  zoxweb-core shows by itself; Background tasks = the two task maps) and the session lines.
+  The application and task labels are zoxweb-core's own text (`AppStatistics`), the one
+  displayed text here that is not an `NSAppUtil` constant; everything else is
+  `NSAppUtil.Statistics`.
+- **`StatisticsPanel`**: the tiles (a thin bar under a share, amber from 75 %, red from
+  90 %), the three blocks (a value keeps its width, the label gives way: nothing is cut with
+  dots), the sessions table. A source that throws or returns null leaves the last figures up.
+- **The window is a `JFrame` with no owner** (`statisticsWindow`, 1060 × 720; the maintainer,
+  same day: "it should go to the background, so I can click on it again to come back up
+  front"). The first version was a dialog owned by the application window, which the system
+  keeps above its owner. `showStatistics` shows it, restores it from minimized and brings it
+  to the front; the Help item and the **Statistics** link at the right end of the status bar
+  (`StatusBar.STATISTICS`, `AppShell.buildFooter`) both call it. It is one per application
+  (a static field): the menu bar a theme switch builds disposes the earlier window and opens
+  it again at the same place if it was showing. Closing hides it, and so does a sign out,
+  since it names the subject's scan and SSH hosts.
+- **Tests:** `StatisticsPanelTest` (3): the figures from a snapshot shaped like JSSH's, the
+  window following the next reading (renders `statistics-*.png` in both themes; the harness
+  registers the `themes` defaults source or the page ground is the light fallback), and the
+  Help menu's item; `PageHeadActionsTest` checks the status bar's button on every page. The
+  window itself cannot be built headless: going behind the application and coming back was
+  not tried in the running app.
 
 ### `MenuBarFactory` & the navigation model
 Builds the `JMenuBar` of the signed-in window: **File** (Sign out, with the same confirmation

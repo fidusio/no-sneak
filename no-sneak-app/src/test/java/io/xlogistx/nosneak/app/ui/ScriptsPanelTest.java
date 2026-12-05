@@ -177,6 +177,20 @@ class ScriptsPanelTest {
         public CompletableFuture<SessionActionResult> install(String sessionId, InputStream content, String remotePath, int permissions) {
             throw new AssertionError("scripts are installed as text");
         }
+
+        public org.zoxweb.shared.data.VMInfo statistics() {
+            throw new AssertionError("the Scripts page reads no statistics");
+        }
+
+        /** What the folder window answers: a path, null for Cancel. */
+        String chosenFolder;
+        String chooseFailure;
+
+        public CompletableFuture<String> chooseDirectory(String sessionId, String startPath, java.awt.Window owner) {
+            calls.add("choose " + sessionId);
+            return chooseFailure != null ? CompletableFuture.failedFuture(new java.io.IOException(chooseFailure))
+                    : CompletableFuture.completedFuture(chosenFolder);
+        }
     }
 
     @Test
@@ -327,6 +341,43 @@ class ScriptsPanelTest {
                 await(() -> panel.statusText().startsWith("1 script installed on root@10.0.0.5:22"), "the install is reported");
                 assertEquals(List.of("install s1 /opt/hello.sh 700 echo hi"), controller.calls);
                 render(panel, "scripts-sent-" + tag + ".png");
+
+                // Install in folder: the folder picked on the session replaces the path's folder, for this install
+                JButton installIn = find(panel, NSAppUtil.ScriptsPage.INSTALL_IN.getName());
+                assertTrue(installIn.isEnabled());
+                controller.calls.clear();
+                asked.clear();
+                onEDT(() -> {
+                    controller.chosenFolder = "/srv/tools";
+                    panel.installInFolder();
+                    return null;
+                });
+                await(() -> controller.calls.size() == 2 && panel.statusText().startsWith("1 script installed on root@10.0.0.5:22"), "the install in the folder is reported");
+                assertEquals(List.of("choose s1", "install s1 /srv/tools/hello.sh 700 echo hi"), controller.calls);
+                assertEquals(1, asked.size());
+                assertTrue(asked.getFirst().contains("/srv/tools/hello.sh"), "the confirmation names the new path: " + asked.getFirst());
+                assertEquals("/opt/hello.sh", panel.selectedRows().getFirst().path(), "the stored path stays");
+                // Cancel in the folder window: nothing asked, nothing installed
+                controller.calls.clear();
+                asked.clear();
+                onEDT(() -> {
+                    controller.chosenFolder = null;
+                    panel.installInFolder();
+                    return null;
+                });
+                await(() -> installIn.isEnabled() && panel.statusText().isEmpty(), "the page is back as it was");
+                assertEquals(List.of("choose s1"), controller.calls);
+                assertTrue(asked.isEmpty());
+                // the folders cannot be read: said, nothing installed
+                controller.calls.clear();
+                onEDT(() -> {
+                    controller.chooseFailure = "The session is not connected";
+                    panel.installInFolder();
+                    return null;
+                });
+                await(() -> panel.statusText().equals("The folders of root@10.0.0.5:22 could not be read: The session is not connected"), "the reason is said");
+                assertEquals(List.of("choose s1"), controller.calls);
+                controller.chooseFailure = null;
 
                 // several sessions picked: one confirmation that names them all, every script to each
                 controller.calls.clear();

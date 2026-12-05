@@ -98,6 +98,26 @@ detail lives in the module `CLAUDE.md` files, named below.*
      same way through `AIAssistantUtil` (nine views rendered identical before and after,
      including the composer's + popup); open the New provider key page, the provider form,
      the Edit chat form and the capture preview once.
+   - (2026-12-04, Install in folder) on the Scripts page select a script and an open session,
+     press *Install in folder*: JSSH's folder window opens on the server, a picked folder leads
+     to the usual confirmation and the file lands there under its own name; Cancel does nothing.
+     Tested with a fake controller and JSSH's own live test only, never in the running app.
+   - (2026-12-04, Statistics) *Help → Statistics* and the status bar's *Statistics* button open
+     the window in the house look, the figures move every second, a click on NoSneak puts the
+     window behind and the button brings it back, sign out hides it. The panel was rendered
+     headless in both themes; the window itself was never opened (a frame cannot be built headless).
+     Since 2026-12-05 the panel is gui-audio's generic `StatisticsPanel`: same check, after a
+     Maven reload in IntelliJ.
+   - (2026-12-04, UDP scan, in io-xlogistx) a UDP scan on a real network: a closed port reads
+     `closed`, a silent one `open|filtered`, 53 and 123 as before; an OpenVPN server **without**
+     `tls-auth` is named by the `openvpn-udp` probe. Loopback on Windows only so far; Linux and
+     macOS not run.
+   - (2026-12-05, several probes in one reply) ask the assistant for a probe of a service on
+     TCP and UDP, press *Save as probe* on the reply: both appear in the Probe library and one
+     dialog names them; a reply whose two probes share a name is refused with nothing saved.
+   - (2026-12-05, searchable Model boxes) Chat › Edit on a chat, and New chat: type `mini` in
+     the Model box and the drop-down narrows as in the conversation; the same in Providers ›
+     Edit › Default model.
 2. **Run-through on a display** of the pages not yet tried since the redesign: a stored report
    opened from history, API keys, Providers, a chat with chips, a capture, Profile, Settings
    (Backup and Restore), Access control. Since 2026-10-27 that includes what was re-laid out or
@@ -110,6 +130,11 @@ detail lives in the module `CLAUDE.md` files, named below.*
    `MaxStartups 10:30:100`; measured 2 of 13 SSH hosts on the `/24`); the sibling TCP-ping aborts
    in `NMapScanner.discoverHost` that print a harmless `ClosedChannelException`; P17, the SSL Labs
    vulnerability checklist (pinned, not scheduled); a CI runner that can reach Maven Central.
+   (2026-12-04) The two uncommitted UDP changes in `xlogistx-scan` (a selected UDP probe runs on
+   its declared silent port; the scan sends one zero byte where the empty datagram never left):
+   keep or take out, the maintainer has not said. They do not help with the maintainer's own
+   OpenVPN gateway, which has `tls-auth` and answers nobody without its key; a probe signed with
+   that key is not planned and the probe format cannot compute one.
 4. **Needs a Mac:** `xlogistx-net` M1 (the `observe 60` measurement after the BPF filter fix) and
    M9 (an IPv6 neighbour answering multicast; the arena-shutdown race under sustained capture).
 

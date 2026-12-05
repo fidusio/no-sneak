@@ -151,6 +151,8 @@ public class ScanPanel extends JPanel {
     private final JButton newScanButton = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 14, Color.WHITE)), NSAppUtil.ScanPage.NEW_SCAN));
     /** The scan in progress, or null. Set on the worker, read on the EDT by the Stop button. */
     private volatile NMapScanner.ScanHandle running;
+    /** The name of the scan last started; read with {@link #running} by {@link #runningScanName()}. */
+    private volatile String runningName;
     private ReportContent selectedScan;
     /** The history bar's box beside Scan again (2026-11-10): rerun on the hosts the selected scan found up. */
     private final JCheckBox historyDiscoveredOnly = GUIUtil.applyProp(new JCheckBox(), NSAppUtil.ScanHistoryPage.DISCOVERED_ONLY);
@@ -358,6 +360,12 @@ public class ScanPanel extends JPanel {
         return running != null;
     }
 
+    /** The name of the scan in flight, null when none runs; for the Statistics window. */
+    public String runningScanName() {
+        String name = runningName;
+        return running == null ? null : name == null || name.isBlank() ? NSAppUtil.Statistics.SCAN_RUNNING.getDisplayName() : name;
+    }
+
     /** Stop button: cancel the scan in flight. Idempotent; the worker delivers the partial report. */
     private void onStop() {
         NMapScanner.ScanHandle h = running;
@@ -399,6 +407,7 @@ public class ScanPanel extends JPanel {
         String typed = request.command();
         String probeNames = request.probeNames();
         String scanName = request.name();
+        runningName = scanName;
         String subjectAtStart = ctx.session().getSubjectGUID();
 
         stopButton.setEnabled(true);
@@ -2060,21 +2069,47 @@ public class ScanPanel extends JPanel {
      * Stores a probe authored elsewhere — the AI assistant's editor, today. The name comes from
      * the parsed definition, never the caller's: the engine matches {@code --probes} on the name
      * inside the JSON, so a typed one that disagrees would produce a probe that can't be selected.
-     * A definition whose name is already in the library updates that row.
+     * A definition whose name is already in the library updates that row. An assistant reply
+     * with several definitions (one fenced block each, or a JSON array) stores them all; blocks
+     * that are not JSON objects are skipped ({@link ProbeLibraryModel#probeBlocks}).
      *
      * @throws IllegalArgumentException when the content is not a valid probe — the caller owns
      *                                  the editor and shows the message there, so the draft stays
      *                                  open and dirty rather than reading as saved
      */
     public void saveProbeFromEditor(String name, String content) {
-        ProbeType p = probeToSave(new ProbeType(), name, content);
-        boolean updated = SUS.isNotEmpty(p.getGUID());
-        BackgroundTask.run(this, null, () -> ctx.session().saveProbe(p), saved -> {
+        // a reply can hold several definitions (TCP and UDP of one service): every one is checked
+        // before any is saved, so a reply is taken whole or not at all (2026-12-05)
+        List<String> blocks = ProbeLibraryModel.probeBlocks(content);
+        if (blocks.isEmpty()) throw new IllegalArgumentException(NSAppUtil.ScanText.PROBE_NONE.getDisplayName());
+        List<ProbeType> rows = new ArrayList<>();
+        List<String> said = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            ProbeType p;
+            try {
+                p = probeToSave(new ProbeType(), name, blocks.get(i));
+            } catch (IllegalArgumentException e) {
+                if (blocks.size() == 1) throw e;
+                throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_IN_REPLY, i + 1, blocks.size(), e.getMessage()), e);
+            }
+            if (!names.add(p.getName())) {
+                throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_SAME_NAME, p.getName(), p.getName(), p.getName()));
+            }
+            rows.add(p);
+            said.add(SUS.isNotEmpty(p.getGUID()) ? NSAppUtil.text(NSAppUtil.ScanText.PROBE_UPDATED_MARK, p.getName()) : p.getName());
+        }
+        boolean updated = SUS.isNotEmpty(rows.get(0).getGUID());
+        String done = rows.size() == 1
+                ? NSAppUtil.text(updated ? NSAppUtil.ScanText.PROBE_UPDATED : NSAppUtil.ScanText.PROBE_SAVED, rows.get(0).getName())
+                : NSAppUtil.text(NSAppUtil.ScanText.PROBES_SAVED, rows.size(), String.join(", ", said));
+        BackgroundTask.run(this, null, () -> {
+            for (ProbeType p : rows) ctx.session().saveProbe(p);
+            return rows;
+        }, saved -> {
             reloadProbes();
             ctx.nav().show(NSAppUtil.Screen.PROBES);
-            JOptionPane.showMessageDialog(this,
-                    NSAppUtil.text(updated ? NSAppUtil.ScanText.PROBE_UPDATED : NSAppUtil.ScanText.PROBE_SAVED, p.getName()),
-                    NSAppUtil.ProbeEditor.SAVED_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, done, NSAppUtil.ProbeEditor.SAVED_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
         });
     }
 

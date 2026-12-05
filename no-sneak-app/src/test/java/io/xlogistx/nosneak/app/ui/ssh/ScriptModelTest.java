@@ -108,6 +108,20 @@ class ScriptModelTest {
     }
 
     @Test
+    void installInFolderKeepsTheFileNameAndLeavesTheRowAlone() {
+        ScriptModel.Row a = ScriptModel.row(ScriptModel.fill(null, "backup", null, "scripts/tools/backup.sh", "0700", null, "tar c\n"));
+        ScriptModel.Row b = ScriptModel.row(ScriptModel.fill(null, "plain", null, null, null, null, "ls\n"));
+        assertEquals("backup.sh", ScriptModel.fileName(a.path()));
+        List<ScriptModel.Row> moved = ScriptModel.inFolder(List.of(a, b), "/opt/tools/");
+        assertEquals("/opt/tools/backup.sh", moved.get(0).path());
+        assertEquals("/opt/tools/plain", moved.get(1).path());
+        assertEquals("0700", moved.get(0).permissions());
+        assertEquals("tar c\n", moved.get(0).text());
+        assertEquals("scripts/tools/backup.sh", a.path(), "the stored path stays");
+        assertEquals("/backup.sh", ScriptModel.inFolder(List.of(a), "/").getFirst().path());
+    }
+
+    @Test
     void theScriptOfAnAssistantReplyIsItsCode() {
         String reply = "Here is the script:\n\n```bash\n#!/bin/sh\r\ndf -h\nuptime\n```\n\nRun it with:\n\n```\nsh disk.sh\n```\n";
         assertEquals("#!/bin/sh\ndf -h\nuptime\n", ScriptModel.fromReply(reply), "the longest block, LF, one line break at the end");

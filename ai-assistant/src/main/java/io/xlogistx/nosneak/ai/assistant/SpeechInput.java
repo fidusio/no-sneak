@@ -79,7 +79,7 @@ public class SpeechInput implements AutoCloseable {
     private volatile Path model;
     private volatile TranscriptListener current;
     private volatile String language = LANGUAGE_ENGLISH;
-    private SpeechToText session;
+    private volatile SpeechToText session;
 
     /** One listener for the life of the session, forwarding to whoever started the utterance. */
     private final TranscriptListener relay = new TranscriptListener() {
@@ -199,6 +199,11 @@ public class SpeechInput implements AutoCloseable {
     /** Whether this machine has a speech engine: Windows x86-64 today. The microphone is not offered otherwise. */
     public boolean isSupported() {
         return supported.getAsBoolean();
+    }
+
+    /** Whether the model is in memory: an engine was built and not closed since. Never blocks. */
+    public boolean isLoaded() {
+        return session != null;
     }
 
     /** Where a model given as a URL is kept. */

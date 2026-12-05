@@ -247,6 +247,28 @@ public final class ScriptModel extends AbstractTableModel {
         return text.isEmpty() ? "" : text + "\n";
     }
 
+    /** The file name of an install path: what follows its last {@code /}. */
+    public static String fileName(String path) {
+        String p = str(path);
+        return p.substring(p.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * The same scripts, each to be installed in {@code folder} under its own file name
+     * (<i>Install in folder</i>): {@code scripts/backup.sh} in {@code /opt/tools} is
+     * {@code /opt/tools/backup.sh}. The stored rows are not changed.
+     */
+    public static List<Row> inFolder(List<Row> scripts, String folder) {
+        String f = str(folder);
+        while (f.length() > 1 && f.endsWith("/")) f = f.substring(0, f.length() - 1);
+        String base = f.endsWith("/") ? f : f + "/";
+        List<Row> out = new ArrayList<>();
+        for (Row r : scripts) {
+            out.add(new Row(r.script(), r.name(), r.description(), base + fileName(r.path()), r.permissions(), r.source(), r.size()));
+        }
+        return out;
+    }
+
     /** The request <i>Write with the assistant</i> types into the chat for {@code what}; null when nothing was asked. */
     public static String assistantPrompt(String what) {
         String w = what == null ? "" : what.strip();

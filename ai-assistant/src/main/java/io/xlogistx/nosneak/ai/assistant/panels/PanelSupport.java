@@ -4,6 +4,7 @@ import io.xlogistx.nosneak.ai.AIException;
 import io.xlogistx.nosneak.ai.AIProvider;
 import io.xlogistx.nosneak.ai.assistant.AIAPIProvider;
 import io.xlogistx.nosneak.ai.assistant.AssistantContext;
+import io.xlogistx.gui.FilterComboBox;
 import io.xlogistx.gui.UITokens;
 import io.xlogistx.nosneak.ai.assistant.ModelFilter;
 import org.zoxweb.server.util.ServerUtil;
@@ -75,9 +76,29 @@ public final class PanelSupport {
         box.setSelectedItem(p != null ? p.getID() : ref);
     }
 
-    /** The provider's chat models ({@link ModelFilter#isChatModel}): the History forms' and the Providers form's combos. */
+    /**
+     * The one model box of the module (2026-12-05; the maintainer, on the Edit chat form: "the
+     * model is not searchable … it should be standardized"): gui-audio's {@code FilterComboBox}
+     * with the {@link ModelFilter} grammar. Typing narrows the drop-down ({@code mini},
+     * {@code gpt*}, {@code !mini}; {@code *} lists everything the provider discovered), blank
+     * shows the chat models, and a typed name the list does not offer is kept. The conversation,
+     * the New chat and Edit chat forms and the provider form all build theirs here, and fill it
+     * with {@link #fillModels(AssistantContext, JComboBox, String)}.
+     */
+    public static FilterComboBox<String> modelBox() {
+        FilterComboBox<String> box = new FilterComboBox<>();
+        box.setFreeText(true);
+        ModelFilter grammar = new ModelFilter();
+        box.setMatcher((typed, model) -> {
+            if (!typed.trim().equals(grammar.getPatterns())) grammar.setPatterns(typed);
+            return grammar.accepts(model);
+        });
+        return box;
+    }
+
+    /** Every model the provider discovered, for a {@link #modelBox()}: what shows is its matcher's call. */
     public static void fillModels(AssistantContext ctx, JComboBox<String> box, String providerRef) {
-        fillModels(ctx, box, providerRef, ModelFilter::isChatModel);
+        fillModels(ctx, box, providerRef, _ -> true);
     }
 
     /**

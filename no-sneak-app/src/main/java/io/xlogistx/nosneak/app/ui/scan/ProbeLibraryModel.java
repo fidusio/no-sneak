@@ -137,6 +137,41 @@ public final class ProbeLibraryModel extends AbstractTableModel {
         return NSAppUtil.text(NSAppUtil.ScanText.PROMPT, what, where);
     }
 
+    /**
+     * The probe definitions of an assistant reply, one JSON object each (2026-12-05; the
+     * maintainer: "it returned two probes, one for TCP and one for UDP … it only added UDP").
+     * Every fenced block is read: a block that is a JSON object is one definition, a block that
+     * is a JSON array gives one per object in it, and any other block (a shell example, prose)
+     * is skipped. A reply with no fence at all is one definition, as before. Nothing is
+     * validated here: the caller parses each and reports the one that is not a probe.
+     *
+     * @return the JSON texts in the reply's order; empty when the reply has fences and none holds a JSON object
+     */
+    public static List<String> probeBlocks(String reply) {
+        List<String> out = new ArrayList<>();
+        if (reply == null) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("```[a-zA-Z]*\\s*\\n(.*?)```", java.util.regex.Pattern.DOTALL).matcher(reply);
+        boolean fenced = false;
+        while (m.find()) {
+            fenced = true;
+            String block = m.group(1).trim();
+            if (block.startsWith("{")) {
+                out.add(block);
+            } else if (block.startsWith("[")) {
+                try {
+                    com.google.gson.Gson pretty = new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+                    for (com.google.gson.JsonElement e : com.google.gson.JsonParser.parseString(block).getAsJsonArray()) {
+                        if (e.isJsonObject()) out.add(pretty.toJson(e));
+                    }
+                } catch (RuntimeException notJson) {
+                    // not a JSON array: not a probe, skipped like any other block
+                }
+            }
+        }
+        if (!fenced && !reply.isBlank()) out.add(reply.trim());
+        return out;
+    }
+
     static String unfence(String text) {
         if (text == null) return "";
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("```[a-zA-Z]*\\s*\\n(.*?)```", java.util.regex.Pattern.DOTALL).matcher(text);

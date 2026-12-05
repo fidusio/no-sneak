@@ -128,6 +128,7 @@ public class AppShell extends JPanel {
         navigator.onShow(nav::select); // by the Screen itself: the item's ref carries it
 
         menus = new MenuBarFactory(ctx);
+        menus.runningScan = scanPanel::runningScanName;
         header = buildHeader();
         buildSidebar();
 
@@ -314,8 +315,17 @@ public class AppShell extends JPanel {
         });
         ctx.session().onMacVendorsChange(_ -> SwingUtilities.invokeLater(refreshVendors));
 
+        // Statistics (2026-12-04): shows the window, or brings it back from behind the application
+        JButton statistics = UITokens.link(GUIUtil.applyProp(new JButton(), NSAppUtil.StatusBar.STATISTICS));
+        statistics.setFont(UITokens.font(Font.PLAIN, -1f));
+        statistics.addActionListener(_ -> menus.showStatistics());
+        JPanel right = new JPanel(new net.miginfocom.swing.MigLayout("insets 0, gapx 16", "[][]"));
+        right.setOpaque(false);
+        right.add(vendors, "wmin 0");
+        right.add(statistics, "wmin pref");
+
         footer.add(session, BorderLayout.WEST);
-        footer.add(vendors, BorderLayout.EAST);
+        footer.add(right, BorderLayout.EAST);
 
         return footer;
     }

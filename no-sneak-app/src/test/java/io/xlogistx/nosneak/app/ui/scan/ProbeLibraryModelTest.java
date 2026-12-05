@@ -127,5 +127,27 @@ class ProbeLibraryModelTest {
         assertTrue(prompt.contains("```json"), "asks for the fence the save path strips");
         assertTrue(prompt.contains("description"), "asks for the optional description");
         assertTrue(ProbeLibraryModel.assistantPrompt("", "").startsWith("Write a no-sneak probe for the service."));
+        assertTrue(prompt.contains("both TCP and UDP"), "allows one definition per transport");
+    }
+
+    @Test
+    void everyProbeOfAReplyIsReadAndOtherBlocksAreSkipped() {
+        String tcp = json("openvpn-tcp", 60, null), udp = json("openvpn-udp", 60, null);
+        // two fenced definitions with prose and a shell example between them
+        String reply = "Here are both.\n```json\n" + tcp + "\n```\nTry it:\n```sh\nnmap -p 1194 host\n```\nAnd UDP:\n```json\n" + udp + "\n```\n";
+        List<String> blocks = ProbeLibraryModel.probeBlocks(reply);
+        assertEquals(2, blocks.size(), "the shell block is not a probe");
+        assertEquals("openvpn-tcp", ProbeDefinitionLoader.parse(blocks.get(0), "t").getName());
+        assertEquals("openvpn-udp", ProbeDefinitionLoader.parse(blocks.get(1), "t").getName());
+        // one block holding an array of two
+        List<String> fromArray = ProbeLibraryModel.probeBlocks("```json\n[" + tcp + "," + udp + "]\n```");
+        assertEquals(2, fromArray.size());
+        assertEquals("openvpn-udp", ProbeDefinitionLoader.parse(fromArray.get(1), "t").getName());
+        // one definition, fenced or bare, is what it always was
+        assertEquals(List.of(tcp.trim()), ProbeLibraryModel.probeBlocks("```json\n" + tcp + "\n```"));
+        assertEquals(List.of(tcp.trim()), ProbeLibraryModel.probeBlocks(tcp));
+        // fences and no JSON object in any: nothing to save
+        assertTrue(ProbeLibraryModel.probeBlocks("```sh\nls\n```\n```json\n[1, 2\n```").isEmpty());
+        assertTrue(ProbeLibraryModel.probeBlocks(null).isEmpty());
     }
 }

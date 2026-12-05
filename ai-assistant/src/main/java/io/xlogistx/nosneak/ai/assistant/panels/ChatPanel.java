@@ -75,10 +75,8 @@ public class ChatPanel extends JPanel {
     private JScrollPane transcriptScroll;
     private JTextArea composer;
 
-    /** The model combo is its own filter (2026-10-28, gui-audio {@code FilterComboBox}): typing narrows it through {@link #modelMatcher}. */
+    /** The model combo is its own filter (2026-10-28, gui-audio {@code FilterComboBox}): typing narrows it through the {@code ModelFilter} grammar ({@code PanelSupport.modelBox}). */
     private FilterComboBox<String> modelSelector;
-    /** The chat's model-filter grammar, applied to what is typed in {@link #modelSelector}. */
-    private final ModelFilter modelMatcher = new ModelFilter();
     private JComboBox<String> providerSelector;
     /** True while the provider combo is being set from the chat, so the pick handler stays quiet. */
     private boolean syncingProvider;
@@ -392,16 +390,13 @@ public class ChatPanel extends JPanel {
      * filter lives in the combo now and {@code removeAllItems} clears it), so the new provider's
      * list is never hidden behind a pattern meant for the old one.
      */
-    /** The chat's combo holds every discovered model; what shows is the matcher's call, blank text = chat models. */
-    private static final java.util.function.Predicate<String> ALL_MODELS = _ -> true;
-
     private void onProviderPicked() {
         if (syncingProvider) return;
         AIChat chat = ctx.currentChat();
         String ref = (String) providerSelector.getSelectedItem();
         if (chat == null || ref == null || ref.equals(chat.getProvider())) return;
         chat.setProvider(ref);
-        fillModels(ctx, modelSelector, ref, ALL_MODELS);
+        fillModels(ctx, modelSelector, ref);
         String preferred = ctx.lookupProvider(ref) instanceof AIAPIProvider api ? api.getConfig().getDefaultModel() : null;
         if (preferred != null && !preferred.isBlank()) modelSelector.setSelectedItem(preferred);
         else if (modelSelector.getItemCount() > 0) modelSelector.setSelectedIndex(0);
@@ -471,12 +466,7 @@ public class ChatPanel extends JPanel {
         transcript = GUIUtil.applyProp(new JPanel(new MigLayout("wrap 1, insets 14, gapy 10", "[grow]")), AIAssistantUtil.ChatPage.TRANSCRIPT);
         transcript.setBackground(UITokens.surface());
 
-        modelSelector = new FilterComboBox<>();
-        modelSelector.setFreeText(true); // a name the list does not offer is kept as typed
-        modelSelector.setMatcher((typed, m) -> {
-            if (!typed.trim().equals(modelMatcher.getPatterns())) modelMatcher.setPatterns(typed);
-            return modelMatcher.accepts(m);
-        });
+        modelSelector = PanelSupport.modelBox(); // the module's one searchable model box
         GUIUtil.applyProp(modelSelector, AIAssistantUtil.ChatPage.MODEL_SELECTOR);
 
         providerSelector = new JComboBox<>();
@@ -928,7 +918,7 @@ public class ChatPanel extends JPanel {
         if (chat != drawnChat && HistoryMarker.isSet(chat)) sendFullHistory.setSelected(true);
         drawnChat = chat;
         syncProviderSelector(chat);
-        fillModels(ctx, modelSelector, chat != null ? chat.getProvider() : null, ALL_MODELS);
+        fillModels(ctx, modelSelector, chat != null ? chat.getProvider() : null);
 
         transcript.removeAll();
         if (chat != null) {

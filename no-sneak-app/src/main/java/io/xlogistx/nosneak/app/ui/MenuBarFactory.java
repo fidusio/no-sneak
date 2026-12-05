@@ -49,9 +49,39 @@ public class MenuBarFactory {
     private JDialog description;
     /** What Tools → SSH runs: JSSH's window, no host chosen. A field so a test can record the click. */
     Runnable sshLauncher = () -> io.xlogistx.jssh.JSSHMain.controller().open();
+    /**
+     * The Statistics window: a window of its own, not owned by the application's, so a click on
+     * the application puts it behind and the status bar's button brings it back (the
+     * maintainer, 2026-12-04: "it should go to the background, so I can click on it again to
+     * come back up front"). One per application: a menu bar built later (a theme switch) takes
+     * the place of the earlier one's window.
+     */
+    private static JFrame statistics;
+    /** The application and SSH figures of Help → Statistics: JSSH's controller. A field so a test can answer. */
+    java.util.function.Supplier<org.zoxweb.shared.data.VMInfo> statisticsSource = () -> io.xlogistx.jssh.JSSHMain.controller().statistics();
+    /** The name of the scan in flight, null when none; set by the shell. */
+    java.util.function.Supplier<String> runningScan = () -> null;
 
     public MenuBarFactory(AppContext ctx) {
         this.ctx = ctx;
+        if (ctx == null) return;
+        // a window left by an earlier menu bar shows the earlier theme and reads the earlier
+        // pages: it is closed, and opened again in its place if it was showing
+        if (statistics != null) {
+            JFrame old = statistics;
+            statistics = null;
+            boolean showing = old.isVisible();
+            Rectangle bounds = old.getBounds();
+            old.dispose();
+            if (showing) SwingUtilities.invokeLater(() -> {
+                showStatistics();
+                statistics.setBounds(bounds);
+            });
+        }
+        // the figures name the subject's scan and SSH hosts: the window goes when they sign out
+        ctx.session().onAuthChange(e -> SwingUtilities.invokeLater(() -> {
+            if (!(boolean) e.getNewValue() && statistics != null) statistics.setVisible(false);
+        }));
     }
 
     public JMenuBar buildMenu() {
@@ -103,7 +133,10 @@ public class MenuBarFactory {
         aboutItem.addActionListener(_ -> showAbout());
         JMenuItem appHelp = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.HELP_ITEM);
         appHelp.addActionListener(_ -> showDescription());
+        JMenuItem statisticsItem = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.STATISTICS);
+        statisticsItem.addActionListener(_ -> showStatistics());
         help.add(appHelp);
+        help.add(statisticsItem);
         help.add(aboutItem);
 
         menuBar.add(file);
@@ -148,6 +181,44 @@ public class MenuBarFactory {
     public void showAbout() {
         if (about == null) about = dialog(NSAppUtil.MenuBar.ABOUT_DIALOG.getDisplayName() + " " + NoSneakMain.VERSION.getName(), buildAbout(), null);
         show(about);
+    }
+
+    /**
+     * Help → Statistics and the status bar's Statistics button (2026-12-04): shows the read-only
+     * window of gui-audio's {@link io.xlogistx.gui.StatisticsPanel} over {@link StatisticsModel}, or brings it back to the front when it is behind the
+     * application or minimized. It reads only while it shows.
+     */
+    public void showStatistics() {
+        if (statistics == null) statistics = statisticsWindow(new io.xlogistx.gui.StatisticsPanel(NSAppUtil.Statistics.WINDOW,
+                () -> StatisticsModel.add(statisticsSource.get(), ownStatistics()), NSAppUtil.Statistics.values()));
+        if ((statistics.getExtendedState() & Frame.ICONIFIED) != 0) statistics.setExtendedState(statistics.getExtendedState() & ~Frame.ICONIFIED);
+        statistics.setVisible(true);
+        statistics.toFront();
+    }
+
+    /** The Statistics window around {@code content}: no owner, so it is not kept above the application; closing hides it. */
+    JFrame statisticsWindow(JComponent content) {
+        Window app = menuBar != null ? SwingUtilities.getWindowAncestor(menuBar) : null;
+        JFrame f = new JFrame(NoSneakMain.VERSION.getName() + " — " + NSAppUtil.MenuBar.STATISTICS_DIALOG.getDisplayName());
+        f.setName(NSAppUtil.MenuBar.STATISTICS_DIALOG.getName());
+        if (app != null) f.setIconImages(app.getIconImages());
+        f.setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
+        f.setContentPane(content);
+        f.setSize(1060, 720);
+        f.setLocationRelativeTo(app);
+        return f;
+    }
+
+    /** NoSneak's own four figures, read now: the scan, the store file, the sign-in, the speech model. */
+    StatisticsModel.Own ownStatistics() {
+        File dir = AppPrefs.storeLocation();
+        File db = dir == null ? null : new File(dir, io.xlogistx.nosneak.app.NoSneakStore.DB_NAME + ".mv.db");
+        long since = ctx == null ? 0 : ctx.session().signedInAt();
+        io.xlogistx.nosneak.ai.assistant.SpeechInput speech = ctx == null ? null : ctx.speech();
+        java.nio.file.Path model = speech == null ? null : speech.model();
+        return new StatisticsModel.Own(runningScan.get(), db != null && db.isFile() ? db.length() : -1,
+                since > 0 ? System.currentTimeMillis() - since : -1,
+                model == null ? null : model.getFileName().toString(), speech != null && speech.isLoaded());
     }
 
     public void showDescription() {

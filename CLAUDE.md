@@ -373,6 +373,49 @@
 > (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*). **Same day, "select", never "tick"** (the
 > maintainer: "replace tick with select everywhere"): every displayed text and the Help say
 > select / unselect; new text follows this. Older notes in these files still say "tick".
+> **2026-12-04, uncommitted, in io-xlogistx — a UDP probe runs on its declared port even when
+> the port stayed silent** (the maintainer: "the scanner did not detect the OpenVPN protocol.
+> Can you find out why?"): the UDP scan sends an empty datagram, OpenVPN ignores it, the port
+> read `open|filtered` and the probe stage skipped it. Now a selected UDP probe that declares
+> the port is run there (`io-xlogistx/xlogistx-scan/CLAUDE.md` → *UDP scan*). Install
+> `xlogistx-scan` from io-xlogistx first. A server with `tls-auth` / `tls-crypt` still answers
+> nobody, by design: the maintainer's own gateway is one (its profile has `tls-auth`; one plain
+> reset sent to it on 2026-12-04 got no reply), so that probe cannot identify it. **Same day,
+> the UDP scan sends one zero byte** where it sent an empty datagram: the empty one never left
+> a connected Java datagram socket, so every UDP port but 53 and 123 read `open|filtered`, a
+> closed one included.
+> **2026-12-04, uncommitted — Statistics** (the maintainer: "added SSH statistics on SSH
+> client. I want to do the same thing under no sneak"): **Help → Statistics** opens a
+> read-only window in the house look, read every second: memory, processor, threads and
+> background tasks (zoxweb-core's `AppStatistics` through JSSH's `controller.statistics()`),
+> the open SSH connections, and four figures of the app's own (the scan in flight, the store's
+> size on disk, the time signed in, the speech model). A **Statistics** button on the status
+> bar shows it or brings it back to the front; the window has no owner, so a click on the
+> application puts it behind. Needs jssh 1.3.10 and zoxweb-core's
+> uncommitted `AppStatistics` (`no-sneak-app/CLAUDE.md` → *StatisticsPanel*). **2026-12-05:**
+> the panel moved to gui-audio as a generic `io.xlogistx.gui.StatisticsPanel` for other
+> applications to reuse. It reads the `VMInfo` and draws the generic part by itself (memory,
+> processor, the Application and Background tasks lists); an application adds its own to the
+> snapshot's properties (a `NamedValue<String>` = a big figure, a labelled nested map = a
+> list, an `NVGenericMapList` = the table). NoSneak adds its two figures, its list and the
+> sessions table (`StatisticsModel.add`); JSSH's own window uses the same panel. Install gui-audio from io-xlogistx first.
+> **2026-12-05, uncommitted — every Model box is searchable** (the maintainer, on the Edit chat
+> form: "the model is not searchable … it should be standardized"): the Edit chat and New chat
+> forms and the provider form's Default model use the same type-to-narrow box as the
+> conversation, built in one place (`PanelSupport.modelBox`; `ai-assistant/CLAUDE.md`).
+> **2026-12-05, uncommitted — Save as probe takes every probe of a reply** (the maintainer: "it
+> returned two probes, one for TCP and one for UDP … it only added UDP"): every fenced JSON
+> object of an assistant reply (or of a JSON array) is checked, then all are saved together;
+> blocks that are not probes are skipped; two probes with one name are refused
+> (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *Write with the assistant*). §13 of
+> `PROBE-DEFINITION.md` says the same: install `xlogistx-scan` from io-xlogistx first.
+> **2026-12-04, uncommitted — Install in folder** (the maintainer: "pop up like a file window
+> where the user could use the GUI to select where to install the script"): a button after
+> Install on the Scripts page opens JSSH's remote folder window on the first picked session;
+> the selected scripts are installed in the picked folder under their own file names, after the
+> usual confirmation, that one time. Needs **jssh 1.3.10** (the controller's new
+> `chooseDirectory`, uncommitted in `sshclient`; install it from there first)
+> (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*).
 > **2026-12-04, uncommitted — a script goes to several sessions at once:** the Scripts page's
 > session box is a list; several picked sessions get the selected scripts at the same time, after
 > one confirmation that names every session (`no-sneak-app/CLAUDE.md` → *ScriptsPanel*). **2026-12-03:**
@@ -427,6 +470,9 @@ observational, and it is bounded like this:
 - NoSneak delivers a script or a file to an SSH session of a host the subject administers,
   through JSSH, and only on the subject's confirmation for that host and that action.
 - It never reads, stores or analyses what the shell does. The output stays in the JSSH terminal.
+  The one thing read from a server (2026-12-04) is its folder names, shown in JSSH's folder
+  window when the subject presses *Install in folder* on a session they picked, to choose
+  where the scripts go; nothing of it is kept.
 - Nothing is pushed by itself: no action follows a scan result automatically. A send covers
   only sessions the subject opened, signed in to and picked by hand (several since 2026-12-04,
   the maintainer: "select multi-SSH session, not one. So it will send simultaneously"), and the

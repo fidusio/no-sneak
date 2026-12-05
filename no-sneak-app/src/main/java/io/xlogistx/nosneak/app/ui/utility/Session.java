@@ -389,6 +389,13 @@ public class Session {
         return authenticated;
     }
 
+    /** When the subject signed in, in epoch milliseconds; 0 when nobody is. For the Statistics window. */
+    public long signedInAt() {
+        return signedInAt;
+    }
+
+    private volatile long signedInAt;
+
 
     /**
      * @return the signed-in principalID (login identifier), or {@code null} when signed out.
@@ -443,6 +450,7 @@ public class Session {
         }
         boolean old = this.authenticated;
         this.authenticated = true;
+        this.signedInAt = System.currentTimeMillis();
         pcs.firePropertyChange("authenticated", old, true);
     }
 
@@ -718,6 +726,7 @@ public class Session {
         Subject s = this.subject;
         this.subject = null;
         this.authenticated = false;
+        this.signedInAt = 0;
         this.principalID = null;
         this.subjectIdentifier = null;
         if (s != null) endSubject(s); // the kept subject can do nothing from here on

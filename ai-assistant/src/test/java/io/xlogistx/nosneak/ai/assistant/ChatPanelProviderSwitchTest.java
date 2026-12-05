@@ -147,4 +147,48 @@ public class ChatPanelProviderSwitchTest {
             assertEquals("gpt-5", chat.getModel());
         });
     }
+
+    /**
+     * Every model box is the same searchable one (2026-12-05, the maintainer on the Edit chat
+     * form: "the model is not searchable … it should be standardized"): the Edit chat and New
+     * chat forms narrow as the conversation's box does.
+     */
+    @Test
+    public void theEditAndNewChatFormsSearchTheModelsLikeTheConversation() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AssistantContextTest.MemoryRepository repo = new AssistantContextTest.MemoryRepository();
+            AssistantContext ctx = new AssistantContext(null, repo);
+            ctx.getProviders().put("gpt", new FakeProvider("gpt", "gpt-5", "gpt-5-mini", "o3", "whisper-1"));
+            ChatPanel panel = new ChatPanel(ctx);
+            AIChat chat = repo.saveChat(new AIChat("posture"));
+            chat.setProvider("gpt");
+            chat.setModel("gpt-5-mini");
+            ctx.setCurrentChat(chat);
+
+            io.xlogistx.nosneak.ai.assistant.panels.ChatHistoryPanel history =
+                    all(panel, io.xlogistx.nosneak.ai.assistant.panels.ChatHistoryPanel.class, new ArrayList<>()).get(0);
+            for (AIAssistantUtil.ChatEditor field : new AIAssistantUtil.ChatEditor[]{AIAssistantUtil.ChatEditor.EDIT_MODEL_FIELD, AIAssistantUtil.ChatEditor.NEW_MODEL_FIELD}) {
+                if (field == AIAssistantUtil.ChatEditor.EDIT_MODEL_FIELD) history.editChat(chat);
+                else history.startNewChat();
+                JComboBox<String> models = null;
+                for (JComboBox<?> box : all(panel, JComboBox.class, new ArrayList<>())) {
+                    if (field.getName().equals(box.getName())) models = (JComboBox<String>) box;
+                }
+                assertNotNull(models, field.getName());
+                assertInstanceOf(io.xlogistx.gui.FilterComboBox.class, models, field.getName());
+                assertNotNull(models.getToolTipText(), "the tooltip says how to search");
+                JTextField editor = (JTextField) models.getEditor().getEditorComponent();
+                if (field == AIAssistantUtil.ChatEditor.EDIT_MODEL_FIELD) assertEquals("gpt-5-mini", editor.getText(), "the chat's model is shown");
+                editor.setText("mini");
+                flush.run();
+                assertEquals(List.of("gpt-5-mini"), items(models), field.getName() + ": typing narrows the list");
+                editor.setText("");
+                flush.run();
+                assertEquals(List.of("gpt-5", "gpt-5-mini", "o3"), items(models), field.getName() + ": blank lists the chat models");
+                editor.setText("*");
+                flush.run();
+                assertEquals(4, models.getItemCount(), field.getName() + ": * lists everything, the audio model too");
+            }
+        });
+    }
 }

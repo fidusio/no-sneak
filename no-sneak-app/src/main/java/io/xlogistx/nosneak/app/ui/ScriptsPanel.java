@@ -70,6 +70,7 @@ public class ScriptsPanel extends JPanel {
     private final JList<SessionInfo> sessions = new JList<>(new DefaultListModel<>());
     private final JButton run = new JButton(new IconUtil.RunIcon(16));
     private final JButton install = new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/insert.svg", 16, UITokens.text()));
+    private final JButton installIn = new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/folder.svg", 16, UITokens.text()));
     private final InlineMessage status = new InlineMessage();
 
     private final JLabel scriptTitle = new JLabel();
@@ -181,7 +182,7 @@ public class ScriptsPanel extends JPanel {
         page.add(bar, "growx");
 
         // the session the selection is sent to, and the two ways to send it
-        JPanel sendBar = new JPanel(new MigLayout("insets 0, gapx 8", "[][260!][][][]push"));
+        JPanel sendBar = new JPanel(new MigLayout("insets 0, gapx 8", "[][260!][][][][]push"));
         sendBar.setOpaque(false);
         sendBar.add(GUIUtil.applyProp(new JLabel(), ScriptsPage.SESSION_LABEL), "aligny top, gaptop 4");
         GUIUtil.applyProp(sessions, ScriptsPage.SESSION);
@@ -205,6 +206,9 @@ public class ScriptsPanel extends JPanel {
         GUIUtil.applyProp(install, ScriptsPage.INSTALL);
         install.addActionListener(_ -> send(true));
         sendBar.add(install, "wmin pref, aligny top");
+        GUIUtil.applyProp(installIn, ScriptsPage.INSTALL_IN);
+        installIn.addActionListener(_ -> installInFolder());
+        sendBar.add(installIn, "wmin pref, aligny top");
         JButton openSsh = UITokens.link(GUIUtil.applyProp(new JButton(), ScriptsPage.OPEN_SSH));
         openSsh.addActionListener(_ -> controller.open());
         sendBar.add(openSsh, "wmin pref, aligny top");
@@ -385,6 +389,7 @@ public class ScriptsPanel extends JPanel {
         boolean session = !sessions.isSelectionEmpty();
         run.setEnabled(!sending && picked > 0 && session);
         install.setEnabled(!sending && picked > 0 && session);
+        installIn.setEnabled(!sending && picked > 0 && session);
         edit.setEnabled(picked == 1);
         delete.setEnabled(picked > 0);
     }
@@ -498,7 +503,46 @@ public class ScriptsPanel extends JPanel {
      * that session only.
      */
     void send(boolean install) {
-        List<Row> picked = selectedRows();
+        send(install, selectedRows());
+    }
+
+    /**
+     * Install in folder (2026-12-04; the maintainer: "pop up like a file window where the user
+     * could use the GUI to select where to install the script"): JSSH's remote folder window
+     * opens on the first picked session, and the selected scripts are then installed in the
+     * picked folder under their own file names, on every picked session, after the same
+     * confirmation as Install (it names each new path). The folder holds for this one install:
+     * the stored paths are not changed. Only folder names are listed, on the subject's own
+     * session; nothing of it is kept.
+     */
+    void installInFolder() {
+        List<SessionInfo> targets = sessions.getSelectedValuesList();
+        if (sending || selectedRows().isEmpty() || targets.isEmpty()) return;
+        String where = ScriptModel.sessionLabel(targets.getFirst());
+        sending = true;
+        updateActions();
+        lastStatus = NSAppUtil.text(ScriptsText.BROWSING, where);
+        status.info(lastStatus);
+        CompletableFuture<String> folder;
+        try {
+            folder = controller.chooseDirectory(targets.getFirst().sessionId(), null, SwingUtilities.getWindowAncestor(this));
+        } catch (RuntimeException e) {
+            folder = CompletableFuture.failedFuture(e);
+        }
+        folder.whenComplete((path, failure) -> SwingUtilities.invokeLater(() -> {
+            sending = false;
+            updateActions();
+            if (failure != null) {
+                say(false, NSAppUtil.text(ScriptsText.BROWSE_FAILED, where, failure.getMessage() == null ? ScriptsText.NO_REASON.getDisplayName() : failure.getMessage()));
+            } else {
+                status.clear();
+                // the selection is read again: the folder window was open for a while
+                if (path != null && !path.isBlank()) send(true, ScriptModel.inFolder(selectedRows(), path));
+            }
+        }));
+    }
+
+    private void send(boolean install, List<Row> picked) {
         List<SessionInfo> targets = sessions.getSelectedValuesList();
         if (sending || picked.isEmpty() || targets.isEmpty()) return;
         String title = (install ? ScriptsPage.INSTALL_DIALOG : ScriptsPage.RUN_DIALOG).getDisplayName();

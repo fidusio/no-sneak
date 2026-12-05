@@ -75,11 +75,11 @@ public class ChatHistoryPanel extends JPanel {
 
     private final JTextField editPromptName = new JTextField();
     private final JComboBox<String> editProviderSelector = new JComboBox<>();
-    private final JComboBox<String> editModelSelector = new JComboBox<>();
+    private final JComboBox<String> editModelSelector = PanelSupport.modelBox();
 
     private final JTextField createPromptName = new JTextField();
     private final JComboBox<String> createProviderSelector = new JComboBox<>();
-    private final JComboBox<String> createModelSelector = new JComboBox<>();
+    private final JComboBox<String> createModelSelector = PanelSupport.modelBox();
     private AIChat selectedChat;
 
     private JComponent buildHistoryCards() {
@@ -206,7 +206,6 @@ public class ChatHistoryPanel extends JPanel {
         GUIUtil.applyProp(editPromptName, AIAssistantUtil.ChatEditor.EDIT_NAME_FIELD);
         GUIUtil.applyProp(editProviderSelector, AIAssistantUtil.ChatEditor.EDIT_PROVIDER_FIELD);
         GUIUtil.applyProp(editModelSelector, AIAssistantUtil.ChatEditor.EDIT_MODEL_FIELD);
-        editModelSelector.setEditable(true);
         bindProviderModels(ctx, editProviderSelector, editModelSelector);
 
         save.addActionListener(_ -> {
@@ -233,7 +232,6 @@ public class ChatHistoryPanel extends JPanel {
         GUIUtil.applyProp(createPromptName, AIAssistantUtil.ChatEditor.NEW_NAME_FIELD);
         GUIUtil.applyProp(createProviderSelector, AIAssistantUtil.ChatEditor.NEW_PROVIDER_FIELD);
         GUIUtil.applyProp(createModelSelector, AIAssistantUtil.ChatEditor.NEW_MODEL_FIELD);
-        createModelSelector.setEditable(true);
         bindProviderModels(ctx, createProviderSelector, createModelSelector);
 
         create.addActionListener(_ -> {

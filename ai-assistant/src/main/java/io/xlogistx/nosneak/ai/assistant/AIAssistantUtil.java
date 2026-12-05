@@ -19,6 +19,10 @@ import org.zoxweb.shared.util.GetNameDescriptionDisplayImpl;
  * {@code (name, displayName, description)}.
  */
 public class AIAssistantUtil {
+
+    /** How every model box is searched (2026-12-05: the one box of {@code PanelSupport.modelBox}); the end of each model field's tooltip. */
+    static final String MODEL_SEARCH_HINT = "Type to narrow the list: gpt-4*, o3, !*preview*  (bare words match anywhere, ! excludes, blank hides non-chat models); a name the list does not offer is kept as typed";
+
     private AIAssistantUtil() {
     }
 
@@ -200,10 +204,10 @@ public class AIAssistantUtil {
         MODEL("chatEditor.model", "Model", null),
         EDIT_NAME_FIELD("chatEditor.edit.name.field", "", null),
         EDIT_PROVIDER_FIELD("chatEditor.edit.provider.field", "", null),
-        EDIT_MODEL_FIELD("chatEditor.edit.model.field", "", null),
+        EDIT_MODEL_FIELD("chatEditor.edit.model.field", "", "The model this chat uses. " + MODEL_SEARCH_HINT),
         NEW_NAME_FIELD("chatEditor.new.name.field", "", null),
         NEW_PROVIDER_FIELD("chatEditor.new.provider.field", "", null),
-        NEW_MODEL_FIELD("chatEditor.new.model.field", "", null),
+        NEW_MODEL_FIELD("chatEditor.new.model.field", "", "The model the new chat uses. " + MODEL_SEARCH_HINT),
         SAVE("chatEditor.save", "Save", null),
         CREATE("chatEditor.create", "Create", null),
         CANCEL("chatEditor.cancel", "Cancel", "Back to the list"),
@@ -638,7 +642,7 @@ public class AIAssistantUtil {
         BASE_URL("providerForm.baseUrl", "Base URL", null),
         BASE_URL_FIELD("providerForm.baseUrl.field", "Optional — provider default when empty", null),
         MODEL("providerForm.model", "Default model", null),
-        MODEL_FIELD("providerForm.model.field", "", null),
+        MODEL_FIELD("providerForm.model.field", "", "The model a new chat on this provider starts with. " + MODEL_SEARCH_HINT),
         SAVE("providerForm.save", "Save", null),
         SAVE_ADD("providerForm.save.add", "Add to assistant", null),
         CANCEL("providerForm.cancel", "Cancel", null);

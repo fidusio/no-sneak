@@ -91,7 +91,8 @@ option, filter segment and tab carries the same kind of tooltip.
   it, write one by hand with **New probe** against the *Probe definition* shown in the app (the
   editor's *Check* says whether it is valid and what it would probe), or **Write with the
   assistant** — name the service and port, the definition is attached and the request typed for
-  you, and the reply carries a **Save as probe** button. The bar's **Probe groups manager**
+  you, and the reply carries a **Save as probe** button. A reply with several probes (one for
+  TCP and one for UDP, each with its own name) saves them all in one click. The bar's **Probe groups manager**
   button opens **Probe groups**: your named sets of probes (name, how many resolve, description),
   each with its members, badged *missing* when a probe was deleted since. **New group** names one and selects its
   probes in a checklist; **Edit** and **Delete** sit beside the selected group's name; a group
@@ -111,7 +112,10 @@ option, filter segment and tab carries the same kind of tooltip.
   or Shift to send to all of them at the same time. Select one or several scripts and press
   **Run** (each is typed into the session's terminal, line by line) or **Install** (each is
   written as a file on the server at its install path; a path that does not start with `/` is
-  under the login's home folder). A confirmation names the scripts and every picked session first.
+  under the login's home folder). **Install in folder** opens a window on the server's folders
+  first (those of the first picked session): open folders with a double-click, press Select,
+  and the scripts are written in that folder under their own file names, this one time; their
+  install paths stay as they are. A confirmation names the scripts and every picked session first.
   On a session the scripts go one after the other; the first one that fails stops the rest for
   that session, and the other sessions carry on. What a script
   prints stays in the SSH terminal: NoSneak does not read it or keep it.
@@ -146,7 +150,8 @@ option, filter segment and tab carries the same kind of tooltip.
     says which **provider · model** answered it, so a chat that changed hands stays readable;
   - the **Model** box is a filter as well as a list: type to narrow it (`mini` matches
     anywhere, `gpt*` is a pattern, `!mini` excludes, `*` shows everything the provider
-    discovered, audio and embedding models included);
+    discovered, audio and embedding models included). The Model box of the **Edit chat** and
+    **New chat** forms, and the **Default model** of a provider, search the same way;
   - **Send history** sends the whole conversation with each message, unselected only the new
     message goes. To leave old turns out, set a **marker**: the flag icon on one of your
     prompts sends the history from that prompt on, and a line in the conversation shows where;
@@ -205,6 +210,18 @@ option, filter segment and tab carries the same kind of tooltip.
   whole store to a zip archive and *Restore* reads one back — a backup carries your scan
   reports, which describe your network's layout, so keep it as safe as the store.
 - **Access Control** — subjects, permissions, roles and grants; shown to the super-admin only.
+
+### Statistics
+
+**Help → Statistics**, or the **Statistics** button at the right end of the status bar, opens
+a window of its own. Click the application and the window goes behind it; press the button
+again and it comes back to the front. It shows what the
+program is using right now and reads it again every second: the memory in use against the most
+it may take, the share of the processor, the threads and the background tasks, whether a scan
+is running and its name, the size of your store on disk, how long you have been signed in,
+the speech model and whether it is loaded, and the SSH connections open in the SSH client
+(session, host, port, user, connected or not). It is read-only; nothing in it is stored or
+sent, and it closes when you sign out.
 
 ## What it will and won't do
 

@@ -91,6 +91,20 @@ has chosen to use.
 >   models only (`ModelFilter.isChatModel`) and is what the History forms' and the Providers
 >   form's plain editable combos use. Before this the filter was a separate `Filter models`
 >   search field beside a plain combo, session-scoped on the context.
+> - **Every model box is that same searchable box (2026-12-05).** The maintainer, on the Edit
+>   chat form: "the model is not searchable … it should be standardized. I don't know why
+>   every time I have to find something here and there". `PanelSupport.modelBox()` is the one
+>   factory: a `FilterComboBox<String>` with free text on and its own `ModelFilter` as the
+>   matcher. The conversation's combo, the **Edit chat** and **New chat** forms
+>   (`ChatHistoryPanel`) and the provider form's **Default model** (`ProvidersPanel`) all
+>   build theirs there; the three form boxes were plain editable combos before. The three-arg
+>   `PanelSupport.fillModels` now puts **every** discovered model in the box, since the
+>   matcher decides what shows (blank = the chat models, `*` = everything); this supersedes
+>   the sentence above that says the forms use plain combos, and `ChatPanel.ALL_MODELS` /
+>   `modelMatcher` are gone. Each of the three fields has a tooltip ending in
+>   `AIAssistantUtil.MODEL_SEARCH_HINT`. A new model box must come from `modelBox()`.
+>   `ChatPanelProviderSwitchTest.theEditAndNewChatFormsSearchTheModelsLikeTheConversation`;
+>   the provider form's box was not driven by a test, and none was tried in the running app.
 > - **List rows are label + sublabel, and search covers both.** The shared `ListSection` grew
 >   `.description(...)` (a wrapping blurb under the panel title) and `.sublabel(...)` (a muted
 >   second line per row). The rule here: the **label is the searchable identity**, the sublabel

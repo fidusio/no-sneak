@@ -209,6 +209,7 @@ public class NSAppUtil {
         INSTALL("scripts.install", "Install", "Write the selected scripts as files on the server of every selected session, each at its install path"),
         RUN_DIALOG("scripts.run.dialog", "Run scripts", null),
         INSTALL_DIALOG("scripts.install.dialog", "Install scripts", null),
+        INSTALL_IN("scripts.installIn", "Install in folder", "Pick a folder on the server, then write the selected scripts there as files under their own file names. With several sessions selected, the folders of the first one are shown and the same folder is used on all"),
         STATUS("scripts.status", "", "What the last Run, Install or Import did"),
         HOWTO_TITLE("scripts.howto", "How scripts work", null),
         HOWTO_TEXT("scripts.howto.text", "A script is text you keep in your encrypted store. Nothing is sent by itself: you connect to a host and sign in, select the scripts, pick that session, or several sessions to send to all of them at once, and confirm. What the script prints stays in the SSH terminal; it is not read or kept here.", null),
@@ -663,6 +664,8 @@ public class NSAppUtil {
         CONFIRM_SESSIONS("scripts.text.confirm.sessions", "\n\nSessions:", "The head of the sessions named in the question"),
         CONFIRM_SESSION("scripts.text.confirm.session", "\n  %s", "A session named in the question"),
         SENDING("scripts.text.sending", "Sending to %s…", "While Run is at work"),
+        BROWSING("scripts.text.browsing", "Reading the folders of %s…", "While the folder window of Install in folder opens"),
+        BROWSE_FAILED("scripts.text.browse.failed", "The folders of %s could not be read: %s", "The folder window of Install in folder did not open"),
         INSTALLING("scripts.text.installing", "Installing on %s…", "While Install is at work"),
         NO_REASON("scripts.text.noReason", "no reason given", "A failure the SSH client gave no reason for"),
         FAILED_AT("scripts.text.failedAt", "%s: %s", "The script a send stopped at, and why"),
@@ -987,11 +990,16 @@ public class NSAppUtil {
         PROBE_NOT_VALID("scan.text.probe.notValid", "Probe '%s' is not valid: %s", "A selected probe that does not parse"),
         PROBE_SAVED("scan.text.probe.saved", "Saved probe \"%s\".", "A probe was saved"),
         PROBE_UPDATED("scan.text.probe.updated", "Updated probe \"%s\".", "A probe was changed"),
+        PROBES_SAVED("scan.text.probes.saved", "%d probes saved: %s.", "Several probes of one assistant reply were saved; the names follow, an updated one marked"),
+        PROBE_UPDATED_MARK("scan.text.probe.updatedMark", "%s (updated)", "In the list of saved probes: one that replaced a probe of the same name"),
+        PROBE_IN_REPLY("scan.text.probe.inReply", "Probe %d of %d: %s", "Which probe of a reply was refused, and why; nothing of the reply is saved"),
+        PROBE_SAME_NAME("scan.text.probe.sameName", "Two probes in this reply have the name \"%s\". Ask for a different name for each, for example %s-tcp and %s-udp. Nothing was saved.", "A reply with two probes of one name: the second would replace the first"),
+        PROBE_NONE("scan.text.probe.none", "No probe definition was found in this reply.", "A reply with code blocks, none of them a JSON object"),
         PROBE_NAME_QUOTED("scan.text.probe.nameQuoted", "%s \"%s\".", "A refusal followed by the name it is about"),
         DRAFT_EMPTY("scan.text.probe.draftEmpty", "Paste or type the JSON first.", "Check on an empty draft"),
         PROMPT_SERVICE("scan.text.prompt.service", "the service", "The assistant prompt with no service typed"),
         PROMPT_PORT("scan.text.prompt.port", " on port %s", "The assistant prompt with a port typed"),
-        PROMPT("scan.text.prompt", "Write a no-sneak probe for %s%s.\nReturn only one JSON object in a ```json fence, as section 13 of the attached probe definition says, with a one-line \"description\".", "The request sent to the assistant for a probe"),
+        PROMPT("scan.text.prompt", "Write a no-sneak probe for %s%s.\nReturn only one JSON object in a ```json fence, as section 13 of the attached probe definition says, with a one-line \"description\".\nIf the service runs over both TCP and UDP, return one JSON object for each, each in its own ```json fence and each with its own name (for example name-tcp and name-udp).", "The request sent to the assistant for a probe"),
         SCAN_DELETE_ONE("scan.text.scan.delete.one", "Delete the scan \"%s\"?", "Asked before one scan is deleted"),
         SCAN_DELETE_MANY("scan.text.scan.delete.many", "Delete the %d selected scans?", "Asked before several scans are deleted"),
         SCAN_DELETE_MANY_TITLE("scan.text.scan.delete.many.title", "Delete scans", "The title of the question for several scans"),
@@ -1158,6 +1166,58 @@ public class NSAppUtil {
         private final GetNameDescriptionDisplay gndd;
 
         StoreText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+    /** The Statistics window (Help menu, 2026-12-04): the words of what NoSneak adds to it (its two big figures, its list, the sessions table). Memory, processor, the Application and Background tasks lists are gui-audio's own (2026-12-05). The description says when. */
+    public enum Statistics implements GetNameDescriptionDisplay {
+        WINDOW("statistics.window", "Statistics", "What the application is using right now, on this machine. Read every second; nothing is stored or sent."),
+        TILE_SSH("statistics.tile.ssh", "SSH connections", "Sessions of the SSH client that are connected right now"),
+        TILE_SCAN("statistics.tile.scan", "Scan", "Whether a scan is running"),
+        SSH_OPEN("statistics.ssh.open", "%d open", "Under the SSH figure: sessions open, connected or not"),
+        SCAN_IDLE("statistics.scan.idle", "Idle", "No scan is running"),
+        SCAN_RUNNING("statistics.scan.running", "Running", "A scan is running"),
+        SCAN_NONE("statistics.scan.none", "no scan in flight", "Under the scan figure when idle"),
+        SCAN_RUNNING_NAMED("statistics.scan.running.named", "Running: %s", "The scan line of the NoSneak block while a scan runs"),
+        NOT_AVAILABLE("statistics.notAvailable", "Not available", "A figure this machine does not report"),
+        GROUP_NOSNEAK("statistics.group.nosneak", "NoSneak", "The application's own figures"),
+        SCAN("statistics.scan", "Scan", "The scan line of the NoSneak block"),
+        STORE_SIZE("statistics.store.size", "Store size on disk", "The size of the encrypted database file"),
+        SIGNED_IN("statistics.signedIn", "Signed in for", "Time since sign-in"),
+        NOT_SIGNED_IN("statistics.signedIn.none", "Not signed in", "Nobody is signed in"),
+        SPEECH("statistics.speech", "Speech model", "The dictation model and whether it is in memory"),
+        SPEECH_NONE("statistics.speech.none", "None set", "No speech model is chosen in Settings"),
+        SPEECH_LOADED("statistics.speech.loaded", "%s (loaded)", "The speech model is in memory"),
+        SPEECH_NOT_LOADED("statistics.speech.notLoaded", "%s (not loaded)", "The speech model is chosen but not in memory"),
+        SESSIONS_NONE("statistics.sessions.table.empty", "none", "No session is open: what the count beside the table's title reads"),
+        SESSIONS_TABLE("statistics.sessions.table", "Open SSH connections", "The sessions open in the SSH client; read-only"),
+        COL_SESSION("statistics.col.session", "Session", "Column"),
+        COL_HOST("statistics.col.host", "Host", "Column"),
+        COL_PORT("statistics.col.port", "Port", "Column"),
+        COL_USER("statistics.col.user", "User", "Column"),
+        COL_STATE("statistics.col.state", "State", "Column"),
+        CONNECTED("statistics.connected", "Connected", "A session with a live connection"),
+        DISCONNECTED("statistics.disconnected", "Disconnected", "A session whose connection is gone");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        Statistics(String name, String displayName, String description) {
             gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
         }
 
@@ -1756,7 +1816,8 @@ public class NSAppUtil {
         SIGNED_IN("statusBar.session.signedIn", "Signed in as", null),
         VENDORS("statusBar.vendors", "", "The Wireshark manufacturer list that names each host's vendor in scan reports. Settings > Sync refreshes it."),
         VENDORS_LOADING("statusBar.vendors.loading", "MAC vendors: loading…", null),
-        VENDORS_PREFIX("statusBar.vendors.prefix", "MAC vendors:", null);
+        VENDORS_PREFIX("statusBar.vendors.prefix", "MAC vendors:", null),
+        STATISTICS("statusBar.statistics", "Statistics", "Show the Statistics window, or bring it back to the front: memory, processor, the open SSH connections and the scan, right now");
 
         private final GetNameDescriptionDisplay gndd;
 
@@ -1793,6 +1854,8 @@ public class NSAppUtil {
         TOOLS_SSH("menu.tools.ssh", "SSH", "Open JSSH, the SSH client, with no host chosen: connect to any host from there"),
         ABOUT("menu.help.about", "About", "Name, version, Java, platform and the open vault"),
         HELP_ITEM("menu.help.help", "Help", "Every page, and what the tool will not do"),
+        STATISTICS("menu.help.statistics", "Statistics", "Memory, processor, background tasks, the open SSH connections and the scan, right now"),
+        STATISTICS_DIALOG("menu.statistics.dialog", "Statistics", null),
         ABOUT_DIALOG("menu.about.dialog", "About", null),
         HELP_DIALOG("menu.help.dialog", "Help", null),
         ABOUT_CARD("menu.about", "", null),

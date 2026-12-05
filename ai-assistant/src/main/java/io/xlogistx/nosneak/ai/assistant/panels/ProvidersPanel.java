@@ -72,7 +72,7 @@ public class ProvidersPanel extends JPanel {
     private final JComboBox<String> providerFormType = GUIUtil.applyProp(new JComboBox<>(PROVIDER_DISPLAY), AIAssistantUtil.ProviderForm.TYPE_FIELD);
     private final JTextField providerFormBaseURL = GUIUtil.applyProp(
             PanelBuilder.textField(AIAssistantUtil.ProviderForm.BASE_URL_FIELD.getDisplayName()), AIAssistantUtil.ProviderForm.BASE_URL_FIELD);
-    private final JComboBox<String> providerFormModel = GUIUtil.applyProp(new JComboBox<>(), AIAssistantUtil.ProviderForm.MODEL_FIELD);
+    private final JComboBox<String> providerFormModel = GUIUtil.applyProp(PanelSupport.modelBox(), AIAssistantUtil.ProviderForm.MODEL_FIELD);
     private final JLabel providerFormModelLabel = GUIUtil.applyProp(new JLabel(), AIAssistantUtil.ProviderForm.MODEL);
     private final JLabel providerFormKey = GUIUtil.applyProp(new JLabel(), AIAssistantUtil.ProviderForm.KEY_VALUE);
     private final JButton providerFormSave = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/save.svg", 16, Color.WHITE)), AIAssistantUtil.ProviderForm.SAVE));
@@ -355,7 +355,6 @@ public class ProvidersPanel extends JPanel {
     }
 
     public JPanel buildProviderForm() {
-        providerFormModel.setEditable(true);
         providerFormSave.addActionListener(_ -> onSaveProviderConfig());
         JButton cancel = GUIUtil.applyProp(new JButton(), AIAssistantUtil.ProviderForm.CANCEL);
         cancel.addActionListener(_ -> {

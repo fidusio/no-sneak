@@ -83,6 +83,13 @@ class PageHeadActionsTest {
                         assertTrue(so.width >= onEDT(() -> signOut.getPreferredSize().width), "Sign out is not shrunk: " + so + ", " + at);
                         assertTrue(so.x >= 0 && so.x + so.width <= width, "Sign out is inside the window: " + so + ", " + at);
                         assertTrue(so.x + so.width < 640, "Sign out is on the left: " + so + ", " + at);
+                        // the status bar (2026-12-04, "add a statistics button on the status bar"): whole, inside the window
+                        JButton statistics = find(shell, NSAppUtil.StatusBar.STATISTICS.getName());
+                        assertNotNull(statistics, "Statistics is on the status bar");
+                        assertEquals("Statistics", statistics.getText());
+                        Rectangle st = onEDT(() -> SwingUtilities.convertRectangle(statistics, new Rectangle(0, 0, statistics.getWidth(), statistics.getHeight()), shell));
+                        assertTrue(st.width >= onEDT(() -> statistics.getPreferredSize().width), "Statistics is not shrunk: " + st + ", " + at);
+                        assertTrue(st.x >= 0 && st.x + st.width <= width && st.y > 700, "Statistics is at the bottom, inside the window: " + st + ", " + at);
                         // the bars (2026-11-14, "do the same to chat window left align", then "do the same
                         // for skills and providers"): the first button follows the count, the last is whole
                         String[] bar = screen == NSAppUtil.Screen.CHAT ? new String[]{"chatHistory.count", "chatHistory.open", "chatHistory.delete"}
