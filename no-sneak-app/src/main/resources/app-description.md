@@ -206,7 +206,10 @@ option, filter segment and tab carries the same kind of tooltip.
   `speech-models` folder inside your store's directory; a downloaded one is used as soon as you pick it. Smaller models are faster,
   larger ones more accurate. **Choose file** uses a model file you already have. **Language** is English unless you pick Auto, which lets the engine detect
   the language and is meant for a multilingual model (shown on Windows only, like the microphone). *Sync* refreshes the MAC vendor list (the Wireshark manufacturer file,
-  downloaded once at the first sign-in; the status bar shows its state); *Backup* writes the
+  downloaded once at the first sign-in; the status bar shows its state); *Memory* has a
+  **Free memory** button that releases, now, the memory nothing uses any more (after a large
+  scan or a long chat) and says how much was in use before and after; nothing is closed or
+  lost; *Backup* writes the
   whole store to a zip archive and *Restore* reads one back — a backup carries your scan
   reports, which describe your network's layout, so keep it as safe as the store.
 - **Access Control** — subjects, permissions, roles and grants; shown to the super-admin only.
@@ -216,7 +219,7 @@ option, filter segment and tab carries the same kind of tooltip.
 **Help → Statistics**, or the **Statistics** button at the right end of the status bar, opens
 a window of its own. Click the application and the window goes behind it; press the button
 again and it comes back to the front. It shows what the
-program is using right now and reads it again every second: the memory in use against the most
+program is using right now and reads it again every second, or every 3, 5 or 10 seconds (the **Refresh every** box beside the title; your choice is remembered): the memory in use against the most
 it may take, the share of the processor, the threads and the background tasks, whether a scan
 is running and its name, the size of your store on disk, how long you have been signed in,
 the speech model and whether it is loaded, and the SSH connections open in the SSH client

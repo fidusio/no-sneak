@@ -103,7 +103,8 @@ detail lives in the module `CLAUDE.md` files, named below.*
      to the usual confirmation and the file lands there under its own name; Cancel does nothing.
      Tested with a fake controller and JSSH's own live test only, never in the running app.
    - (2026-12-04, Statistics) *Help → Statistics* and the status bar's *Statistics* button open
-     the window in the house look, the figures move every second, a click on NoSneak puts the
+     the window in the house look, the figures move every second (pick 5 seconds in *Refresh
+     every* and they move every 5; the pick is still there after a restart), a click on NoSneak puts the
      window behind and the button brings it back, sign out hides it. The panel was rendered
      headless in both themes; the window itself was never opened (a frame cannot be built headless).
      Since 2026-12-05 the panel is gui-audio's generic `StatisticsPanel`: same check, after a
@@ -118,6 +119,8 @@ detail lives in the module `CLAUDE.md` files, named below.*
    - (2026-12-05, searchable Model boxes) Chat › Edit on a chat, and New chat: type `mini` in
      the Model box and the drop-down narrows as in the conversation; the same in Providers ›
      Edit › Default model.
+   - (2026-12-05, Settings › Memory) press *Free memory* after a large scan: the line under it
+     says what was freed, and the Statistics window's memory figure drops with it.
 2. **Run-through on a display** of the pages not yet tried since the redesign: a stored report
    opened from history, API keys, Providers, a chat with chips, a capture, Profile, Settings
    (Backup and Restore), Access control. Since 2026-10-27 that includes what was re-laid out or

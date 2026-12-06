@@ -19,6 +19,8 @@ import java.util.prefs.Preferences;
  *   <li>{@link #aiTimeoutSeconds()} — the assistant's reply timeout (2026-10-31), set on the
  *       Settings page; per installation, like the rest, because a timeout is about this
  *       machine's connection rather than an account.</li>
+ *   <li>{@link #statisticsRefreshSeconds()} — how often the Statistics window reads its figures
+ *       (2026-12-05), picked in that window.</li>
  *   <li>{@link #theme()} — the look (2026-11-02, the Settings page's Appearance block): Light,
  *       or Dark, installed before the unlock screen and switched live.</li>
  *   <li>{@link #uiFontSize()} — the control text size in points (same day), applied before the
@@ -34,6 +36,7 @@ public final class AppPrefs {
     private static final Preferences PREFS = Preferences.userNodeForPackage(AppPrefs.class);
     static final String STORE_LOCATION = "store.location";
     static final String FILE_DIRECTORY = "file.directory";
+    private static final String STATISTICS_REFRESH = "statisticsRefreshSeconds";
     static final String AI_TIMEOUT = "ai.timeout.seconds";
     static final String THEME = "ui.theme";
     static final String UI_FONT_SIZE = "ui.font.size";
@@ -67,6 +70,16 @@ public final class AppPrefs {
         if (chosen == null) return;
         File dir = chosen.isDirectory() ? chosen : chosen.getAbsoluteFile().getParentFile();
         if (dir != null) put(FILE_DIRECTORY, dir.getAbsolutePath());
+    }
+
+    /** Seconds between two readings of the Statistics window (2026-12-05); 1 when nothing is stored. */
+    public static int statisticsRefreshSeconds() {
+        return Math.max(1, Math.min(60, PREFS.getInt(STATISTICS_REFRESH, 1)));
+    }
+
+    /** Records the Statistics window's refresh rate, in seconds. */
+    public static void statisticsRefreshSeconds(int seconds) {
+        PREFS.putInt(STATISTICS_REFRESH, Math.max(1, Math.min(60, seconds)));
     }
 
     /** Seconds the assistant waits for a provider's reply; the default when nothing is stored, always within the bounds. */

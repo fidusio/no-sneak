@@ -174,7 +174,8 @@ created it** — scan reports, probes, chats, captures, keys. The one setting ou
 the store is `ui.utility.AppPrefs` (`java.util.prefs` of the OS user, 2026-10-22): the directory
 of the last successful open or create, the last backup/restore directory and, since 2026-10-31,
 the assistant's reply timeout in seconds (`aiTimeoutSeconds`, clamped to 10–600, default 40).
-Directories, that number, and since 2026-11-02 the theme name and the control text size
+Directories, that number, since 2026-12-05 the Statistics window's refresh rate in seconds
+(`statisticsRefreshSeconds`), and since 2026-11-02 the theme name and the control text size
 (`theme`, `uiFontSize`; the Settings page's Appearance block); the vault password is never written there. Logout must leave nothing of the
 previous subject on screen or in a panel field; `ScanPanel.resetPanel()` runs on *every* auth
 change for exactly this reason (the gap `PENDING-ISSUES.md` finding 1 described, closed
@@ -213,7 +214,7 @@ io.xlogistx.nosneak.app
         ├── AppContext.java        ← per-app service locator (Session + Navigator + the theme switcher the frame registers, 2026-11-02)
         ├── Session.java           ← auth (unbound Shiro subject) + identifiers + credentials + profile + addresses + the subject view of the store + the app-wide MAC vendor record (loadMacVendors / syncMacVendors, system context) + the one-time copy of the bundled probes at a first login (seedBundledProbes, 2026-11-02)
         ├── Navigator.java         ← top-level screen switching over a CardLayout
-        └── AppPrefs.java          ← java.util.prefs of the OS user: last store location + last chooser directory (2026-10-22) + the assistant's reply timeout (2026-10-31) + the theme and the text size (2026-11-02)
+        └── AppPrefs.java          ← java.util.prefs of the OS user: last store location + last chooser directory (2026-10-22) + the assistant's reply timeout (2026-10-31) + the theme and the text size (2026-11-02) + the Statistics window's refresh rate (2026-12-05)
 
 (The `CardStack` / `PanelBuilder` / `ListSection` / `BackgroundTask` helpers live in the shared
 `io.xlogistx.gui` toolkit — `xlogistx-gui-audio` — not in this module.)
@@ -421,6 +422,21 @@ shows the same text) is re-read off the EDT each time the page is shown (`show(S
 while the table is not filled yet. The note names where the vendor shows up (Hosts tab columns,
 Network adapter block) and points at the status bar.
 Other reference data this installation keeps belongs in further blocks on this page.
+
+The **Memory** block (2026-12-05; the maintainer: "add a section to do memory clear, like
+when you invoke the garbage collector … if you click on the button, you do it manually") sits
+between Assistant and Backup, so the page has six blocks now: a note, the button **Free
+memory** and a status line. A press reads the memory in use, runs the collection on a
+`SwingWorker` (the button is disabled meanwhile, the line reads *Freeing memory…*), reads again
+and says *Freed 40.0 MB: 210.0 MB in use before, 170.0 MB now.* or *Nothing to free: 170.0 MB
+in use.* (`SubjectPanel.memoryResult`; a figure that grew meanwhile is never reported as
+freed). Nothing of the application is closed or reset. **Both calls are zoxweb-core's
+`RuntimeUtil`** (the maintainer: "runtime class has that feature … just reuse the code"):
+`invokeGC()` for the collection and `vmSnapshot().getUsedMemory()` for the reading, handed to
+the static factory `memoryBlock(LongSupplier used, Runnable collect)` so
+`SettingsMemoryBlockTest` (1; paints `settings-memory.png` with `-Drender.dir`) answers with its
+own. Texts: `SettingsPage.MEMORY_*`, `AccountText.MEMORY_*`. The JVM decides what a collection
+really frees; the button was not pressed in the running app.
 
 The **Appearance** block (2026-11-02, `PLAN-appearance.md`; the maintainer: "we add 2 things in
 settings, app level font size and gui themes") is two rows under a note. **Theme** — a
@@ -1471,13 +1487,17 @@ words left `NSAppUtil` with it: `TILE_MEMORY`, `TILE_PROCESSOR`, `MEMORY_OF`,
 `MEMORY_NO_LIMIT`, `CORES`, `CORES_IN_USE`, `GROUP_APPLICATION`, `GROUP_TASKS`,
 `SESSIONS_TITLE` and `SESSIONS_COUNT` are gone, and `SESSIONS_NONE` is named
 `statistics.sessions.table.empty`. On screen the NoSneak list now comes after Application and
-Background tasks (it was first). Install gui-audio from io-xlogistx first. The bullets below
+Background tasks (it was first). **The refresh rate** is picked in the window (the panel's
+*Refresh every* box: 1, 3, 5 or 10 seconds) and kept for this installation in
+`AppPrefs.statisticsRefreshSeconds` (`MenuBarFactory.showStatistics` builds the panel with the
+stored rate and stores every pick through `setOnRefreshChange`). Install gui-audio from io-xlogistx first. The bullets below
 are the first day's account: where they describe the model building the memory, processor,
 application or task figures, read gui-audio's panel.
 
 2026-12-04 (the maintainer: "added SSH statistics on SSH client. I want to do the same thing
 under no sneak"; then "theme of no sneak, not the one SSH. It's very bland"). A modeless,
-read-only window in the house look, read again every second while it shows (a Swing timer
+read-only window in the house look, read again every second while it shows (every 1, 3, 5
+or 10 seconds since 2026-12-05, the reader's pick, kept in `AppPrefs`; a Swing timer
 that skips a hidden window). Nothing is stored or sent.
 
 - **One snapshot, from JSSH.** `SSHClientController.statistics()` (jssh 1.3.10) returns

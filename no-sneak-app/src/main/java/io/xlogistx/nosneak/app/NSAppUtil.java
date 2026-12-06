@@ -879,6 +879,10 @@ public class NSAppUtil {
 
     /** What the Profile, API Keys and Settings pages say (2026-12-04): questions, refusals, results and status lines. The description says when. */
     public enum AccountText implements GetNameDescriptionDisplay {
+        MEMORY_IN_USE("account.text.memory.inUse", "In use now: %s", "The memory the application holds, before Free memory was pressed"),
+        MEMORY_FREEING("account.text.memory.freeing", "Freeing memory…", "Free memory is running"),
+        MEMORY_FREED("account.text.memory.freed", "Freed %s: %s in use before, %s now.", "Free memory released something"),
+        MEMORY_NOTHING("account.text.memory.nothing", "Nothing to free: %s in use.", "Free memory found nothing to release"),
         SYNC_FAILED("account.text.sync.failed", "Could not download the vendor list from wireshark.org: %s", "The MAC vendor sync failed"),
         SYNC_NONE("account.text.sync.none", "No stored list yet — it is downloaded at sign-in, or sync now.", "No MAC vendor list is stored"),
         SYNC_STORED("account.text.sync.stored", "%s vendors loaded · stored %s", "The stored MAC vendor list"),
@@ -1187,7 +1191,7 @@ public class NSAppUtil {
 
     /** The Statistics window (Help menu, 2026-12-04): the words of what NoSneak adds to it (its two big figures, its list, the sessions table). Memory, processor, the Application and Background tasks lists are gui-audio's own (2026-12-05). The description says when. */
     public enum Statistics implements GetNameDescriptionDisplay {
-        WINDOW("statistics.window", "Statistics", "What the application is using right now, on this machine. Read every second; nothing is stored or sent."),
+        WINDOW("statistics.window", "Statistics", "What the application is using right now, on this machine. Nothing is stored or sent."),
         TILE_SSH("statistics.tile.ssh", "SSH connections", "Sessions of the SSH client that are connected right now"),
         TILE_SCAN("statistics.tile.scan", "Scan", "Whether a scan is running"),
         SSH_OPEN("statistics.ssh.open", "%d open", "Under the SSH figure: sessions open, connected or not"),
@@ -2246,6 +2250,14 @@ public class NSAppUtil {
         SYNC_STATUS("settings.sync.status", "", null),
         SYNC_DOWNLOADING("settings.sync.status.downloading", "Downloading the vendor list…", null),
         SYNC_LOADING("settings.sync.status.loading", "Loading the vendor list…", null),
+        MEMORY_TITLE("settings.memory", "Memory", null),
+        MEMORY_NOTE("settings.memory.note", """
+                Java frees memory it no longer needs by itself, when it decides to. Free memory \
+                asks it to do that now, for example after a large scan or a long chat. Nothing is \
+                closed and nothing is lost: only memory that nothing uses any more is released. \
+                The line below says how much was in use before and after.""", null),
+        MEMORY_FREE("settings.memory.free", "Free memory", "Ask Java to release the memory nothing uses any more, now"),
+        MEMORY_STATUS("settings.memory.status", "", null),
         ASSISTANT_TITLE("settings.assistant", "Assistant", null),
         ASSISTANT_NOTE("settings.assistant.note", """
                 Reply timeout — how long a request to an AI provider may wait for its answer before \

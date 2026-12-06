@@ -11,6 +11,8 @@ import io.xlogistx.nosneak.ai.assistant.SpeechInput;
 import io.xlogistx.nosneak.app.NoSneakMain;
 import io.xlogistx.nosneak.app.ui.utility.*;
 import net.miginfocom.swing.MigLayout;
+import org.zoxweb.server.util.AppStatistics;
+import org.zoxweb.server.util.RuntimeUtil;
 import org.zoxweb.shared.security.AccessSecurityException;
 import org.zoxweb.shared.crypto.CIPassword;
 import org.zoxweb.shared.data.DataConst;
@@ -246,6 +248,9 @@ public class SubjectPanel extends JPanel {
         area.add(new JSeparator(), rule);
         area.add(buildAssistant());
         area.add(new JSeparator(), rule);
+        // both from zoxweb-core's RuntimeUtil (the maintainer: "runtime class has that feature … just reuse the code")
+        area.add(memoryBlock(() -> RuntimeUtil.vmSnapshot().getUsedMemory(), RuntimeUtil::invokeGC));
+        area.add(new JSeparator(), rule);
         area.add(buildDBBackup());
         area.add(new JSeparator(), rule);
         area.add(buildDBRestore());
@@ -253,6 +258,62 @@ public class SubjectPanel extends JPanel {
         JPanel anchor = new JPanel(new BorderLayout());
         anchor.add(area, BorderLayout.NORTH);
         return anchor;
+    }
+
+    /**
+     * The Memory section (2026-12-05; the maintainer: "add a section to do memory clear, like
+     * when you invoke the garbage collector … if you click on the button, you do it manually"):
+     * one button that asks Java to collect now, off the event thread, and a status line with
+     * the memory in use before and after. Nothing of the application is closed or reset. The
+     * page hands in zoxweb-core's own: {@code RuntimeUtil.invokeGC()} for the collection and
+     * {@code RuntimeUtil.vmSnapshot().getUsedMemory()} for the reading.
+     *
+     * @param used    the memory in use, in bytes, read before and after
+     * @param collect what the button runs; a parameter so a test can answer
+     */
+    static JPanel memoryBlock(java.util.function.LongSupplier used, Runnable collect) {
+        JPanel panel = new JPanel(new MigLayout("wrap 1, insets 12, gapy 6", "[grow,fill]"));
+        panel.setName(NSAppUtil.SettingsPage.MEMORY_TITLE.getName());
+        panel.add(title(NSAppUtil.SettingsPage.MEMORY_TITLE));
+        panel.add(blockNote(NSAppUtil.SettingsPage.MEMORY_NOTE), "growx 0");
+        JButton free = GUIUtil.applyProp(new JButton(), NSAppUtil.SettingsPage.MEMORY_FREE);
+        JLabel status = blockStatus(NSAppUtil.SettingsPage.MEMORY_STATUS);
+        status.setText(NSAppUtil.text(AccountText.MEMORY_IN_USE, AppStatistics.formatBytes(used.getAsLong())));
+        free.addActionListener(_ -> {
+            long before = used.getAsLong();
+            free.setEnabled(false);
+            status.setText(AccountText.MEMORY_FREEING.getDisplayName());
+            new SwingWorker<Long, Void>() {
+                @Override
+                protected Long doInBackground() {
+                    collect.run();
+                    return used.getAsLong();
+                }
+
+                @Override
+                protected void done() {
+                    free.setEnabled(true);
+                    long after;
+                    try {
+                        after = get();
+                    } catch (Exception e) {
+                        after = used.getAsLong();
+                    }
+                    status.setText(memoryResult(before, after));
+                }
+            }.execute();
+        });
+        panel.add(free, "growx 0");
+        panel.add(status);
+        return panel;
+    }
+
+    /** What the Memory section says after a collection: what was freed, or that nothing was. */
+    static String memoryResult(long before, long after) {
+        long freed = before - after;
+        return freed > 0
+                ? NSAppUtil.text(AccountText.MEMORY_FREED, AppStatistics.formatBytes(freed), AppStatistics.formatBytes(before), AppStatistics.formatBytes(after))
+                : NSAppUtil.text(AccountText.MEMORY_NOTHING, AppStatistics.formatBytes(after));
     }
 
     /**

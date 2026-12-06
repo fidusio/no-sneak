@@ -57,8 +57,9 @@ has chosen to use.
 >   Chat header and the History create/edit forms. Provider combos carry the provider **id**, not
 >   the label — two providers can share a name — and render through `providerRenderer()`;
 >   `selectProvider` resolves a legacy provider *name* on an older chat back to an id.
->   `fillModels` filters the catalog through **`ModelFilter`** (root package, Swing-free), which
->   is where the old `PanelSupport.isChatModel` marker list moved.
+>   `fillModels` fills a box with the provider's whole catalog; what shows is the box's
+>   **`ModelFilter`** (root package, Swing-free), which is where the old
+>   `PanelSupport.isChatModel` marker list moved.
 > - **Model ids are stored and sent as bare names (2026-09-22).** Gemini's OpenAI-compatible
 >   `/models` listing returns `models/gemini-2.0-flash` while its chat calls take
 >   `gemini-2.0-flash`, so a catalog entry picked in any combo went to the wire with the prefix
@@ -85,12 +86,12 @@ has chosen to use.
 >   gone once an item is picked, Escape is pressed or the list is refilled, so there is nothing on
 >   `AssistantContext` any more (`getModelFilter` / `setModelFilter` and the `"modelFilter"`
 >   event were removed the same day). The combo holds **every** discovered model
->   (`fillModels(ctx, box, ref, m -> true)`, `ChatPanel.ALL_MODELS`) and the matcher decides what
+>   (the three-arg `fillModels(ctx, box, ref)`) and the matcher decides what
 >   shows; `setFreeText(true)` keeps a typed name the list does not offer, so a bound chat never
->   has its model silently rewritten. The three-arg `fillModels(ctx, box, ref)` is the chat
->   models only (`ModelFilter.isChatModel`) and is what the History forms' and the Providers
->   form's plain editable combos use. Before this the filter was a separate `Filter models`
->   search field beside a plain combo, session-scoped on the context.
+>   has its model silently rewritten. Since 2026-12-05 the box is built by
+>   `PanelSupport.modelBox()` and the forms' boxes are the same one (next bullet). Before
+>   2026-10-28 the filter was a separate `Filter models` search field beside a plain combo,
+>   session-scoped on the context.
 > - **Every model box is that same searchable box (2026-12-05).** The maintainer, on the Edit
 >   chat form: "the model is not searchable … it should be standardized. I don't know why
 >   every time I have to find something here and there". `PanelSupport.modelBox()` is the one
@@ -99,9 +100,8 @@ has chosen to use.
 >   (`ChatHistoryPanel`) and the provider form's **Default model** (`ProvidersPanel`) all
 >   build theirs there; the three form boxes were plain editable combos before. The three-arg
 >   `PanelSupport.fillModels` now puts **every** discovered model in the box, since the
->   matcher decides what shows (blank = the chat models, `*` = everything); this supersedes
->   the sentence above that says the forms use plain combos, and `ChatPanel.ALL_MODELS` /
->   `modelMatcher` are gone. Each of the three fields has a tooltip ending in
+>   matcher decides what shows (blank = the chat models, `*` = everything);
+>   `ChatPanel.ALL_MODELS` and `modelMatcher` are gone. Each of the three fields has a tooltip ending in
 >   `AIAssistantUtil.MODEL_SEARCH_HINT`. A new model box must come from `modelBox()`.
 >   `ChatPanelProviderSwitchTest.theEditAndNewChatFormsSearchTheModelsLikeTheConversation`;
 >   the provider form's box was not driven by a test, and none was tried in the running app.
@@ -715,7 +715,7 @@ split out of `AssistantPanel`, which is now just wiring:
 | `panels/CaptureTableModel` | The Captures table's rows (thumbnail, name, area, size, bytes, taken); pure, `CaptureModelsTest` |
 | `panels/CaptureSupport` | Capture helpers: select/shootAndSave (both hide the window only when `hideWindowOnCapture` is set), png encode + jpeg thumbnail, icon scaling, sublabel/byte/time formatting |
 | `panels/RegionOverlay` | Blocking multi-monitor drag-select overlay; `select()` must run off the EDT |
-| `panels/PanelSupport` | Shared row/format helpers (`timestamp`, `deleteConfirm`, provider combos, `showErrorDialog`; the error dialog's trace area uses `UITokens.mono`, 2026-11-02, so it follows the app's text size) |
+| `panels/PanelSupport` | Shared row/format helpers (`timestamp`, `deleteConfirm`, provider combos, `modelBox()` — the one searchable model box, 2026-12-05 —, `showErrorDialog`; the error dialog's trace area uses `UITokens.mono`, 2026-11-02, so it follows the app's text size) |
 
 `MarkDownViewerPanel` used to live here and is **gone** — markdown rendering is
 `io.xlogistx.gui.MDViewerPanel` from `xlogistx-gui-audio`, which is also where commonmark now

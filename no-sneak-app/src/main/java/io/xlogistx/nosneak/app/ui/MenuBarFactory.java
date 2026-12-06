@@ -189,8 +189,14 @@ public class MenuBarFactory {
      * application or minimized. It reads only while it shows.
      */
     public void showStatistics() {
-        if (statistics == null) statistics = statisticsWindow(new io.xlogistx.gui.StatisticsPanel(NSAppUtil.Statistics.WINDOW,
-                () -> StatisticsModel.add(statisticsSource.get(), ownStatistics()), NSAppUtil.Statistics.values()));
+        if (statistics == null) {
+            // the refresh rate picked in the window is kept for this installation
+            io.xlogistx.gui.StatisticsPanel panel = new io.xlogistx.gui.StatisticsPanel(NSAppUtil.Statistics.WINDOW,
+                    () -> StatisticsModel.add(statisticsSource.get(), ownStatistics()),
+                    AppPrefs.statisticsRefreshSeconds() * 1000, NSAppUtil.Statistics.values());
+            panel.setOnRefreshChange(ms -> AppPrefs.statisticsRefreshSeconds(ms / 1000));
+            statistics = statisticsWindow(panel);
+        }
         if ((statistics.getExtendedState() & Frame.ICONIFIED) != 0) statistics.setExtendedState(statistics.getExtendedState() & ~Frame.ICONIFIED);
         statistics.setVisible(true);
         statistics.toFront();

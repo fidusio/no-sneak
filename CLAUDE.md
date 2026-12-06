@@ -386,7 +386,8 @@
 > closed one included.
 > **2026-12-04, uncommitted — Statistics** (the maintainer: "added SSH statistics on SSH
 > client. I want to do the same thing under no sneak"): **Help → Statistics** opens a
-> read-only window in the house look, read every second: memory, processor, threads and
+> read-only window in the house look, read every second (or every 3, 5 or 10, since
+> 2026-12-05): memory, processor, threads and
 > background tasks (zoxweb-core's `AppStatistics` through JSSH's `controller.statistics()`),
 > the open SSH connections, and four figures of the app's own (the scan in flight, the store's
 > size on disk, the time signed in, the speech model). A **Statistics** button on the status
@@ -398,7 +399,13 @@
 > processor, the Application and Background tasks lists); an application adds its own to the
 > snapshot's properties (a `NamedValue<String>` = a big figure, a labelled nested map = a
 > list, an `NVGenericMapList` = the table). NoSneak adds its two figures, its list and the
-> sessions table (`StatisticsModel.add`); JSSH's own window uses the same panel. Install gui-audio from io-xlogistx first.
+> sessions table (`StatisticsModel.add`); JSSH's own window uses the same panel. The window has
+> a *Refresh every* box (1, 3, 5 or 10 seconds); NoSneak remembers the pick in `AppPrefs`. Install gui-audio from io-xlogistx first.
+> **2026-12-05, uncommitted — Settings → Memory** (the maintainer: "add a section to do memory
+> clear, like when you invoke the garbage collector … you do it manually"): a **Free memory**
+> button on the Settings page runs zoxweb-core's `RuntimeUtil.invokeGC()` off the event thread
+> and says how much was in use before and after (`no-sneak-app/CLAUDE.md` → *SubjectPanel* →
+> the Memory block).
 > **2026-12-05, uncommitted — every Model box is searchable** (the maintainer, on the Edit chat
 > form: "the model is not searchable … it should be standardized"): the Edit chat and New chat
 > forms and the provider form's Default model use the same type-to-narrow box as the
