@@ -476,6 +476,35 @@
 > `StatisticsPanel` itself ("move it to gui-audio as permanent add-on"), so every application
 > that shows the panel has it, JSSH's own window included once JSSH is rebuilt: install
 > gui-audio from io-xlogistx first (`no-sneak-app/CLAUDE.md` → *StatisticsPanel*).
+> **2026-12-07, uncommitted, in gui-audio — opening a chat no longer costs gigabytes** (the
+> maintainer: "whenever I click on chat that's already existing, the memory of the application
+> jumped … from 158 or 160 megabyte to 5 gigabyte", then the process ended with *insufficient
+> memory*): a chat's attached scan report is drawn as one code block, and Java's HTML component
+> allocates with the square of a code block's lines (300 KB about 4 GB, 1 MB about 33 GB,
+> nearly all garbage). gui-audio's `MDViewerPanel` now draws a large code block as consecutive
+> pieces of 100 lines; it looks the same and copies the same, and Save as probe, Copy and
+> Auto-copy code read the stored reply, not the screen. Install gui-audio from io-xlogistx
+> first (`ai-assistant/CLAUDE.md` → rough edges; `io-xlogistx/gui-audio/CLAUDE.md` →
+> *MDViewerPanel*). A JVM crash file (`hs_err_pid*.log`) records the command line, passwords
+> included: never commit one.
+> **2026-12-07, uncommitted, in io-xlogistx — a bundled `rdp` probe, so 19 bundled probes**
+> (the maintainer wrote it with the assistant, then: "add it to the bundled probes"): Remote
+> Desktop on 3389, one connection request, the server's chosen security read, TLS in place when
+> it chose TLS or CredSSP; no login. It records the TLS version and cipher only (no certificate
+> facts for RDP yet). **A subject who signed in before gets it through *Restore bundled
+> probes***; a new subject gets it at first login. Notes above that say "18 bundled" predate
+> it. Install `xlogistx-scan` from io-xlogistx first (`io-xlogistx/xlogistx-scan/CLAUDE.md` →
+> *The bundled `rdp` probe*). Not run against a live RDP server.
+> **Same day, a bundled `telnet` probe, so 20** ("add the telnet probe to the bundled
+> probes"): ports 23 and 2323; it sends nothing and recognises the server by its option
+> negotiation or its login prompt; the open service is the finding (passwords travel
+> unencrypted). The same Restore rule applies. Not run against a live Telnet server.
+> **Same day, a bundled `ldaps` probe, so 21** ("add the ldaps probe to the bundled probes"):
+> ports 636 and 3269 only; the full TLS assessment of `https-scan` (certificate, revocation,
+> versions, ciphers, groups, grade), then one anonymous RootDSE search to confirm the service is
+> LDAP; no bind, nothing read from the directory. Not run against a live directory server.
+> With every probe selected and no port typed, a scan now also covers 23, 2323, 636, 3269 and
+> 3389.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

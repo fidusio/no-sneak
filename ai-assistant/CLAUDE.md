@@ -648,6 +648,14 @@ has chosen to use.
 >   block), but reads `0` for any provider that omits one.
 > - **The transcript re-renders in full on every `currentChat` change** (`refreshPrompt` clears
 >   and rebuilds every bubble). Fine at current lengths; it is an `MDViewerPanel` per message.
+>   **It was not fine with a large attachment (2026-12-07):** the maintainer saw the memory
+>   go from 160 MB to 5 GB on opening a chat, and the process ended once. A text source is
+>   drawn in full (`sourceView`), a JSON report as one fenced block, and Swing's HTML reader
+>   allocates with the square of the lines in one code block. Fixed in gui-audio's
+>   `MDViewerPanel` (a large block is drawn as consecutive pieces, nothing visible changes;
+>   `gui-audio/CLAUDE.md`). Save as probe / script / skill, Copy, Auto-copy code and the PDF
+>   all work from the reply's stored text, never from what is drawn, so they are unaffected.
+>   Still true: a source of several MB costs gigabytes to draw (linearly now), on every open.
 > - **`addMessage` always scrolls to the bottom** (`v.setValue(v.getMaximum())`). When a reply is
 >   taller than the viewport — routine once a scan report is attached — that lands past the end of
 >   the answer with the request scrolled off the top. Scrolling to the *top* of the new bubble
