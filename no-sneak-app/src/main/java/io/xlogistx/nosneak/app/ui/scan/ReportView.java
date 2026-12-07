@@ -225,7 +225,15 @@ public final class ReportView {
         NVGenericMap probe = map(p, "probe");
         String letter = null, trust = null;
         List<String> advisories = List.of();
-        String grade = str(p, "grade");
+        // The grade as fields (engine of 2026-12-07 on): letter, trust-verdict, advisories as a list.
+        // A report saved before that carries it as one line of text, read by the pattern below.
+        NVGenericMap gradeMap = map(p, "grade");
+        String grade = gradeMap != null ? null : str(p, "grade");
+        if (gradeMap != null) {
+            letter = str(gradeMap, "letter");
+            trust = str(gradeMap, "trust-verdict");
+            advisories = strings(gradeMap, "advisories");
+        }
         if (grade != null) {
             Matcher mm = GRADE.matcher(grade.trim());
             if (mm.matches()) {

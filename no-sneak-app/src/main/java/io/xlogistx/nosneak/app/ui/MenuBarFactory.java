@@ -205,15 +205,23 @@ public class MenuBarFactory {
     public void showStatistics() {
         if (statistics == null) {
             // the refresh rate picked in the window is kept for this installation
-            io.xlogistx.gui.StatisticsPanel panel = new io.xlogistx.gui.StatisticsPanel(NSAppUtil.Statistics.WINDOW,
-                    () -> StatisticsModel.add(statisticsSource.get(), ownStatistics()),
-                    AppPrefs.statisticsRefreshSeconds() * 1000, NSAppUtil.Statistics.values());
+            io.xlogistx.gui.StatisticsPanel panel = statisticsPanel(AppPrefs.statisticsRefreshSeconds() * 1000);
             panel.setOnRefreshChange(ms -> AppPrefs.statisticsRefreshSeconds(ms / 1000));
             statistics = statisticsWindow(panel);
         }
         if ((statistics.getExtendedState() & Frame.ICONIFIED) != 0) statistics.setExtendedState(statistics.getExtendedState() & ~Frame.ICONIFIED);
         statistics.setVisible(true);
         statistics.toFront();
+    }
+
+    /**
+     * The Statistics page: gui-audio's panel over {@link StatisticsModel}. Its Free memory
+     * button is the panel's own (2026-12-07), the same on every application's page.
+     */
+    io.xlogistx.gui.StatisticsPanel statisticsPanel(int refreshMs) {
+        return new io.xlogistx.gui.StatisticsPanel(NSAppUtil.Statistics.WINDOW,
+                () -> StatisticsModel.add(statisticsSource.get(), ownStatistics()),
+                refreshMs, NSAppUtil.Statistics.values());
     }
 
     /** The Statistics window around {@code content}: no owner, so it is not kept above the application; closing hides it. */

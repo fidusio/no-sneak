@@ -1000,7 +1000,10 @@ button still navigates here) nor a stored report open on its card — then
   *Classical* / *Not ready* from `pqc`, coloured by tone; selecting a row fills the detail pane:
   ports with version · probe, the worst TLS port's protocol / key exchange / cipher / certificate /
   chain / groups offered, and the verdict in words from the PQC status, the trust verdict and the
-  engine's advisories), **Services** (every open port flat) and **Raw JSON** — the three are the
+  engine's advisories — since 2026-12-07 the port's `grade` is an object (`letter`,
+  `trust-verdict`, `advisories` as a list) and `ReportView.port` reads that, falling back to the
+  one-line text of a report saved earlier; `ReportViewTest.theGradeIsReadAsFieldsAndAsTheOlderOneLine`
+  and `readsTheGradeTheEngineRendersForATlsPort`), **Services** (every open port flat) and **Raw JSON** — the three are the
   enum `NSAppUtil.ScanResultTab` (2026-10-27, in `NSAppUtil` since 2026-11-01): title and tooltip through a `ComponentRef` per tab,
   `tab(Tab)` hands the content back. Nothing here grades:
   `grade.Grade` in the core wrote the letter per port; the view only picks the worst per host.
@@ -1532,7 +1535,19 @@ words left `NSAppUtil` with it: `TILE_MEMORY`, `TILE_PROCESSOR`, `MEMORY_OF`,
 Background tasks (it was first). **The refresh rate** is picked in the window (the panel's
 *Refresh every* box: 1, 3, 5 or 10 seconds) and kept for this installation in
 `AppPrefs.statisticsRefreshSeconds` (`MenuBarFactory.showStatistics` builds the panel with the
-stored rate and stores every pick through `setOnRefreshChange`). Install gui-audio from io-xlogistx first. The bullets below
+stored rate and stores every pick through `setOnRefreshChange`). **A Free memory button is on
+the title's line since 2026-12-07** (the maintainer: "add a free memory button inside the
+statistic panel. So it has two ways to do it. You can do it from setting and inside the
+statistics panel as well"; then, the same day, "move it to gui-audio as permanent add-on"):
+the button and its outcome line are **gui-audio's own**, part of `StatisticsPanel` on every
+application's page (`gui-audio/CLAUDE.md` → *StatisticsPanel*), so this module adds nothing
+for it: no `NSAppUtil` constant, and the Settings block keeps its own code and texts
+(`SubjectPanel.memoryBlock`). Both run zoxweb-core's `RuntimeUtil.invokeGC()` and say the same
+sentence. `MenuBarFactory.statisticsPanel(refreshMs)` builds the panel;
+`StatisticsPanelTest.freeMemoryRunsTheCollectionSaysWhatWasFreedAndReadsTheFiguresAgain`
+presses the button on NoSneak's page with `setMemoryActions` answering (renders
+`statistics-free-memory-*.png`). Not pressed in the running app.
+Install gui-audio from io-xlogistx first. The bullets below
 are the first day's account: where they describe the model building the memory, processor,
 application or task figures, read gui-audio's panel.
 

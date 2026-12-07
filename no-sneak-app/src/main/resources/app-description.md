@@ -229,8 +229,10 @@ program is using right now and reads it again every second, or every 3, 5 or 10 
 it may take, the share of the processor, the threads and the background tasks, whether a scan
 is running and its name, the size of your store on disk, how long you have been signed in,
 the speech model and whether it is loaded, and the SSH connections open in the SSH client
-(session, host, port, user, connected or not). It is read-only; nothing in it is stored or
-sent, and it closes when you sign out.
+(session, host, port, user, connected or not). A **Free memory** button beside the refresh
+box does what the one under *Settings → Memory* does: it releases the memory nothing uses any
+more, says how much was in use before and after, and the figures are read again at once. The
+rest is read-only; nothing in it is stored or sent, and it closes when you sign out.
 
 ## What it will and won't do
 

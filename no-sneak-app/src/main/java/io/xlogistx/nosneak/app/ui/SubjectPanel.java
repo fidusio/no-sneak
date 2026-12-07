@@ -295,13 +295,13 @@ public class SubjectPanel extends JPanel {
                 @Override
                 protected void done() {
                     free.setEnabled(true);
-                    long after;
+                    long now;
                     try {
-                        after = get();
+                        now = get();
                     } catch (Exception e) {
-                        after = used.getAsLong();
+                        now = used.getAsLong();
                     }
-                    status.setText(memoryResult(before, after));
+                    status.setText(memoryResult(before, now));
                 }
             }.execute();
         });

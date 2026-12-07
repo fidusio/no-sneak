@@ -157,6 +157,62 @@ class StatisticsPanelTest {
         }
     }
 
+    /** The Free memory button of the Statistics window (2026-12-07): gui-audio's own, on NoSneak's page. */
+    @Test
+    void freeMemoryRunsTheCollectionSaysWhatWasFreedAndReadsTheFiguresAgain() throws Exception {
+        for (NSAppUtil.Theme theme : NSAppUtil.Theme.values()) {
+            long mb = 1024L * 1024;
+            AtomicReference<Long> used = new AtomicReference<>(210 * mb);
+            java.util.concurrent.atomic.AtomicInteger collections = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger readings = new java.util.concurrent.atomic.AtomicInteger();
+            AtomicReference<StatisticsPanel> built = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    NoSneakMain.installLookAndFeel(theme);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+                MenuBarFactory menus = new MenuBarFactory(null);
+                menus.statisticsSource = () -> {
+                    readings.incrementAndGet();
+                    VMInfo info = snapshot(0.25);
+                    info.setUsedMemory(used.get());
+                    return info;
+                };
+                StatisticsPanel panel = menus.statisticsPanel(1000);
+                panel.setMemoryActions(used::get, () -> {
+                    collections.incrementAndGet();
+                    used.set(170 * mb);
+                });
+                built.set(panel);
+                JButton free = find(panel, Statistics.WINDOW.getName() + StatisticsPanel.FREE_MEMORY);
+                assertEquals("Free memory", free.getText());
+                assertNotNull(free.getToolTipText());
+                assertEquals("", this.<JLabel>find(panel, Statistics.WINDOW.getName() + StatisticsPanel.FREE_MEMORY_STATUS).getText());
+                assertEquals("210.0 MB", this.<JLabel>find(panel, StatisticsPanel.MEMORY).getText());
+                free.doClick();
+                assertFalse(free.isEnabled(), "disabled while the collection runs");
+            });
+            StatisticsPanel panel = built.get();
+            JButton free = find(panel, Statistics.WINDOW.getName() + StatisticsPanel.FREE_MEMORY);
+            long deadline = System.currentTimeMillis() + 5000;
+            while (!free.isEnabled() && System.currentTimeMillis() < deadline) Thread.sleep(20);
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    assertTrue(free.isEnabled());
+                    assertEquals(1, collections.get());
+                    assertEquals("Freed 40.0 MB: 210.0 MB in use before, 170.0 MB now.",
+                            this.<JLabel>find(panel, Statistics.WINDOW.getName() + StatisticsPanel.FREE_MEMORY_STATUS).getText());
+                    assertEquals("170.0 MB", this.<JLabel>find(panel, StatisticsPanel.MEMORY).getText(), "read again at once");
+                    assertTrue(readings.get() >= 2);
+                    render(panel, "statistics-free-memory-" + theme.name().toLowerCase() + ".png");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
+    }
+
     @Test
     void theHelpMenuOffersStatistics() {
         JMenuBar bar = new MenuBarFactory(null).buildMenu();

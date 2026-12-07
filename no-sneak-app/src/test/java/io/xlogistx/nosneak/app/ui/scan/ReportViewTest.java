@@ -48,6 +48,33 @@ public class ReportViewTest {
             }
             """;
 
+    /** The grade as fields (2026-12-07): each advisory is one entry, a comma inside one does not cut it. */
+    @Test
+    void theGradeIsReadAsFieldsAndAsTheOlderOneLine() {
+        String json = """
+                {"hosts": [{"host": "10.0.0.5", "up": true, "ports": [
+                  {"port": 443, "protocol": "tcp", "state": "open", "service": "https", "tls": "DIRECT_TLS",
+                   "grade": {"letter": "B", "pqc-readiness": "PQC_CAPABLE", "trust-verdict": "TRUSTED",
+                             "trust-reason": "Certificate chain anchors to a trusted Root CA [TRUSTED]",
+                             "advisories": ["Certificate expires in 10 days (notAfter 2026-12-17T08:00:00Z) - renew it",
+                                            "Server accepts no post-quantum key-exchange group (offered X25519MLKEM768, SecP256r1MLKEM768; accepted x25519)"]}},
+                  {"port": 8443, "protocol": "tcp", "state": "open", "service": "https", "tls": "DIRECT_TLS",
+                   "grade": {"pqc-readiness": "UNKNOWN", "trust-verdict": "UNKNOWN"}},
+                  {"port": 9443, "protocol": "tcp", "state": "open", "service": "https", "tls": "DIRECT_TLS",
+                   "grade": "grade=C pqc=CLASSICAL_ONLY trust=TRUSTED advisories=[Disable TLS 1.0 (deprecated)]"}
+                ]}]}
+                """;
+        List<ReportView.Port> ports = ReportView.parse(json).hosts().get(0).openPorts();
+        assertEquals("B", ports.get(0).gradeLetter());
+        assertEquals("TRUSTED", ports.get(0).trust());
+        assertEquals(2, ports.get(0).advisories().size(), ports.get(0).advisories().toString());
+        assertTrue(ports.get(0).advisories().get(1).endsWith("accepted x25519)"));
+        assertEquals(null, ports.get(1).gradeLetter(), "no letter awarded");
+        assertTrue(ports.get(1).advisories().isEmpty());
+        assertEquals("C", ports.get(2).gradeLetter(), "a report saved before the change");
+        assertEquals(List.of("Disable TLS 1.0 (deprecated)"), ports.get(2).advisories());
+    }
+
     /** {@code --probe-match all} (2026-10-31): a port's {@code probes} list reads as one identification per probe. */
     @Test
     void everyIdentificationOfAPortIsListed() {
@@ -151,6 +178,40 @@ public class ReportViewTest {
         assertEquals(1, r.openPortCount());
         assertEquals("ssh", r.hosts().get(0).openPorts().get(0).service(), "well-known name from the engine");
         assertEquals("No TLS", r.hosts().get(0).posture().label());
+    }
+
+    /** The engine's own JSON for a graded TLS port (2026-12-07): the letter and every warning arrive whole. */
+    @Test
+    void readsTheGradeTheEngineRendersForATlsPort() {
+        ScanReport report = new ScanReport();
+        report.config = new NMapConfig().target("10.0.0.1");
+        ScanReport.HostReport h = new ScanReport.HostReport("10.0.0.1");
+        h.up = true;
+        ScanReport.PortReport p = new ScanReport.PortReport(443, PortState.OPEN);
+        p.probe = io.xlogistx.scan.result.ProbeResult.builder("10.0.0.1", 443, "tcp")
+                .service("https")
+                .tlsState(io.xlogistx.scan.result.ProbeResult.TlsState.DIRECT_TLS)
+                .pqcStatus(io.xlogistx.scan.result.ProbeResult.PqcStatus.PQC)
+                .tlsVersion("TLSv1.3")
+                .certValidity("VALID")
+                .certChainTrust("TRUSTED", "ok")
+                .certKeyAnalysis("RSA", "SHA1withRSA", "RSA", 1024, false)
+                .addProtocolVersion("TLSv1.3")
+                .addProtocolVersion("TLSv1.1")
+                .addCipherSuite("TLS_AES_256_GCM_SHA384")
+                .complete(true).build();
+        h.ports.add(p);
+        report.hosts.add(h);
+        String json = OutputFormat.formatter(OutputFormat.JSON).render(report);
+        assertTrue(json.contains("\"letter\""), json);
+
+        ReportView.Port port = ReportView.parse(json).hosts().get(0).openPorts().get(0);
+        assertEquals("F", port.gradeLetter(), "a SHA-1 signature grades F");
+        assertEquals("TRUSTED", port.trust());
+        List<String> a = port.advisories();
+        assertTrue(a.contains("Certificate is signed with an obsolete hash (SHA1withRSA) - reissue it with SHA-256 or stronger"), a.toString());
+        assertTrue(a.contains("Certificate public key is too small (RSA 1024 bits) - reissue it with RSA 2048 or larger or an EC key"), a.toString());
+        assertTrue(a.contains("Disable TLS 1.1 (deprecated, PCI DSS non-compliant)"), a.toString());
     }
 
     /** The targets of a rerun on the discovered hosts (2026-11-10): the up hosts' addresses, each once. */

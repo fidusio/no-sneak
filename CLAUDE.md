@@ -454,6 +454,28 @@
 > **Hide parameters** link that folds the form to one line with Run scan and Stop. Every
 > parameter is still there under its own name (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *The
 > compact form*; the drawing it was built from: https://claude.ai/artifact/HrvnCcxYxKRvP8jWpiE3Uq).
+> **2026-12-07, uncommitted, in io-xlogistx — obsolete certificate warnings** (the maintainer:
+> "I need to be able to detect if the server has obsolete certificates, so we can upgrade them";
+> "expiring soon is 30 days"): the grade's advisories gained three: a certificate that expires
+> within 30 days, one signed with SHA-1 or MD5, one with a small key (RSA under 2048 bits, EC
+> under 224). The last two also lower the letter ("lower the grade for weak signature and small
+> key like SSL Labs"): an obsolete signature or a key under 1024 bits (EC under 160) is **F**, a
+> small key caps at **B**; expiring soon is a warning only. They show where the other advisories do, for
+> any probe that records the certificate (`https-scan`, `https-pqc`, `tls-scan`, …). Obsolete
+> protocol versions (SSLv3, TLS 1.0, 1.1) were already detected by `https-scan`. Install
+> `xlogistx-scan` from io-xlogistx first (`io-xlogistx/xlogistx-scan/CLAUDE.md` → *Verdicts*).
+> **Same day, the grade in the scan's JSON is fields** (the maintainer: "go ahead and implement
+> it, use letter for the inner name"): a port's `grade` is an object — `letter`,
+> `pqc-readiness`, `trust-verdict`, `trust-reason`, `advisories` as a list — where it was one
+> line of text. `ReportView` reads both, so scans already in the history still open
+> (`ReportViewTest`). The text and CSV outputs keep the one line.
+> **2026-12-07, uncommitted — Free memory in the Statistics window** (the maintainer: "add a
+> free memory button inside the statistic panel. So it has two ways to do it"): the button of
+> *Settings → Memory* is also on the Statistics window's title line, with the same outcome
+> line; the figures are read again as soon as it is done. The button is part of gui-audio's
+> `StatisticsPanel` itself ("move it to gui-audio as permanent add-on"), so every application
+> that shows the panel has it, JSSH's own window included once JSSH is rebuilt: install
+> gui-audio from io-xlogistx first (`no-sneak-app/CLAUDE.md` → *StatisticsPanel*).
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
