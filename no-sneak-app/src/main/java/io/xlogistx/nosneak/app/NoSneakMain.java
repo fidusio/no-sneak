@@ -15,6 +15,7 @@ import io.xlogistx.nosneak.app.ui.utility.AppPrefs;
 import io.xlogistx.nosneak.app.ui.utility.Session;
 import io.xlogistx.opsec.OPSecUtil;
 import io.xlogistx.shiro.ds.ShiroDSDomainSecurityManager;
+import org.zoxweb.server.task.TaskUtil;
 import org.zoxweb.shared.api.APIDataStore;
 import org.zoxweb.shared.app.AppVersion;
 import org.zoxweb.shared.util.ParamUtil;
@@ -28,7 +29,7 @@ import java.io.IOException;
 
 public class NoSneakMain {
 
-    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.1.4");
+    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.1.7");
     /** The H2 database name inside the installation directory; see {@link NoSneakStore}. */
     public static final String dbName = NoSneakStore.DB_NAME;
 
@@ -52,6 +53,7 @@ public class NoSneakMain {
     public static void main(String... args) {
 
         XRLog.setLoggingEnabled(false);
+        TaskUtil.setMinTaskProcessorThreadCount(24);
         // Must run before any LoggerFactory.getLogger() call anywhere in the JVM
         System.setProperty("org.slf4j.simpleLogger.log.com.zaxxer.hikari", "warn");
         H2PDataStore.log.setEnabled(false);

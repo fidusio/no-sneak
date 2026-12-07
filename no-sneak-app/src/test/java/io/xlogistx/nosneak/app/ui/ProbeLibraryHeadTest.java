@@ -32,6 +32,19 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ProbeLibraryHeadTest {
 
+    /** A small finished report for the compact form's check: enough hosts to fill the table. */
+    private static final String SAMPLE_REPORT;
+
+    static {
+        StringBuilder hosts = new StringBuilder();
+        for (int i = 1; i <= 30; i++) {
+            if (i > 1) hosts.append(',');
+            hosts.append("{\"host\": \"192.168.1.").append(i).append("\", \"ip\": \"192.168.1.").append(i)
+                    .append("\", \"up\": true, \"ports\": [{\"port\": 22, \"protocol\": \"tcp\", \"state\": \"open\", \"service\": \"ssh\"}]}");
+        }
+        SAMPLE_REPORT = "{\"command\": \"-sV --probe ssh,https-scan,https-pqc,http,smtp,imap,pop3,ftp 192.168.1.0/24\", \"durationMs\": 6000, \"targets\": 256, \"up\": 30, \"hosts\": [" + hosts + "]}";
+    }
+
     private static final String OPERATOR = "operator.local", OPERATOR_PWD = "Operat0r-pass!";
     private static ShiroDSDomainSecurityManager dsm;
 
@@ -77,7 +90,7 @@ class ProbeLibraryHeadTest {
                         NSAppUtil.ScanHistoryPage.TITLE, NSAppUtil.ScanHistoryPage.NEW_SCAN);
 
                 // the Scan form (2026-11-12, "fix the scan form width"): both cards end inside the page
-                for (int width : new int[]{1000, 900}) {
+                for (int width : new int[]{1300, 1000, 900}) {
                     settle(panel, () -> panel.show(ScanPanel.SECTION_SCAN), width, 760);
                     for (NSAppUtil.ScanForm card : new NSAppUtil.ScanForm[]{NSAppUtil.ScanForm.TARGET_CARD, NSAppUtil.ScanForm.SETUP_CARD}) {
                         JComponent c = find(panel, card.getName());
@@ -91,8 +104,46 @@ class ProbeLibraryHeadTest {
                         Rectangle r = onEDT(() -> SwingUtilities.convertRectangle(c, new Rectangle(0, 0, c.getWidth(), c.getHeight()), panel));
                         assertTrue(r.x + r.width <= width - 24 && r.width >= onEDT(() -> c.getPreferredSize().width), box.getName() + " is whole and inside the page: " + r + ", " + theme + " at " + width);
                     }
+                    // 2026-12-06: the form keeps its whole height on a page too short for everything (the
+                    // result gives way), so the last field of a wrapped line is not cut off
+                    JComponent wholeForm = find(panel, NSAppUtil.ScanForm.PANEL.getName());
+                    assertTrue(onEDT(wholeForm::getHeight) >= onEDT(() -> wholeForm.getPreferredSize().height), "the form has the height it asks for, " + theme + " at " + width);
+                    JComponent rtt = find(panel, NSAppUtil.ScanForm.MIN_RTT_FIELD.getName());
+                    Rectangle rttAt = onEDT(() -> SwingUtilities.convertRectangle(rtt, new Rectangle(0, 0, rtt.getWidth(), rtt.getHeight()), rtt.getParent().getParent()));
+                    assertTrue(rttAt.y + rttAt.height <= onEDT(() -> rtt.getParent().getParent().getHeight()), "Min RTT is inside its line: " + rttAt + ", " + theme + " at " + width);
                     render(panel, "scan-form-" + theme.name().toLowerCase() + "-" + width + ".png");
                 }
+
+                // the compact form (2026-12-06, "use the real estate in a better way so we can have
+                // more for the result"), on the page a 1536 x 864 laptop screen leaves: the form is
+                // at most 300 points high, and folded (Hide parameters) it gives the result at
+                // least 150 points more, with Run scan still on the page
+                int pageWidth = 1336, pageHeight = 696;
+                settle(panel, () -> {
+                    panel.show(ScanPanel.SECTION_SCAN);
+                    panel.showParameters(true);
+                    panel.showResult("Office segment", SAMPLE_REPORT);
+                }, pageWidth, pageHeight);
+                JComponent form = find(panel, NSAppUtil.ScanForm.PANEL.getName());
+                JComponent result = find(panel, NSAppUtil.ScanResult.HOSTS_TABLE.getName());
+                JButton run = find(panel, NSAppUtil.ScanForm.RUN.getName());
+                int formOpen = onEDT(form::getHeight);
+                int resultOpen = onEDT(() -> SwingUtilities.convertPoint(result, 0, 0, panel).y);
+                assertTrue(formOpen <= 300, "the open form is " + formOpen + " points high, " + theme);
+                assertTrue(resultOpen <= 450, "the hosts table starts at " + resultOpen + " of " + pageHeight + ", " + theme);
+                render(panel, "scan-compact-open-" + theme.name().toLowerCase() + ".png");
+
+                settle(panel, () -> panel.showParameters(false), pageWidth, pageHeight);
+                int resultFolded = onEDT(() -> SwingUtilities.convertPoint(result, 0, 0, panel).y);
+                assertTrue(resultFolded <= resultOpen - 150, "folded, the hosts table starts at " + resultFolded + ", open at " + resultOpen + ", " + theme);
+                assertEquals(NSAppUtil.ScanForm.FOLDED_BAR.getName(), onEDT(() -> run.getParent().getName()), "Run scan is on the folded line, " + theme);
+                Rectangle runAt = onEDT(() -> SwingUtilities.convertRectangle(run, new Rectangle(0, 0, run.getWidth(), run.getHeight()), panel));
+                assertTrue(runAt.width >= onEDT(() -> run.getPreferredSize().width) && runAt.y + runAt.height < resultFolded, "Run scan is whole and above the result: " + runAt + ", " + theme);
+                render(panel, "scan-compact-folded-" + theme.name().toLowerCase() + ".png");
+
+                settle(panel, () -> panel.showParameters(true), pageWidth, pageHeight);
+                assertEquals(formOpen, (int) onEDT(form::getHeight), "shown again, the form is as it was, " + theme);
+                assertNotEquals(NSAppUtil.ScanForm.FOLDED_BAR.getName(), onEDT(() -> run.getParent().getName()), "Run scan is back beside the Command label, " + theme);
 
                 // the group editor (2026-11-12, "the save and cancel button sometimes it shrinks"):
                 // on a page shorter than its checklist the two buttons keep their size

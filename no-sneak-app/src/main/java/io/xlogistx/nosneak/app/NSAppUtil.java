@@ -1590,7 +1590,9 @@ public class NSAppUtil {
         HELP("scanForm.help", "", "Command-line reference"),
         RUN("scanForm.run", "Run scan", null),
         STOP("scanForm.stop", "Stop", "Stop the running scan; what completed so far is shown, nothing is saved"),
-        MESSAGE("scanForm.message", "", null);
+        MESSAGE("scanForm.message", "", null),
+        FOLDED_BAR("scanForm.folded", "", null),
+        FOLDED_COMMAND("scanForm.folded.command", "", "The command Run scan will run. Read-only here: Show parameters brings the form back");
 
         private final GetNameDescriptionDisplay gndd;
 
@@ -1853,6 +1855,7 @@ public class NSAppUtil {
         HELP("menu.help", "Help", null),
         SIGN_OUT("menu.file.signOut", "Sign out", "Sign out of NoSneak and return to the unlock screen"),
         SIGN_OUT_DIALOG("menu.file.signOut.dialog", "Sign out", null),
+        EXIT("menu.file.exit", "Exit", "Close NoSneak: the SSH sessions and the store are closed, like closing the window"),
         VIEW_CHAT("menu.view.chat", "Assistant chat", null),
         TOOLS("menu.tools", "Tools", null),
         TOOLS_SSH("menu.tools.ssh", "SSH", "Open JSSH, the SSH client, with no host chosen: connect to any host from there"),
@@ -2366,6 +2369,8 @@ public class NSAppUtil {
         PAGE("scanPage", "", "The scan set-up, its probes and the run's result"),
         SUBTITLE("scanPage.subtitle", "Scan the targets hosts and see which ports and services are exposed.", null),
         NEW_SCAN("scanPage.newScan", "New scan", "Start over: clear the targets, ports, name, options, probes and the last result"),
+        PARAMETERS("scanPage.parameters", "Hide parameters", "Fold the form to one line, so the result gets the room. Nothing is changed: Run scan uses the same parameters"),
+        PARAMETERS_SHOW("scanPage.parameters.show", "Show parameters", "Bring the whole form back"),
         PROBES_AREA("scanPage.probes.area", "none · no probing", "The probes this scan runs. Read-only: select and unselect them under Add probe, or select Service detection for all"),
         PROBES_COUNT("scanPage.probes.count", "", null),
         ADD_PROBE("scanPage.probes.add", "Add probe", "Select or unselect probes and groups, or unselect all"),

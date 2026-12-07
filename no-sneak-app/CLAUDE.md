@@ -942,6 +942,48 @@ button still navigates here) nor a stored report open on its card — then
   a completed one shows *not saved* until the store insert lands (`BackgroundTask.runCatching`,
   off the EDT), then `markSaved(true)` and the history list reloads. The departed-subject rule is
   unchanged: a scan whose subject signed out is not saved.
+- **The compact form (2026-12-06).** The maintainer: "if you're running this on a laptop with
+  a small screen, the result is on the bottom … rearrange the screen so all the parameters on
+  the top are all the same. We're just gonna use the real estate in a better way so we can
+  have more for the result." **Where the notes above describe two cards, a hint line, labels
+  above fields or a subtitle, read this instead; no parameter was removed or renamed.**
+  - *One card* (`ScanFormPanel.formCard`, 12/16 insets) holding two transparent sections that
+    keep the names `TARGET_CARD` and `SETUP_CARD`.
+  - *Lines that wrap* (`wrapLine()` = gui-audio's `WrapLayout`; `group(…)` keeps a label and
+    its field together): Targets · count · Name · Ports · Local networks · Clear · the hint;
+    then the targets area, **two rows**; then Options with the five flags and Discovered hosts
+    only; then Match · Timing · Max in flight · Min RTT, each label left of its control.
+  - *Probes and Command side by side* under a rule, one grid so the two lines and the two
+    areas are level. `ScanPanel` hands the form its Add probe line and its area separately
+    (`setProbeControl(line, area)`) and puts the form's `getProbesLabel()` on that line. The
+    command hint is the Command label's tooltip.
+  - *The page:* title, New scan and the link on one line; the subtitle is the title's tooltip;
+    insets `12 24 16 24`, 10 between blocks. **The form never shrinks** (`shrinky 0`; the
+    result has `hmin 0`): on a short page MigLayout shared the shortage over every row and cut
+    the form's last line.
+  - *The message* (`InlineMessage`) sits under the card and takes its line only while it says
+    something.
+  - *Hide parameters / Show parameters* (`ScanPage.PARAMETERS` / `PARAMETERS_SHOW`, a link
+    after New scan; `ScanPanel.showParameters`, `ScanFormPanel.setParametersVisible`): folds
+    the form to one line, `FOLDED_BAR`, with Run scan, Stop (the same two buttons, moved) and
+    the command in a read-only field. Run reads the same fields either way. Nothing folds by
+    itself, and New scan and every sign-in show the whole form (`resetPanel`).
+  - *Checked:* `ProbeLibraryHeadTest` renders the page at 1300, 1000 and 900 wide in both
+    themes, and on a 1336 × 696 page (what a 1536 × 864 screen leaves) asserts the form is at
+    most 300 high, the hosts table starts by 450, folding gives the result 150 more, and Min
+    RTT stays visible when its line wraps. Measured there: the hosts table starts at 440 of
+    696 open and about 217 folded; before, the form alone was about 530 high.
+- **The result's head (2026-12-06).** The maintainer: "put the command in a read-only text box
+  … it will not wrap. It will have fixed size, and the user could click on it and move the
+  cursor forward, so it doesn't shrink. And all the buttons after it, you make them left
+  aligned." The command (with the time and the duration) is a read-only `JTextField` of
+  `ScanResultView.META_COLUMNS` (40) characters, shown from its beginning, its whole text as
+  the tooltip; a long command scrolls inside it and can be selected. It was a label that gave
+  way and cut the text with dots. The head is gui-audio's `WrapLayout`, everything from the
+  left at its own width: name, command, badge, counts, *Scan again*, Copy, *Send to
+  assistant*; in a window too narrow for one line the last pieces take a second line.
+  `ScanResultHeadTest` lays it out at 1300 and 620 points with a short and a long command
+  (`NOSNEAK_RENDER_DIR` or `-Dnosneak.render.dir` makes it write the pictures).
 - **The result as tables.** `ScanResultView` parses the JSON with **`ui.scan.ReportView`** (pure;
   `ReportViewTest` reads a hand-written sample and a report the engine itself rendered; since
   2026-10-31 a port's `identifications` — one `probe · service version` per entry of the JSON's
@@ -1541,7 +1583,11 @@ that skips a hidden window). Nothing is stored or sent.
 
 ### `MenuBarFactory` & the navigation model
 Builds the `JMenuBar` of the signed-in window: **File** (Sign out, with the same confirmation
-as the header button), **View** (one item per `NSAppUtil.Screen`, in sidebar order, for keyboard
+as the header button; a separator; **Exit** since 2026-12-06, the maintainer: "add to the file
+menu item exit option. It has only sign out now" — `MenuBarFactory.exitAction` sends the window
+a `WINDOW_CLOSING` event, so the frame's own listener closes JSSH, the session and the store and
+`EXIT_ON_CLOSE` ends the process, exactly as the window's X does and with no question asked;
+`NSAppUtil.MenuBar.EXIT`, `MenuBarFileExitTest`), **View** (one item per `NSAppUtil.Screen`, in sidebar order, for keyboard
 discoverability — it mirrors the sidebar and adds nothing; since 2026-10-27 each item is a
 `ComponentRef` over its `Screen` (`page(screen)` / `page(label, screen)` for the one reworded
 item: the ref's display name is the text, its description the tooltip, its source the screen the
@@ -1973,7 +2019,7 @@ dialogs) belongs in the `onSuccess` callback so it runs after the work completes
 Main.AppFrame
   └─ AppContext ── Session (auth state, PropertyChange events)
                 └─ Navigator (CardLayout screen switching)
-  ├─ MenuBarFactory.buildMenu(ctx)   → View menu drives Navigator; File → Logout
+  ├─ MenuBarFactory.buildMenu(ctx)   → View menu drives Navigator; File → Sign out, Exit
   └─ AppShell(ctx)                   → CardLayout host for all screens
         ├─ LoginPanel           (LOGIN)   → Session.login*/register*  ──┐
         ├─ PQCRegistryPanel     (MAIN)                                  │ onAuthChange

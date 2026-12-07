@@ -443,6 +443,17 @@
 > the assistant's provider calls. One fix came out of the audit: the four session listeners
 > that touched components from the login worker now run on the event thread
 > (`AppContext.onEventThread`; `no-sneak-app/CLAUDE.md` → *Session* → *Listeners and threads*).
+> **Same day, uncommitted — the result's head and File → Exit:** the command in a scan result's
+> head is a read-only field of a fixed width (it scrolls, it no longer shrinks to dots) and the
+> badge, the counts and the buttons follow it from the left (the maintainer: "put the command in
+> a read-only text box … all the buttons after it, you make them left aligned"); the **File**
+> menu has **Exit** under Sign out, the same as closing the window (`no-sneak-app/CLAUDE.md` →
+> *ScanPanel* → *The result's head*, and *MenuBarFactory*). **The Scan form is compact** (the
+> maintainer: "use the real estate in a better way so we can have more for the result"): one
+> card instead of two, one-line rows that wrap, the probes and the command side by side, and a
+> **Hide parameters** link that folds the form to one line with Run scan and Stop. Every
+> parameter is still there under its own name (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *The
+> compact form*; the drawing it was built from: https://claude.ai/artifact/HrvnCcxYxKRvP8jWpiE3Uq).
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

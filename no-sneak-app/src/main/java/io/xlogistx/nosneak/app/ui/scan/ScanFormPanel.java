@@ -56,7 +56,7 @@ public class ScanFormPanel extends JPanel {
      * Targets: gui-audio's {@link TextAreaWidget} since 2026-11-10 (the maintainer: "the text field
      * is ugly and confusing" with many addresses) — three wrapping rows that scroll, Enter runs.
      */
-    private final TextAreaWidget targets = GUIUtil.applyProp(new TextAreaWidget(3), NSAppUtil.ScanForm.TARGETS_FIELD);
+    private final TextAreaWidget targets = GUIUtil.applyProp(new TextAreaWidget(2), NSAppUtil.ScanForm.TARGETS_FIELD);
     /** {@code 23 targets}, beside the links; empty with none. */
     private final JLabel targetCount = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanForm.TARGETS_COUNT);
     /** Local networks (2026-11-06): a link beside the Targets label that opens {@link #networksMenu}. */
@@ -92,8 +92,18 @@ public class ScanFormPanel extends JPanel {
     private final InlineMessage message = GUIUtil.applyProp(new InlineMessage(), NSAppUtil.ScanForm.MESSAGE);
     private final JButton run = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/run.svg", 16, Color.WHITE)), NSAppUtil.ScanForm.RUN));
     private final JButton stop = GUIUtil.applyProp(new JButton(new IconUtil.StopIcon(16)), NSAppUtil.ScanForm.STOP);
-    /** The Command label's line: label, Help, Run scan, Stop, Copy, the hint. */
+    /** The Command label's line: label, Help, Run scan, Stop, Copy. */
     private final JPanel commandLine = new JPanel(new MigLayout("insets 0, gapx 8"));
+    /** The one white card that holds every parameter; hidden while the form is folded. */
+    private final JPanel formCard = new JPanel(new MigLayout("insets 12 16 12 16, fillx, wrap 1, gapy 8, hidemode 3", "[grow,fill]"));
+    /** The folded form: Run scan, Stop and the command on one line. */
+    private final JPanel foldedBar = GUIUtil.applyProp(new JPanel(new MigLayout("insets 8 16 8 16, gapx 8, fillx", "[][][grow,fill]")), NSAppUtil.ScanForm.FOLDED_BAR);
+    /** The command as the folded line shows it: read-only, one line, it scrolls. */
+    private final JTextField foldedCommand = GUIUtil.applyProp(new JTextField(), NSAppUtil.ScanForm.FOLDED_COMMAND);
+    /** The owner's Add probe line, level with the Command label's line. */
+    private final JPanel probeLineSlot = new JPanel(new BorderLayout());
+    /** The Probes label; the owner puts it on the line of its Add probe button. */
+    private final JLabel probesLabel = label(NSAppUtil.ScanForm.PROBES);
     // tinted with the theme's text colour (2026-11-12): the svg's own stroke is dark and painted nothing on the dark theme
     private final JButton help = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/info.svg", 16, UITokens.text())), NSAppUtil.ScanForm.HELP);
     private final JPanel probeSlot = GUIUtil.applyProp(new JPanel(new BorderLayout()), NSAppUtil.ScanForm.PROBE_SLOT);
@@ -110,15 +120,22 @@ public class ScanFormPanel extends JPanel {
     }
 
     public ScanFormPanel() {
-        super(new MigLayout("insets 0, fillx, wrap 1, gapy 12, hidemode 3", "[grow,fill]"));
+        super(new MigLayout("insets 0, fillx, wrap 1, gapy 8, hidemode 3", "[grow,fill]"));
         GUIUtil.applyProp(this, NSAppUtil.ScanForm.PANEL);
         setOpaque(false);
-        // two cards (2026-11-10, the maintainer: "group target, Local networks, port and Name in
-        // a panel by itself"): what is scanned, then how
-        JPanel targetCard = card(NSAppUtil.ScanForm.TARGET_CARD);
-        JPanel setupCard = card(NSAppUtil.ScanForm.SETUP_CARD);
-        add(targetCard, "growx");
-        add(setupCard, "growx");
+        // One compact card (2026-12-06, the maintainer: "rearrange the screen so all the parameters
+        // on the top are all the same. We're just gonna use the real estate in a better way so we
+        // can have more for the result"). Every parameter of the two cards of 2026-11-10 is here
+        // under its own name; what changed is where it sits: one line rows that wrap, labels left
+        // of their fields, the probes and the command side by side. The two sections keep the
+        // cards' names, so what is scanned and how are still told apart.
+        formCard.setBackground(UITokens.surface());
+        formCard.setBorder(BorderFactory.createLineBorder(UITokens.border()));
+        JPanel targetCard = section(NSAppUtil.ScanForm.TARGET_CARD);
+        JPanel setupCard = section(NSAppUtil.ScanForm.SETUP_CARD);
+        formCard.add(targetCard, "growx, wmin 0");
+        formCard.add(setupCard, "growx, wmin 0");
+        add(formCard, "growx");
 
         targets.setFont(UITokens.mono(0));
         ports.setFont(UITokens.mono(0));
@@ -127,65 +144,43 @@ public class ScanFormPanel extends JPanel {
         command.setFont(UITokens.mono(-0.5f));
         command.getTextArea().setBackground(UITokens.color("xlogistx.chip", null, 0xF7F7FA));
 
-        // the target card (the maintainer's line, 2026-11-10: "next to Targets put Name (optional)
-        // [name], Ports [ports], Local networks, Clear"): one head line, the targets area under it
-        JPanel targetHead = new JPanel(new MigLayout("insets 0, gapx 8", "[][]20[][]20[][]20[][]"));
+        // the targets line: Targets · count · Name · Ports · Local networks · Clear · the hint,
+        // each piece whole; in a narrow window the last pieces take a second line
+        JPanel targetHead = wrapLine();
         // both fields a fixed 20 characters wide (15 at first) (the maintainer, 2026-11-10); longer text scrolls inside
         name.setColumns(20);
         // a scan's name is at most NAME_MAX characters (the maintainer, 2026-11-10)
         GUIUtil.limitLength(name, NAME_MAX);
         ports.setColumns(20);
-        targetHead.setOpaque(false);
         targetCount.setForeground(UITokens.muted());
         targetCount.setFont(UITokens.font(Font.PLAIN, -1f));
-        targetHead.add(label(NSAppUtil.ScanForm.TARGETS));
-        targetHead.add(targetCount);
-        targetHead.add(label(NSAppUtil.ScanForm.NAME));
-        targetHead.add(name);
-        targetHead.add(label(NSAppUtil.ScanForm.PORTS));
-        targetHead.add(ports);
-        targetHead.add(networks);
-        targetHead.add(clearTargets);
-        targetCard.add(targetHead, "growx 0, alignx left");
-        // the command a fixed 80 characters wide (the maintainer, 2026-11-10); longer text wraps and scrolls.
-        // The targets area is exactly as wide as the head line above it ("make the target text area
-        // equal to the length of the Targets line above it"): one size group, the head's width winning
+        targetHead.add(group(label(NSAppUtil.ScanForm.TARGETS), targetCount));
+        targetHead.add(group(label(NSAppUtil.ScanForm.NAME), name));
+        targetHead.add(group(label(NSAppUtil.ScanForm.PORTS), ports));
+        targetHead.add(group(networks, clearTargets));
+        // the hint ends the line (it had a line of its own under the area)
+        JLabel targetsHint = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanForm.TARGETS_HINT);
+        targetsHint.setText(NSAppUtil.ScanForm.TARGETS_HINT.getDisplayName());
+        targetsHint.setForeground(UITokens.muted());
+        targetsHint.setFont(UITokens.font(Font.PLAIN, -1f));
+        targetHead.add(group(targetsHint));
+        targetCard.add(targetHead, "growx, wmin 0");
         // 2026-11-11 ("the 2 text area remove length limitation and make their resize natural"):
-        // no fixed width any more, both areas fill their card and follow the window
+        // no fixed width, the area fills the card and follows the window
         targetCard.add(targets, "growx, wmin 0");
-        io.xlogistx.gui.WrapLabel targetsHint = GUIUtil.applyProp(FormPanel.hint(NSAppUtil.ScanForm.TARGETS_HINT.getDisplayName()), NSAppUtil.ScanForm.TARGETS_HINT);
-        targetsHint.setWrapWidth(560);
-        targetCard.add(targetsHint, "wmin 0");
         networks.addActionListener(_ -> showNetworks());
         clearTargets.addActionListener(_ -> clearTargets());
 
-        // row 2: options
-        // the five flags wrap (2026-11-12, "fix the scan form width"): on one fixed line they were
-        // wider than a 1000-point page and pushed both cards past its right edge
-        JPanel options = new JPanel(new MigLayout("insets 0, gapx 8, gapy 6, wrap 2", "[][grow,fill]"));
-        options.setOpaque(false);
-        JPanel flags = new JPanel(new io.xlogistx.gui.WrapLayout(FlowLayout.LEFT, 0, 2));
-        flags.setOpaque(false);
+        // the options line: the five flags and Discovered hosts only, wrapping
+        JPanel flags = wrapLine();
+        flags.add(group(label(NSAppUtil.ScanForm.OPTIONS)));
         flags.add(flag(serviceDetection, NSAppUtil.ScanForm.SERVICE_DETECTION_FLAG));
         flags.add(flag(discoveryOnly, NSAppUtil.ScanForm.DISCOVERY_ONLY_FLAG));
         flags.add(flag(skipPing, NSAppUtil.ScanForm.SKIP_PING_FLAG));
         flags.add(flag(upOnly, NSAppUtil.ScanForm.UP_ONLY_FLAG));
         flags.add(flag(openOnly, NSAppUtil.ScanForm.OPEN_ONLY_FLAG));
-        // a wrapping panel knows its height only once it has its width: lay the form out again then
-        flags.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                flags.revalidate();
-            }
-        });
-        options.add(label(NSAppUtil.ScanForm.OPTIONS), "aligny top, gaptop 4, gapright 8");
-        options.add(flags, "growx, wmin 0");
-        // on its own line under the flags: it is a helper over the targets, not a flag
-        options.add(discoveredOnly, "skip 1");
-        // Match sits under the options (the maintainer, 2026-11-11: "Match section put under
-        // options"), no longer beside the Probes label
-        options.add(label(NSAppUtil.ScanForm.MATCH), "gapright 8");
-        options.add(probeMatch, "growx 0");
+        // a helper over the targets, not a flag: it ends the line
+        flags.add(group(discoveredOnly));
         discoveredOnly.setOpaque(false);
         discoveredOnly.addActionListener(_ -> discoveredToggled());
         setDiscoveredHosts(null);
@@ -196,63 +191,82 @@ public class ScanFormPanel extends JPanel {
         serviceDetection.addActionListener(_ -> {
             if (serviceDetectionToggled != null) serviceDetectionToggled.accept(serviceDetection.isSelected());
         });
-        setupCard.add(options, "growx, wmin 0");
+        setupCard.add(flags, "growx, wmin 0");
 
-        // row 3: timing · knobs · probes
-        JPanel row3 = new JPanel(new MigLayout("insets 0, gapx 18, fillx", "[]"));
-        row3.setOpaque(false);
-        JPanel timingBox = new JPanel(new MigLayout("insets 0, wrap 1, gapy 6"));
-        timingBox.setOpaque(false);
-        timingBox.add(label(NSAppUtil.ScanForm.TIMING));
-        timingBox.add(timing);
-        row3.add(timingBox, "aligny top");
-        row3.add(field(NSAppUtil.ScanForm.MAX_IN_FLIGHT, maxInFlight, null), "aligny top, w 120!");
-        row3.add(field(NSAppUtil.ScanForm.MIN_RTT, minRtt, null), "aligny top, w 150!");
-        JPanel probeBox = new JPanel(new MigLayout("insets 0, wrap 1, gapy 6, fillx", "[grow,fill]"));
-        probeBox.setOpaque(false);
-        JPanel probeHead = new JPanel(new MigLayout("insets 0, gapx 8", "[]"));
-        probeHead.setOpaque(false);
-        probeHead.add(label(NSAppUtil.ScanForm.PROBES));
-        probeBox.add(probeHead, "growx");
+        // Match · Timing · Max in flight · Min RTT on one line, each label left of its control
+        JPanel knobs = wrapLine();
+        knobs.add(group(label(NSAppUtil.ScanForm.MATCH), probeMatch));
+        knobs.add(group(label(NSAppUtil.ScanForm.TIMING), timing));
+        knobs.add(group(label(NSAppUtil.ScanForm.MAX_IN_FLIGHT), maxInFlight));
+        knobs.add(group(label(NSAppUtil.ScanForm.MIN_RTT), minRtt));
+        setupCard.add(knobs, "growx, wmin 0");
+
+        // the probes and the command side by side, half the card each, under a rule
         probeSlot.setOpaque(false);
-        probeBox.add(probeSlot, "growx, wmin 0");
-        row3.add(probeBox, "aligny top, growx, pushx, wmin 200");
-        setupCard.add(row3, "growx");
-
-        // row 4: the command
-        JPanel cmdHead = new JPanel(new MigLayout("insets 0, gapx 8", "[]push[]"));
-        cmdHead.setOpaque(false);
         JLabel cmdLabel = label(NSAppUtil.ScanForm.COMMAND);
-        JLabel cmdHint = GUIUtil.applyProp(FormPanel.hint(NSAppUtil.ScanForm.COMMAND_HINT.getDisplayName()), NSAppUtil.ScanForm.COMMAND_HINT);
+        // the hint that followed Copy is the label's tooltip now
+        cmdLabel.setToolTipText(NSAppUtil.ScanForm.COMMAND_HINT.getDisplayName());
         JPanel cmdLabels = commandLine;
         cmdLabels.setOpaque(false);
         cmdLabels.add(cmdLabel);
         // Help, Run scan and Stop sit beside the Command label (the maintainer, 2026-11-11: "next
         // to command move info, run scan and stop"); the area has its row to itself
         cmdLabels.add(help);
-        cmdLabels.add(run);
+        cmdLabels.add(run, "wmin pref");
         stop.setEnabled(false);
-        cmdLabels.add(stop);
+        cmdLabels.add(stop, "wmin pref");
         JButton copy = GUIUtil.applyProp(new JButton(new IconUtil.CopyIcon(14)), NSAppUtil.ScanForm.COPY);
         copy.putClientProperty("JButton.buttonType", "toolBarButton");
         copy.addActionListener(_ -> {
             String text = command.getText();
             if (!text.isBlank()) Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
         });
-        // Copy sits next to Stop (the maintainer, 2026-11-11: "move copy next to stop"), then the hint
+        // Copy sits next to Stop (the maintainer, 2026-11-11: "move copy next to stop")
         cmdLabels.add(copy);
-        cmdLabels.add(cmdHint);
-        cmdHead.add(cmdLabels);
-        JPanel cmdRow = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill]"));
-        cmdRow.setOpaque(false);
-        cmdRow.add(command, "growx, wmin 0");
-        JPanel cmdBox = new JPanel(new MigLayout("insets 14 0 0 0, wrap 1, gapy 6, fillx", "[grow,fill]"));
-        cmdBox.setOpaque(false);
-        cmdBox.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UITokens.border()));
-        cmdBox.add(cmdHead, "growx");
-        cmdBox.add(cmdRow, "growx");
-        cmdBox.add(message, "growx");
-        setupCard.add(cmdBox, "growx");
+        // one grid, so the two lines share a height and the two areas start level
+        probeLineSlot.setOpaque(false);
+        JPanel pair = new JPanel(new MigLayout("insets 8 0 0 0, gapx 16, gapy 6, fillx, wrap 2", "[grow 50,fill,sg half][grow 50,fill,sg half]"));
+        pair.setOpaque(false);
+        pair.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UITokens.border()));
+        pair.add(probeLineSlot, "aligny center, wmin 0");
+        pair.add(cmdLabels, "growx 0, alignx left, aligny center");
+        pair.add(probeSlot, "aligny top, wmin 0");
+        pair.add(command, "aligny top, wmin 0");
+        setupCard.add(pair, "growx, wmin 0");
+
+        // the folded form (Hide parameters): one line with Run scan, Stop and the command
+        foldedBar.setBackground(UITokens.surface());
+        foldedBar.setBorder(BorderFactory.createLineBorder(UITokens.border()));
+        foldedCommand.setEditable(false);
+        foldedCommand.setFont(UITokens.mono(-0.5f));
+        foldedBar.add(foldedCommand, "growx, wmin 0");
+        foldedBar.setVisible(false);
+        add(foldedBar, "growx");
+        command.getTextArea().getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) {
+                mirrorCommand();
+            }
+
+            public void removeUpdate(DocumentEvent e) {
+                mirrorCommand();
+            }
+
+            public void changedUpdate(DocumentEvent e) {
+                mirrorCommand();
+            }
+        });
+
+        // under the card or the folded line, so what Run refuses is read with the form folded too.
+        // It takes its line only while it says something: an empty line here is height taken from
+        // the result (elsewhere an InlineMessage keeps its line so a form does not jump)
+        message.setVisible(false);
+        message.addPropertyChangeListener("text", _ -> {
+            if (message.isVisible() != message.hasMessage()) {
+                message.setVisible(message.hasMessage());
+                revalidate();
+            }
+        });
+        add(message, "growx");
 
         // wiring: fields → command, command → fields
         DocumentListener fields = new DocumentListener() {
@@ -351,7 +365,10 @@ public class ScanFormPanel extends JPanel {
     }
 
     /** The component that shows the probe chips; the owner puts its {@link ChipPanel} here. */
-    public void setProbeControl(JComponent control) {
+    public void setProbeControl(JComponent line, JComponent control) {
+        probeLineSlot.removeAll();
+        probeLineSlot.add(line, BorderLayout.CENTER);
+        probeLineSlot.revalidate();
         probeSlot.removeAll();
         probeSlot.add(control, BorderLayout.CENTER);
         probeSlot.revalidate();
@@ -598,12 +615,70 @@ public class ScanFormPanel extends JPanel {
         return clearTargets;
     }
 
-    /** One of the form's two cards: white, bordered, the form's insets. */
-    private static JPanel card(NSAppUtil.ScanForm ref) {
-        JPanel p = GUIUtil.applyProp(new JPanel(new MigLayout("insets 20, fillx, wrap 1, gapy 12, hidemode 3", "[grow,fill]")), ref);
-        p.setBackground(UITokens.surface());
-        p.setBorder(BorderFactory.createLineBorder(UITokens.border()));
+    /** One of the card's two sections (they were two cards until 2026-12-06): what is scanned, and how. */
+    private static JPanel section(NSAppUtil.ScanForm ref) {
+        JPanel p = GUIUtil.applyProp(new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 6, hidemode 3", "[grow,fill]")), ref);
+        p.setOpaque(false);
         return p;
+    }
+
+    /** A line of whole pieces from the left that takes a second line when the window is narrow. */
+    private static JPanel wrapLine() {
+        JPanel line = new JPanel(new io.xlogistx.gui.WrapLayout(FlowLayout.LEFT, 0, 2));
+        line.setOpaque(false);
+        // a wrapping panel knows its height only once it has its width: lay the form out again then
+        line.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                line.revalidate();
+            }
+        });
+        return line;
+    }
+
+    /** Pieces that stay together on a wrapping line (a label and its field); the right inset is the gap to the next group. */
+    private static JPanel group(JComponent... pieces) {
+        JPanel p = new JPanel(new MigLayout("insets 0 0 0 20, gapx 8"));
+        p.setOpaque(false);
+        for (JComponent piece : pieces) p.add(piece);
+        return p;
+    }
+
+    /** The Probes label, for the owner's Add probe line. */
+    public JLabel getProbesLabel() {
+        return probesLabel;
+    }
+
+    /**
+     * Shows the whole form, or folds it to one line with Run scan, Stop and the command (the
+     * Hide parameters link, 2026-12-06), so the result gets the height. Nothing of the form
+     * changes: Run reads the same fields either way.
+     */
+    public void setParametersVisible(boolean visible) {
+        if (visible == formCard.isVisible()) return;
+        if (visible) {
+            // back on the Command label's line, after Help
+            commandLine.add(run, "wmin pref", 2);
+            commandLine.add(stop, "wmin pref", 3);
+        } else {
+            foldedBar.add(run, "wmin pref", 0);
+            foldedBar.add(stop, "wmin pref", 1);
+            mirrorCommand();
+        }
+        formCard.setVisible(visible);
+        foldedBar.setVisible(!visible);
+        revalidate();
+        repaint();
+    }
+
+    /** Whether the whole form is on screen (true) or folded to one line. */
+    public boolean isParametersVisible() {
+        return formCard.isVisible();
+    }
+
+    private void mirrorCommand() {
+        foldedCommand.setText(command.getText().replaceAll("\\s+", " ").trim());
+        foldedCommand.setCaretPosition(0);
     }
 
     /** Fills the fields from a configuration and prints its command. */

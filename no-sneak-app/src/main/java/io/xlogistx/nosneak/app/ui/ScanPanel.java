@@ -127,6 +127,8 @@ public class ScanPanel extends JPanel {
 
     /** The scan set-up: fields that generate the command, and the command that refills them (2026-10-24). */
     private final ScanFormPanel form = new ScanFormPanel();
+    /** Hide parameters / Show parameters, after New scan on the title's line (2026-12-06). */
+    private final JButton parametersToggle = UITokens.link(GUIUtil.applyProp(new JButton(), NSAppUtil.ScanPage.PARAMETERS));
     /**
      * The ticked probes' names in a small read-only area (2026-11-25, the maintainer: "when I
      * select too many probes … it's taking a lot of space … replace it with a small read-only
@@ -240,6 +242,7 @@ public class ScanPanel extends JPanel {
      * time from the EDT.
      */
     public void resetPanel() {
+        showParameters(true); // a fold is never carried to the next sign-in
         form.reset();
         resultView.clear();
         storedView.clear();
@@ -271,7 +274,8 @@ public class ScanPanel extends JPanel {
     }
 
     private JPanel buildScanPanel() {
-        JPanel out = new JPanel(new MigLayout("insets 20 24 24 24, wrap 1, gapy 14, fill", "[grow,fill]", "[][]0[grow,fill]"));
+        // tighter margins than the other pages (2026-12-06): the height goes to the result
+        JPanel out = new JPanel(new MigLayout("insets 12 24 16 24, wrap 1, gapy 10, fill", "[grow,fill]", "[][][grow,fill]"));
         out.setName(NSAppUtil.ScanPage.PAGE.getName());
         out.setBackground(UITokens.color("xlogistx.ground", null, 0xF4F4F7));
 
@@ -279,18 +283,20 @@ public class ScanPanel extends JPanel {
         // New scan on the title's line, the subtitle under it, like every other page (2026-11-12:
         // it followed the title block, so it sat after the subtitle and a narrow window pushed it
         // off the page); "wmin pref": never narrower than its text
-        JPanel head = new JPanel(new MigLayout("insets 0, gapx 12, gapy 2, wrap 2", "[][]push"));
+        JPanel head = new JPanel(new MigLayout("insets 0, gapx 12", "[][][]push"));
         head.setOpaque(false);
         JLabel title = new JLabel(NSAppUtil.Screen.SCAN.getDisplayName());
         title.setFont(UITokens.font(Font.BOLD, 8f));
+        // the subtitle line is the title's tooltip since 2026-12-06: its height went to the result
+        title.setToolTipText(NSAppUtil.ScanPage.SUBTITLE.getDisplayName());
         head.add(title);
         newScanButton.addActionListener(_ -> newScan());
         // New scan sits on the left, beside the title (the maintainer, 2026-11-11: "new scan to the left")
         head.add(newScanButton, "gapleft 16, wmin pref");
-        JLabel sub = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanPage.SUBTITLE);
-        sub.setForeground(UITokens.muted());
-        head.add(sub, "span, wmin 0");
-        out.add(head, "growx");
+        // Hide parameters / Show parameters: folds the form to one line; never by itself
+        parametersToggle.addActionListener(_ -> showParameters(!form.isParametersVisible()));
+        head.add(parametersToggle, "wmin pref");
+        out.add(head, "growx, shrinky 0");
 
         // Add probe and the count on one line, the names under it in a two-row read-only area
         probeArea.setEditable(false);
@@ -302,12 +308,13 @@ public class ScanPanel extends JPanel {
         addProbe.putClientProperty("JButton.buttonType", "roundRect");
         addProbe.setMargin(new Insets(3, 10, 3, 10));
         addProbe.addActionListener(_ -> showProbeMenu());
-        JPanel probeControl = new JPanel(new MigLayout("insets 0, wrap 2, gapx 8, gapy 6, fillx", "[][grow,fill]"));
-        probeControl.setOpaque(false);
-        probeControl.add(addProbe, "wmin pref");
-        probeControl.add(probeCount, "wmin 0");
-        probeControl.add(probeArea, "span 2, growx, wmin 0");
-        form.setProbeControl(probeControl);
+        // Probes · Add probe · the count on one line (2026-12-06), the names under it
+        JPanel probeLine = new JPanel(new MigLayout("insets 0, gapx 8", "[][][]"));
+        probeLine.setOpaque(false);
+        probeLine.add(form.getProbesLabel());
+        probeLine.add(addProbe, "wmin pref");
+        probeLine.add(probeCount, "wmin 0");
+        form.setProbeControl(probeLine, probeArea);
         // the Service detection box is the all / none shortcut for the chips (2026-10-26)
         form.onServiceDetectionToggled(on -> {
             if (on) tickAllProbes();
@@ -317,9 +324,12 @@ public class ScanPanel extends JPanel {
         form.getHelpButton().addActionListener(_ -> showUsage());
         stopButton.addActionListener(_ -> onStop());
         form.getRunButton().addActionListener(_ -> onRun(form.getRunButton()));
-        out.add(form, "growx");
+        // the form keeps its height whatever the window's (2026-12-06): on a short page MigLayout
+        // shared the shortage out over every row, which cut the form's last line; the result is
+        // the one part that gives way
+        out.add(form, "growx, shrinky 0");
 
-        out.add(resultView, "grow, push");
+        out.add(resultView, "grow, push, hmin 0");
         return out;
     }
 
@@ -328,7 +338,16 @@ public class ScanPanel extends JPanel {
      * so the next scan starts from nothing without a trip through the history page. The
      * history, the probe library and a stored report open on their own cards are untouched.
      */
+    /** Shows the whole form or folds it to one line, and words the link for the other way. */
+    void showParameters(boolean visible) {
+        form.setParametersVisible(visible);
+        NSAppUtil.ScanPage text = visible ? NSAppUtil.ScanPage.PARAMETERS : NSAppUtil.ScanPage.PARAMETERS_SHOW;
+        parametersToggle.setText(text.getDisplayName());
+        parametersToggle.setToolTipText(text.getDescription());
+    }
+
     private void newScan() {
+        showParameters(true);
         form.reset();
         tickedProbes.clear();
         refreshProbeChips();

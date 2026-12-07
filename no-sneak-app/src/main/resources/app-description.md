@@ -28,7 +28,9 @@ signed in and the state of the MAC vendor list.
 
 Every page is in the sidebar on the left; the **View** menu lists the same pages. Rest the
 pointer on a sidebar item or a menu entry for a line on what the page is for; every button,
-option, filter segment and tab carries the same kind of tooltip.
+option, filter segment and tab carries the same kind of tooltip. The **File** menu has *Sign
+out*, which returns to the unlock screen, and *Exit*, which closes NoSneak like closing the
+window does.
 
 ### Scan
 
@@ -39,7 +41,11 @@ option, filter segment and tab carries the same kind of tooltip.
   it sets when you rest the pointer on it), the probes and the **command** they all build.
   The command is the truth: edit it and the form follows; change the form and the command is
   reprinted. Its box is two lines high and wraps, so a long list of targets stays readable;
-  Enter runs the scan, Shift+Enter starts a new line. *Host discovery only* and *Ports* are exclusive — the last one you touched wins,
+  Enter runs the scan, Shift+Enter starts a new line. **Hide parameters**, beside *New scan*,
+  folds the form to one line with *Run scan*, *Stop* and the command, so the result gets the
+  room on a small screen; *Show parameters* brings the form back, and nothing of it is changed
+  by folding. In a result's header the command sits in a box you can click and scroll.
+  *Host discovery only* and *Ports* are exclusive — the last one you touched wins,
   and a note under the command says when typed ports are not scanned. **Leave Ports empty and
   the selected probes decide**: the scan covers the ports they declare (ssh and https selected:
   22, 2222, 443, 8443), and the field's placeholder names them; with no probe selected it is 1-1024. Type

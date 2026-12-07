@@ -51,7 +51,15 @@ public class ScanResultView extends JPanel {
     private final CardLayout cards = new CardLayout();
     // every component is named, worded and described by NSAppUtil.ScanResult / HostDetail (the maintainer's rule, 2026-11-01)
     private final JLabel title = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanResult.TITLE);
-    private final JLabel meta = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanResult.META);
+    /**
+     * The command, the time and the duration in a read-only field of a fixed width (the
+     * maintainer, 2026-12-06: "put the command in a read-only text box … it will not wrap. It
+     * will have fixed size, and the user could click on it and move the cursor forward"): a
+     * long command scrolls inside it and can be selected and copied.
+     */
+    private final JTextField meta = GUIUtil.applyProp(new JTextField(META_COLUMNS), NSAppUtil.ScanResult.META);
+    /** The width of the command field, in characters. */
+    static final int META_COLUMNS = 40;
     private final BadgeLabel state = GUIUtil.applyProp(new BadgeLabel("", BadgeLabel.Tone.NEUTRAL), NSAppUtil.ScanResult.STATE);
     private final JLabel counts = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanResult.COUNTS);
     private final JButton copy = GUIUtil.applyProp(new JButton(new IconUtil.CopyIcon(16)), NSAppUtil.ScanResult.COPY);
@@ -89,18 +97,28 @@ public class ScanResultView extends JPanel {
         content.setOpaque(false);
 
         // header
-        // the command text is the one thing that gives way when the window is narrow (wmin 0 +
-        // JLabel's own ellipsis); everything else keeps its width
-        JPanel head = new JPanel(new MigLayout("insets 14 20 8 20, gapx 12, fillx", "[][grow,fill][]push[][][][]"));
+        // everything from the left, each piece at its own width (2026-12-06, "all the buttons
+        // after it, you make them left aligned"): nothing shrinks, and in a window too narrow
+        // for the line the last pieces take a second line
+        JPanel head = new JPanel(new io.xlogistx.gui.WrapLayout(FlowLayout.LEFT, 12, 4));
+        head.setBorder(BorderFactory.createEmptyBorder(10, 8, 4, 8));
         head.setOpaque(false);
+        // a wrapping panel knows its height only once it has its width: lay out again then
+        head.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                head.revalidate();
+            }
+        });
+        meta.setEditable(false);
         title.setFont(UITokens.font(Font.BOLD, 3f));
         meta.setFont(UITokens.mono(-1f));
         meta.setForeground(UITokens.muted());
         counts.setFont(UITokens.font(Font.PLAIN, -0.5f));
         head.add(title);
-        head.add(meta, "wmin 0, growx");
+        head.add(meta);
         head.add(state);
-        head.add(counts, "gapright 8");
+        head.add(counts);
         copy.addActionListener(_ -> {
             if (json != null) onCopy.accept(json);
         });
@@ -213,6 +231,9 @@ public class ScanResultView extends JPanel {
         if (parsed != null) {
             String when = parsed.startTime() != null ? parsed.startTime().replace('T', ' ').replaceAll("(\\.\\d+)?Z$", "") : "";
             meta.setText((parsed.command() != null ? parsed.command() : "") + (when.isEmpty() ? "" : "  ·  " + when) + "  ·  " + parsed.durationLabel());
+            // shown from its beginning; the whole text is the tooltip
+            meta.setCaretPosition(0);
+            meta.setToolTipText(meta.getText());
             counts.setText(NSAppUtil.text(NSAppUtil.ScanText.RESULT_COUNTS, parsed.upHosts().size(), parsed.openPortCount(),
                     parsed.tlsEndpointCount(), parsed.pqcReadyCount()));
         } else {

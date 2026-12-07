@@ -59,6 +59,14 @@ public class MenuBarFactory {
     private static JFrame statistics;
     /** The application and SSH figures of Help → Statistics: JSSH's controller. A field so a test can answer. */
     java.util.function.Supplier<org.zoxweb.shared.data.VMInfo> statisticsSource = () -> io.xlogistx.jssh.JSSHMain.controller().statistics();
+    /**
+     * What File → Exit runs: the window is told to close, so its listener closes JSSH, the
+     * session and the store before the process ends. A field so a test can record the click.
+     */
+    Runnable exitAction = () -> {
+        Window window = menuBar == null ? null : SwingUtilities.getWindowAncestor(menuBar);
+        if (window != null) window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
+    };
     /** The name of the scan in flight, null when none; set by the shell. */
     java.util.function.Supplier<String> runningScan = () -> null;
 
@@ -99,6 +107,12 @@ public class MenuBarFactory {
             if (ok == JOptionPane.OK_OPTION) ctx.session().logout();
         });
         file.add(logout);
+        // Exit (the maintainer, 2026-12-06: "add to the file menu item exit option. It has only
+        // sign out now"): the same as closing the window, so the frame's own closing code runs
+        file.addSeparator();
+        JMenuItem exit = GUIUtil.applyProp(new JMenuItem(), NSAppUtil.MenuBar.EXIT);
+        exit.addActionListener(_ -> exitAction.run());
+        file.add(exit);
 
         view.add(page(NSAppUtil.Screen.SCAN));
         view.add(page(NSAppUtil.Screen.SCAN_HISTORY));
