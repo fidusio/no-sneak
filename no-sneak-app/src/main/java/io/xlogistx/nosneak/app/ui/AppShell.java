@@ -137,7 +137,9 @@ public class AppShell extends JPanel {
         add(content, BorderLayout.CENTER);
         add(buildFooter(), BorderLayout.SOUTH);
 
-        ctx.session().onAuthChange(e -> {
+        // a login fires on the worker that ran it: the header, the sidebar and the cards are
+        // touched on the event thread (2026-12-06)
+        ctx.session().onAuthChange(e -> AppContext.onEventThread(() -> {
             if ((boolean) e.getNewValue()) {
                 String principal = ctx.session().getPrincipalID();
                 boolean admin = isSuperAdmin();
@@ -157,7 +159,7 @@ public class AppShell extends JPanel {
                 assistantPanel.resetPanel();
                 navigator.show(Screen.SCAN);
             }
-        });
+        }));
 
         navigator.show(Screen.SCAN);
     }
@@ -305,14 +307,14 @@ public class AppShell extends JPanel {
             BackgroundTask.run(this, null, () -> ctx.session().macVendorStatus(),
                     status -> vendors.setText(NSAppUtil.StatusBar.VENDORS_PREFIX.getDisplayName() + " " + SubjectPanel.syncStatusText(status)));
         };
-        ctx.session().onAuthChange(e -> {
+        ctx.session().onAuthChange(e -> AppContext.onEventThread(() -> {
             if ((boolean) e.getNewValue()) {
                 session.setText(NSAppUtil.StatusBar.SIGNED_IN.getDisplayName() + " " + ctx.session().getPrincipalID());
             } else {
                 session.setText(NSAppUtil.StatusBar.SESSION.getDisplayName());
             }
             refreshVendors.run();
-        });
+        }));
         ctx.session().onMacVendorsChange(_ -> SwingUtilities.invokeLater(refreshVendors));
 
         // Statistics (2026-12-04): shows the window, or brings it back from behind the application

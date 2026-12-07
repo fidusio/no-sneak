@@ -148,7 +148,9 @@ public class SubjectPanel extends JPanel {
         // Panels are built once (before login). Refresh on both login and logout: the Session
         // getters return empty once logged out, so this also clears the previous subject's rows
         // instead of leaving them stale, and resets the credential view.
-        ctx.session().onAuthChange(e -> {
+        // A login fires on the worker that ran it, so the lists and fields are touched on the
+        // event thread (2026-12-06); a sign-out fires there already and runs at once.
+        ctx.session().onAuthChange(e -> io.xlogistx.nosneak.app.ui.utility.AppContext.onEventThread(() -> {
             identifiers.refresh();
             addressSection.refresh();
             passwordSection.refresh();
@@ -184,7 +186,7 @@ public class SubjectPanel extends JPanel {
                 selectedAddress = null;
                 addrCountry.setSelectedIndex(-1);
             }
-        });
+        }));
 
         // API keys can also be created and deleted from the AI assistant's Providers page, so the
         // credential rows refresh on the session's credentials event, not only on this panel's

@@ -69,6 +69,17 @@ public class AppContext {
     /**
      * @return the shared top-level screen navigator.
      */
+    /**
+     * Runs {@code work} on the Swing event thread: at once when the caller is already on it,
+     * queued otherwise. For session listeners that touch components: a login fires its event on
+     * the worker thread that ran it, a sign-out and a theme switch fire on the event thread
+     * (2026-12-06).
+     */
+    public static void onEventThread(Runnable work) {
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) work.run();
+        else javax.swing.SwingUtilities.invokeLater(work);
+    }
+
     public Navigator nav() {
         return navigator;
     }

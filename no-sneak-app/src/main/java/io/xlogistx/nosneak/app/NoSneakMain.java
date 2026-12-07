@@ -203,14 +203,14 @@ public class NoSneakMain {
          * logout → the unlock screen. A field so {@link #applyTheme} can register it again after
          * dropping the old shell's listeners.
          */
-        private final java.beans.PropertyChangeListener authListener = e -> {
+        private final java.beans.PropertyChangeListener authListener = e -> AppContext.onEventThread(() -> {
             if ((boolean) e.getNewValue()) loadMacVendorsThenShow();
             else {
                 // the SSH sessions were opened by the subject who is leaving (2026-11-30)
                 io.xlogistx.jssh.JSSHMain.controller().close();
                 showSignedIn(false);
             }
-        };
+        });
 
         /**
          * After a login (2026-10-25): fill the MAC vendor table from the store, downloading the

@@ -1667,6 +1667,27 @@ it, and `load`s the live table — which only adds or replaces entries, so a sca
 moment keeps resolving. `macVendorStatus()` is the projected read behind the page's status line
 (entries in the live table, `creation_ts`, the `synced_ts` property).
 
+**Listeners and threads (2026-12-06).** A login fires `authenticated` on the worker thread
+that ran it (`UnlockPanel`'s `BackgroundTask`); a sign-out and the theme switch's replay fire on
+the event thread. A listener that touches components wraps its body in
+**`AppContext.onEventThread(Runnable)`**: run at once on the event thread, queued to it
+otherwise. Four listeners did not hop and changed components from the login worker until that
+day: `AppShell`'s two (header, sidebar and cards; the status bar), `SubjectPanel`'s (the
+Password, Identifiers and Addresses lists and the name fields) and the frame's `authListener`
+in `NoSneakMain`. The other panels already used `invokeLater`. Sign-out and the theme switch
+run exactly as before. Checked with `PageHeadActionsTest`, `ThemeSwitchReloadTest`,
+`UnlockPanelSignInTest` and `SessionListenersTest`; a login was not tried in the running app.
+The thread rule that goes with it (the maintainer, same day): store calls started from the GUI
+stay on Swing workers (`BackgroundTask`), TaskUtil is for the scan and the provider calls.
+Stated in full later that day: TaskUtil takes **short tasks that end** (under about 45 to 60
+seconds, a deterministic outcome: a connect, a close, incoming data), whose worker is released
+and reused; work that lasts for the life of a session or of the application gets a regular
+dedicated thread, never a pool worker. JSSH was audited against it the same day
+(`sshclient/CLAUDE.md` → *Conventions and gotchas* → *Which thread runs what*). Five
+store reads still run on the event thread itself (the chat list, the skills list, the chat's
+`+` popup, the provider key picker, the Password and Identifiers lists); left as they are by
+decision, to be revisited only if a page visibly stalls.
+
 Result convention: the account/auth mutators return **`void`** and **throw
 `AccessSecurityException`** on failure — the exception message is the human-readable reason the
 panel shows; success returns normally. This covers `loginUsernamePassword`,

@@ -435,6 +435,14 @@
 > `org.zoxweb:xlogistx-datastore` dependency, in the app's pom and in the parent's dependency
 > management. There is no command-line subject admin tool now; the app's own screens do those
 > jobs. Earlier notes that say Mongo is "deprecated" or "on standby" read as removed.
+> **2026-12-06, uncommitted — which thread runs what** (the maintainer, after an audit of every
+> store call site: "Whoever is controlling or making the call should use a thread. The task
+> util is mainly for like service processing … We should not change it"): store reads and
+> writes started from the GUI stay on Swing worker threads (gui-audio's `BackgroundTask` is a
+> `SwingWorker`); TaskUtil's executor and scheduler run the scan (through the `NIOSocket`) and
+> the assistant's provider calls. One fix came out of the audit: the four session listeners
+> that touched components from the login worker now run on the event thread
+> (`AppContext.onEventThread`; `no-sneak-app/CLAUDE.md` → *Session* → *Listeners and threads*).
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
