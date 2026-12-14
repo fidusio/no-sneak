@@ -42,6 +42,8 @@ public final class AppPrefs {
     static final String UI_FONT_SIZE = "ui.font.size";
     static final String SPEECH_MODEL = "ai.speech.model";
     static final String SPEECH_LANGUAGE = "ai.speech.language";
+    static final String MAIL_FROM = "mail.from";
+    static final String SIDEBAR_WIDTH = "ui.sidebar.width";
 
     /** The reply timeout's default (the http library's own 40 s) and bounds, in seconds; the Settings spinner moves in tens. */
     public static final int AI_TIMEOUT_DEFAULT = 40, AI_TIMEOUT_MIN = 10, AI_TIMEOUT_MAX = 600;
@@ -77,6 +79,16 @@ public final class AppPrefs {
         return Math.max(1, Math.min(60, PREFS.getInt(STATISTICS_REFRESH, 1)));
     }
 
+    /** The width the sidebar was dragged to (2026-12-14), in pixels; 0 when it never was, and the sidebar's own width applies. */
+    public static int sidebarWidth() {
+        return Math.max(0, PREFS.getInt(SIDEBAR_WIDTH, 0));
+    }
+
+    /** Records the sidebar's width, in pixels. */
+    public static void sidebarWidth(int pixels) {
+        PREFS.putInt(SIDEBAR_WIDTH, Math.max(0, pixels));
+    }
+
     /** Records the Statistics window's refresh rate, in seconds. */
     public static void statisticsRefreshSeconds(int seconds) {
         PREFS.putInt(STATISTICS_REFRESH, Math.max(1, Math.min(60, seconds)));
@@ -106,6 +118,18 @@ public final class AppPrefs {
     public static void speechModel(String source) {
         if (source == null || source.isBlank()) PREFS.remove(SPEECH_MODEL);
         else PREFS.put(SPEECH_MODEL, source.trim());
+    }
+
+    /** The sender's address the Send by email form last used (2026-12-14), or null. */
+    public static String mailFrom() {
+        String from = PREFS.get(MAIL_FROM, null);
+        return from == null || from.isBlank() ? null : from;
+    }
+
+    /** Records the sender's address of a message that was sent; null or blank forgets it. */
+    public static void mailFrom(String from) {
+        if (from == null || from.isBlank()) PREFS.remove(MAIL_FROM);
+        else PREFS.put(MAIL_FROM, from.trim());
     }
 
     /** The language the chat's microphone transcribes in: {@code en}, the default, or {@code auto}. */

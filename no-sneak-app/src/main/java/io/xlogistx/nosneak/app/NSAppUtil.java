@@ -826,6 +826,249 @@ public class NSAppUtil {
         }
     }
 
+    /** The Email page (2026-12-14): the mail servers a chat's PDF is sent through, zoxweb SMTPConfig rows kept per subject. */
+    public enum MailPage implements GetNameDescriptionDisplay {
+        PAGE("mail", "Email", "Mail servers you send a chat's PDF through: a host, a port, a user and a password, kept sealed under your account."),
+        NEW("mail.new", "New mail server", "Add an SMTP server and its login"),
+        SEARCH("mail.search", "Search label, host, user", "Filters the mail servers by label, host, port or user"),
+        COUNT("mail.count", "", "How many mail servers are listed"),
+        EMPTY("mail.empty", "No mail server yet", null),
+        TABLE("mail.table", "Mail servers", "Your mail servers; select one for its details, double-click to edit it"),
+        STATUS("mail.status", "", "What the last save, delete or test message did"),
+        HOWTO_TITLE("mail.howto", "How sending by email works", null),
+        HOWTO_TEXT("mail.howto.text", "A mail server is an SMTP host, a port, a user and a password, kept sealed in your encrypted store. On the Chat page, Send by email makes a PDF of the whole chat, of the messages you selected or of one reply, and sends it attached through the server you pick, after you confirm the recipients. The connection is always encrypted: port 465 uses TLS from the start, any other port must upgrade with STARTTLS. Nothing is sent by itself.", null),
+        HOWTO_NEW("mail.howto.new", "New mail server", "The host, the port (587 when left empty), the user and the password your mail service gave you."),
+        SERVER_TITLE("mail.server.title", "", "The selected mail server"),
+        EDIT("mail.server.edit", "Edit", "Change the label, the host, the port, the user or the password"),
+        DELETE("mail.server.delete", "Delete", "Delete the mail server and its password from your store"),
+        DELETE_DIALOG("mail.server.delete.dialog", "Delete mail server", null),
+        TEST("mail.server.test", "Send test message", "Send a short message through this server to an address you give, to check the settings"),
+        TEST_DIALOG("mail.server.test.dialog", "Send test message", null),
+        FACT_HOST("mail.server.host", "Host", null),
+        FACT_PORT("mail.server.port", "Port", null),
+        FACT_USER("mail.server.user", "User", null),
+        FACT_SECURITY("mail.server.security", "Encryption", null),
+        FACT_PASSWORD("mail.server.password", "Password", null),
+        PASSWORD_HIDDEN("mail.server.password.hidden", "Stored sealed; never shown", null),
+        FACT_TRUST("mail.server.trust", "Certificate", null),
+        TRUST_CHECKED("mail.server.trust.checked", "Checked before the login", null),
+        TRUST_ACCEPTED("mail.server.trust.accepted", "Accepted without a check: this host is trusted", null);
+
+        private final GetNameDescriptionDisplay gndd;
+
+        MailPage(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+
+    /** The mail server editor of the Email page (2026-12-14). */
+    public enum MailEditor implements GetNameDescriptionDisplay {
+        EDITOR("mailEditor", "Edit mail server", "A mail server's label, host, port, user and password"),
+        TITLE_NEW("mailEditor.title.new", "New mail server", null),
+        TITLE_EDIT("mailEditor.title.edit", "Edit mail server", null),
+        BACK("mailEditor.back", "Email", "Back to the mail servers; what was typed here is not saved"),
+        LABEL("mailEditor.label", "Label", null),
+        LABEL_FIELD("mailEditor.label.field", "", "A name for this server, unique among your mail servers; the host itself when left empty"),
+        HOST("mailEditor.host", "Host", null),
+        HOST_FIELD("mailEditor.host.field", "", "The SMTP server's host name, for example smtp.mailgun.org"),
+        PORT("mailEditor.port", "Port", null),
+        PORT_FIELD("mailEditor.port.field", "", "The SMTP port; empty means 587. Port 465 uses TLS from the start, any other port must upgrade with STARTTLS"),
+        USER("mailEditor.user", "User", null),
+        USER_FIELD("mailEditor.user.field", "", "The user name the server signs you in with, often an email address"),
+        PASSWORD("mailEditor.password", "Password", null),
+        PASSWORD_FIELD("mailEditor.password.field", "", "The server's password, kept sealed in your store. Editing a server: leave it empty to keep the stored one"),
+        TRUST("mailEditor.trust", "Certificate", null),
+        TRUST_BOX("mailEditor.trust.box", "Trust this host", "Selected, this host's certificate is accepted without being checked; the connection is still encrypted. For a server with a self-signed certificate, or when a security program on this computer inspects encrypted connections. Leave it unselected otherwise"),
+        NOTE("mailEditor.note", "The connection is always encrypted: port 465 uses TLS from the start, any other port must upgrade with STARTTLS before the login. The password is stored sealed and never shown again.", null),
+        MESSAGE("mailEditor.message", "", "Why the mail server cannot be saved yet"),
+        SAVE("mailEditor.save", "Save", "Save the mail server in your store"),
+        CANCEL("mailEditor.cancel", "Cancel", "Back to the mail servers without saving");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        MailEditor(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+
+    /** The columns of the Email page's table, in order; {@code MailModel} reads its headers here. */
+    public enum MailColumn implements GetNameDescriptionDisplay {
+        LABEL("mail.col.label", "Label", "The mail server's label"),
+        HOST("mail.col.host", "Host", "The SMTP server's host name"),
+        PORT("mail.col.port", "Port", "The SMTP port"),
+        USER("mail.col.user", "User", "The user name the server signs you in with"),
+        SECURITY("mail.col.security", "Encryption", "How the connection is encrypted, by the port");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        MailColumn(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+
+    /** The Send by email form (2026-12-14): a PDF made from a chat, attached to a message the subject addresses and confirms. */
+    public enum MailSendForm implements GetNameDescriptionDisplay {
+        DIALOG("mailSend", "Send by email", "Send a PDF made from the chat, attached to an email, through one of your mail servers"),
+        SERVER("mailSend.server", "Mail server", null),
+        SERVER_BOX("mailSend.server.box", "", "The mail server the message goes through; add one on the Email page"),
+        FROM("mailSend.from", "From", null),
+        FROM_FIELD("mailSend.from.field", "", "The sender's address; the server's user when left empty. The last one you used is remembered"),
+        TO("mailSend.to", "To", null),
+        TO_FIELD("mailSend.to.field", "", "The recipients, separated by commas or spaces"),
+        CC("mailSend.cc", "Cc", null),
+        CC_FIELD("mailSend.cc.field", "", "Recipients in copy, separated by commas or spaces; may be empty"),
+        SUBJECT("mailSend.subject", "Subject", null),
+        SUBJECT_FIELD("mailSend.subject.field", "", "The message's subject"),
+        NOTE("mailSend.note", "Message", null),
+        NOTE_AREA("mailSend.note.area", "", "The text of the message; the PDF is attached to it"),
+        ATTACHMENT("mailSend.attachment", "Attachment", null),
+        ATTACHMENT_FIELD("mailSend.attachment.field", "", "The PDF's file name as the recipient sees it"),
+        PREVIEW("mailSend.preview", "Preview PDF", "Show the PDF that will be attached"),
+        PREVIEW_DIALOG("mailSend.preview.dialog", "PDF to send", null),
+        MESSAGE("mailSend.message", "", "Why the message cannot be sent yet, or what the send did"),
+        SEND("mailSend.send", "Send", "Send the message with the PDF attached, after one confirmation that names the recipients"),
+        CANCEL("mailSend.cancel", "Cancel", "Close without sending"),
+        CONFIRM_DIALOG("mailSend.confirm.dialog", "Send by email", null),
+        NO_SERVER_DIALOG("mailSend.noServer.dialog", "Send by email", null);
+
+        private final GetNameDescriptionDisplay gndd;
+
+        MailSendForm(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+
+    /** What the Email page and the Send by email form say (2026-12-14): refusals, questions and status lines. The description says when. */
+    public enum MailText implements GetNameDescriptionDisplay {
+        NO_HOST("mail.text.noHost", "Give the mail server's host name.", "A server saved with no host"),
+        BAD_PORT("mail.text.badPort", "A port is a number from 1 to 65535.", "A port that is not one"),
+        NO_USER("mail.text.noUser", "Give the user name the server signs you in with.", "A server saved with no user"),
+        NO_PASSWORD("mail.text.noPassword", "Give the server's password.", "A new server saved with no password"),
+        LABEL_TOO_LONG("mail.text.labelTooLong", "A label is at most %d characters.", "A label over the limit"),
+        LABEL_TAKEN("mail.text.labelTaken", "A mail server of yours already has the label \"%s\".", "A label another server has"),
+        ONE("mail.text.one", "1 mail server", "A count of one"),
+        MANY("mail.text.many", "%d mail servers", "A count of several"),
+        SHOWN("mail.text.shown", "%d of %d mail servers", "The count while a search hides some"),
+        SECURITY_TLS("mail.text.security.tls", "TLS from the start", "Port 465"),
+        SECURITY_STARTTLS("mail.text.security.starttls", "STARTTLS required", "Any port but 465"),
+        SAVED("mail.text.saved", "Mail server \"%s\" saved.", "A server was saved"),
+        DELETE_QUESTION("mail.text.delete.question", "Delete the mail server \"%s\" and its password from your store?", "Asked before a server is deleted"),
+        DELETED("mail.text.deleted", "Mail server \"%s\" deleted.", "A server was deleted"),
+        GONE("mail.text.gone", "The mail server \"%s\" is no longer in your store.", "A server deleted meanwhile"),
+        TEST_ASK("mail.text.test.ask", "Send a test message through \"%s\" to this address:", "Asked before a test message"),
+        TEST_SENDING("mail.text.test.sending", "Sending a test message to %s…", "While the test message is sent"),
+        TEST_SENT("mail.text.test.sent", "Test message sent to %s through %s. Check that mailbox.", "The server accepted the test message"),
+        TEST_SUBJECT("mail.text.test.subject", "NoSneak test message", "The test message's subject"),
+        TEST_BODY("mail.text.test.body", "This message was sent by NoSneak to check the mail server \"%s\" (%s). Nothing else follows.", "The test message's text"),
+        NO_SERVER("mail.text.noServer", "You have no mail server yet. Add one on the Email page (Account > Email), then send again.", "Send by email with no server saved"),
+        PICK_SERVER("mail.text.pickServer", "Pick the mail server to send through.", "Send with no server picked"),
+        NO_TO("mail.text.noTo", "Give at least one recipient in To.", "Send with no recipient"),
+        BAD_ADDRESS("mail.text.badAddress", "\"%s\" is not an email address.", "An address that is not one"),
+        NO_SUBJECT("mail.text.noSubject", "Give the message a subject.", "Send with no subject"),
+        NO_ATTACHMENT_NAME("mail.text.noAttachmentName", "Give the PDF a file name.", "Send with no attachment name"),
+        DEFAULT_NOTE("mail.text.defaultNote", "The report is attached as a PDF.", "The message text the form starts with"),
+        BUILDING("mail.text.building", "Building the PDF…", "While the PDF is made"),
+        PDF_FAILED("mail.text.pdfFailed", "The PDF could not be made: %s", "The PDF conversion failed"),
+        SENDING("mail.text.sending", "Sending to %s…", "While the message is sent"),
+        SENT("mail.text.sent", "Sent to %s through %s.", "The server accepted the message"),
+        CONFIRM("mail.text.confirm", "Send \"%s\" (%s) by email?\n\nThrough: %s\nFrom: %s\nTo: %s", "Asked before a send: the attachment, its size, the server, the sender, the recipients"),
+        CONFIRM_CC("mail.text.confirm.cc", "\nCc: %s", "The copy recipients in the send question"),
+        CONFIRM_NOTE("mail.text.confirm.note", "\n\nThe PDF leaves this computer and your encrypted store.", "The last line of the send question"),
+        FAIL_AUTH("mail.text.fail.auth", "The mail server refused the user name or the password.", "A login the server refused"),
+        FAIL_HOST("mail.text.fail.host", "The host %s was not found. Check the host name.", "A host name that does not resolve"),
+        FAIL_CONNECT("mail.text.fail.connect", "No connection to %s. Check the host, the port and the network.", "A connection refused or unreachable"),
+        FAIL_TIMEOUT("mail.text.fail.timeout", "%s did not answer in time.", "A connect or a read that timed out"),
+        FAIL_TLS("mail.text.fail.tls", "The encrypted connection to %s could not be set up: %s", "A TLS failure: an untrusted certificate, or a server without STARTTLS"),
+        FAIL_RECIPIENT("mail.text.fail.recipient", "The mail server refused the message: %s", "A sender or a recipient the server refused"),
+        FAIL_OTHER("mail.text.fail.other", "The message was not sent: %s", "Any other failure, with the reason as it came");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        MailText(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+
     /** What the unlock screen says (2026-12-04): hints, refusals, progress and store failures. The description says when. */
     public enum UnlockText implements GetNameDescriptionDisplay {
         CREATE_HINT("unlock.text.hint.create", "No vault here: a new vault, database and operator account will be created.", "A location with no vault"),
@@ -1122,6 +1365,7 @@ public class NSAppUtil {
         NOT_A_SCRIPT("session.text.notAScript", "Not a script", "A row saved as a script that is not one"),
         NOT_A_HOST_GROUP("session.text.notAHostGroup", "Not a host group", "A row saved as a host group that is not one"),
         CREDENTIAL_NO_SECRET("session.text.credential.noSecret", "The credential has no secret", "A login saved with no password and no key"),
+        MAIL_NO_PASSWORD("session.text.mail.noPassword", "The mail server has no password", "A mail server saved with no password"),
         REGISTRATION_FAILED("session.text.registrationFailed", "Registration failed: %s", "A registration the store refused, and why"),
         VENDOR_LIST_EMPTY("session.text.vendorListEmpty", "the vendor list from %s is empty or not a manuf file", "A MAC vendor download that is not the list"),
         NO_SCAN_SOCKET("session.text.noScanSocket", "Could not open the scanning socket: %s", "The scanner could not start");
@@ -1255,6 +1499,7 @@ public class NSAppUtil {
         PROVIDERS("nav.providers", "Providers", "Which of your API keys the assistant may use, and their models"),
         PROFILE("nav.profile", "Profile", "Your name, password, identifiers and addresses"),
         API_KEYS("nav.apiKeys", "API Keys", "The third-party keys the assistant borrows"),
+        EMAIL("nav.email", "Email", "The mail servers a chat's PDF is sent through"),
         SETTINGS("nav.settings", "Settings", "The look and text size, the MAC vendor list, the assistant's reply timeout, and the store's backup and restore"),
         ACL("nav.acl", "Access Control", "Subjects, permissions, roles and grants (super-admin only)");
 
@@ -1791,7 +2036,8 @@ public class NSAppUtil {
         SECTION_ACCOUNT("shell.section.account", "Account", null),
         SECTION_ADMIN("shell.section.admin", "Admin", null),
         HELP("shell.help", "Help", "Every page, and what the tool will not do"),
-        VERSION("shell.version", "", "version, Java, platform, store");
+        VERSION("shell.version", "", "version, Java, platform, store"),
+        SIDEBAR_RESIZE("shell.sidebar.resize", "", "Drag to make the sidebar wider or narrower; double-click for the usual width");
 
         private final GetNameDescriptionDisplay gndd;
 

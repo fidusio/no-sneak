@@ -98,6 +98,20 @@ public class ChatPanel extends JPanel {
      */
     private AIChat drawnChat;
     /**
+     * Select messages (2026-12-14; the maintainer: "create a PDF for the whole chat or for a
+     * specific section of the chat"). While on, every prompt carries a box and {@link #picked}
+     * holds the places, in the chat, of the selected messages (a message is a prompt, what was
+     * attached to it and its reply). View state only: nothing is stored, and the selection ends
+     * with the chat that is open.
+     */
+    private boolean selecting;
+    private final java.util.TreeSet<Integer> picked = new java.util.TreeSet<>();
+    private JToggleButton selectMessages;
+    private JButton chatByEmail;
+    private JPanel selectionBar;
+    private JLabel selectionCount;
+    private JButton selectionPDF, selectionEmail, selectionNone;
+    /**
      * Dictation (2026-11-27): the microphone at the right end of the input box. A click starts
      * listening, a second click stops and the text lands in the prompt; hidden where the
      * platform has no speech engine ({@link SpeechInput#isSupported()}).
@@ -496,7 +510,14 @@ public class ChatPanel extends JPanel {
             history.startNewChat();
             chatCards.show("list");
         });
-        for (JButton b : new JButton[]{allChats, edit, chatToPDF, newChat}) b.putClientProperty("JButton.buttonType", "toolBarButton");
+        // the whole chat by email, and the selection of a part of it (2026-12-14)
+        chatByEmail = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 16)), AIAssistantUtil.ChatPage.CHAT_BY_EMAIL);
+        chatByEmail.addActionListener(_ -> mailChat(chatByEmail, false));
+        selectMessages = GUIUtil.applyProp(new JToggleButton(new IconUtil.CheckIcon(16)), AIAssistantUtil.ChatPage.SELECT_MESSAGES);
+        selectMessages.addActionListener(_ -> setSelecting(selectMessages.isSelected()));
+        // both sit on the options' second line, which wraps: two more buttons in the head cut
+        // All chats and New chat with dots at 1000 points
+        for (AbstractButton b : new AbstractButton[]{allChats, edit, chatToPDF, chatByEmail, selectMessages, newChat}) b.putClientProperty("JButton.buttonType", "toolBarButton");
         headActions = new JPanel(new MigLayout("insets 0, gapx 8"));
         headActions.setOpaque(false);
         headActions.add(allChats);
@@ -533,6 +554,8 @@ public class ChatPanel extends JPanel {
         historyRow.add(startHistoryHere);
         historyRow.add(clearHistory);
         historyRow.add(autoCopyCode);
+        historyRow.add(selectMessages);
+        historyRow.add(chatByEmail);
 
         options = new JPanel(new MigLayout("insets 0, gapx 8, gapy 4, wrap 4", "[][][][]push"));
         options.setOpaque(false);
@@ -541,6 +564,30 @@ public class ChatPanel extends JPanel {
         options.add(modelLabel);
         options.add(modelSelector, "wmin 320");
         options.add(historyRow, "span, growx, wmin 0, pad 0 -8 0 0");
+
+        // the selection's own line, shown only while Select messages is on
+        selectionBar = new JPanel(new WrapLayout(FlowLayout.LEFT, 8, 2));
+        selectionBar.setOpaque(false);
+        selectionBar.setName(AIAssistantUtil.ChatPage.SELECTION_BAR.getName());
+        selectionCount = GUIUtil.applyProp(new JLabel(), AIAssistantUtil.ChatPage.SELECTION_COUNT);
+        selectionCount.setForeground(UITokens.muted());
+        JButton selectionAll = GUIUtil.applyProp(new JButton(), AIAssistantUtil.ChatPage.SELECTION_ALL);
+        selectionAll.addActionListener(_ -> pickAll(true));
+        selectionNone = GUIUtil.applyProp(new JButton(), AIAssistantUtil.ChatPage.SELECTION_NONE);
+        selectionNone.addActionListener(_ -> pickAll(false));
+        selectionPDF = GUIUtil.applyProp(new JButton(new IconUtil.PDFIcon(16)), AIAssistantUtil.ChatPage.SELECTION_PDF);
+        selectionPDF.addActionListener(_ -> showSelectionAsPDF(selectionPDF));
+        selectionEmail = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 16)), AIAssistantUtil.ChatPage.SELECTION_EMAIL);
+        selectionEmail.addActionListener(_ -> mailChat(selectionEmail, true));
+        JButton selectionDone = GUIUtil.applyProp(new JButton(), AIAssistantUtil.ChatPage.SELECTION_DONE);
+        selectionDone.addActionListener(_ -> setSelecting(false));
+        selectionBar.add(selectionCount);
+        for (JButton b : new JButton[]{selectionAll, selectionNone, selectionPDF, selectionEmail, selectionDone}) {
+            b.putClientProperty("JButton.buttonType", "toolBarButton");
+            selectionBar.add(b);
+        }
+        selectionBar.setVisible(false);
+        options.add(selectionBar, "span, growx, wmin 0, pad 0 -8 0 0, hidemode 3");
 
         transcriptScroll = new JScrollPane(transcript,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -916,6 +963,11 @@ public class ChatPanel extends JPanel {
         AIChat chat = ctx.currentChat();
         // a chat opened with a saved marker: Send history on, so the marker is in force
         if (chat != drawnChat && HistoryMarker.isSet(chat)) sendFullHistory.setSelected(true);
+        // a selection is about the chat it was made in
+        if (chat != drawnChat) {
+            selecting = false;
+            picked.clear();
+        }
         drawnChat = chat;
         syncProviderSelector(chat);
         fillModels(ctx, modelSelector, chat != null ? chat.getProvider() : null);
@@ -930,6 +982,7 @@ public class ChatPanel extends JPanel {
             for (NVEntity e : chat.getMessages().values()) {
                 AIMessage m = (AIMessage) e;
                 if (start > 0 && index == start) addHistoryMarker();
+                if (selecting) addSelectionBox(index);
                 AIRequest req = m.getAIRequest();
                 if (req != null && req.getContent() != null) {
                     addMessage(req.getContent(), true, null, null, null, null, index);
@@ -943,6 +996,7 @@ public class ChatPanel extends JPanel {
             if (start > 0 && index == start) addHistoryMarker();
         }
         syncHistoryControls();
+        syncSelection();
         // removeAll took the conditional entries with it; put the still-pending ones back last
         pendingViews.clear();
         refreshPendingPanel();
@@ -962,17 +1016,116 @@ public class ChatPanel extends JPanel {
      * background worker because the images come out of the store.
      */
     private void showChatAsPDF(JComponent owner) {
-        AIChat chat = ctx.currentChat();
-        if (chat == null) {
-            JOptionPane.showMessageDialog(this, "Open a chat first (Chat > New chat)", AIAssistantUtil.ChatPage.PDF_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        if (chat.getMessages().size() == 0) {
-            JOptionPane.showMessageDialog(this, "This chat has no messages yet.", AIAssistantUtil.ChatPage.PDF_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
+        AIChat chat = chatWithMessages(AIAssistantUtil.ChatPage.PDF_DIALOG);
+        if (chat == null) return;
         String title = ChatHistoryModel.title(chat);
-        AssistantUtil.showAsPDF(owner, title + " — PDF", () -> chatToMarkdown(ctx, chat, title));
+        AssistantUtil.showAsPDF(owner, AIAssistantUtil.text(AIAssistantUtil.ChatPage.TEXT_PDF_TITLE, title), () -> chatToMarkdown(ctx, chat, title));
+    }
+
+    /** The open chat when it has a message; else says why not under {@code dialog}'s title and returns null. */
+    private AIChat chatWithMessages(GetNameDescriptionDisplay dialog) {
+        AIChat chat = ctx.currentChat();
+        if (chat != null && chat.getMessages().size() > 0) return chat;
+        JOptionPane.showMessageDialog(this, (chat == null ? AIAssistantUtil.ChatPage.TEXT_NO_CHAT : AIAssistantUtil.ChatPage.TEXT_NO_MESSAGES).getDisplayName(),
+                dialog.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
+        return null;
+    }
+
+    // ── Select messages, and the chat by email (2026-12-14) ─────────────────────────────────
+
+    /** Turns the selection on or off: the boxes on the prompts and the selection's line follow; off forgets the picks. */
+    void setSelecting(boolean on) {
+        if (on && chatWithMessages(AIAssistantUtil.ChatPage.SELECT_MESSAGES) == null) on = false;
+        selecting = on;
+        if (!on) picked.clear();
+        redrawKeepingScroll(false);
+    }
+
+    boolean isSelecting() {
+        return selecting;
+    }
+
+    /** The places, in the chat, of the selected messages, in order. */
+    java.util.List<Integer> pickedMessages() {
+        return new ArrayList<>(picked);
+    }
+
+    /** Selects or unselects the message at this place in the chat; for a box and for a test. */
+    void pick(int index, boolean on) {
+        AIChat chat = ctx.currentChat();
+        if (chat == null || index < 0 || index >= chat.getMessages().size()) return;
+        if (on) picked.add(index);
+        else picked.remove(index);
+        syncSelection();
+    }
+
+    private void pickAll(boolean on) {
+        AIChat chat = ctx.currentChat();
+        picked.clear();
+        if (on && chat != null) for (int i = 0; i < chat.getMessages().size(); i++) picked.add(i);
+        redrawKeepingScroll(false);
+    }
+
+    /** The box above a prompt while the selection is on. */
+    private void addSelectionBox(int index) {
+        JCheckBox box = GUIUtil.applyProp(new JCheckBox("", picked.contains(index)), AIAssistantUtil.ChatPage.SELECTION_BOX);
+        box.setName(AIAssistantUtil.ChatPage.SELECTION_BOX.getName() + "." + index);
+        box.setOpaque(false);
+        box.setForeground(UITokens.muted());
+        box.addActionListener(_ -> pick(index, box.isSelected()));
+        transcript.add(box, "alignx leading");
+    }
+
+    /** The head buttons and the selection's line follow the state: no mail hook, no mail button. */
+    private void syncSelection() {
+        if (selectionBar == null) return;
+        boolean mail = ctx.getReportMailer() != null;
+        chatByEmail.setVisible(mail);
+        selectionEmail.setVisible(mail);
+        selectMessages.setSelected(selecting);
+        selectionBar.setVisible(selecting);
+        int n = picked.size();
+        selectionCount.setText(n == 1 ? AIAssistantUtil.ChatPage.TEXT_SELECTED_ONE.getDisplayName()
+                : AIAssistantUtil.text(AIAssistantUtil.ChatPage.TEXT_SELECTED_MANY, n));
+        selectionPDF.setEnabled(n > 0);
+        selectionEmail.setEnabled(n > 0);
+        selectionNone.setEnabled(n > 0);
+    }
+
+    private void showSelectionAsPDF(JComponent owner) {
+        AIChat chat = ctx.currentChat();
+        if (chat == null || picked.isEmpty()) return;
+        String title = AIAssistantUtil.text(AIAssistantUtil.ChatPage.TEXT_SELECTION_TITLE, ChatHistoryModel.title(chat));
+        java.util.Set<Integer> include = new java.util.TreeSet<>(picked);
+        AssistantUtil.showAsPDF(owner, AIAssistantUtil.text(AIAssistantUtil.ChatPage.TEXT_PDF_TITLE, title),
+                () -> chatToMarkdown(ctx, chat, title, include::contains));
+    }
+
+    /**
+     * Hands the chat, or its selected messages, to the host's mailer as a PDF to build. Nothing
+     * is sent here: the host shows its own form and asks before it sends.
+     */
+    void mailChat(Component owner, boolean selection) {
+        AssistantContext.ReportMailer mailer = ctx.getReportMailer();
+        AIChat chat = chatWithMessages(AIAssistantUtil.ChatPage.CHAT_BY_EMAIL);
+        if (mailer == null || chat == null || (selection && picked.isEmpty())) return;
+        String chatTitle = ChatHistoryModel.title(chat);
+        if (!selection) {
+            mailer.mail(owner, chatTitle, () -> AssistantUtil.toPDF(chatToMarkdown(ctx, chat, chatTitle)));
+            return;
+        }
+        String title = AIAssistantUtil.text(AIAssistantUtil.ChatPage.TEXT_SELECTION_TITLE, chatTitle);
+        java.util.Set<Integer> include = new java.util.TreeSet<>(picked);
+        mailer.mail(owner, title, () -> AssistantUtil.toPDF(chatToMarkdown(ctx, chat, title, include::contains)));
+    }
+
+    /** One reply by email, from its bubble's mail icon. */
+    private void mailReply(String response) {
+        AssistantContext.ReportMailer mailer = ctx.getReportMailer();
+        AIChat chat = ctx.currentChat();
+        if (mailer == null || response == null) return;
+        mailer.mail(this, chat != null ? ChatHistoryModel.title(chat) : AIAssistantUtil.ChatBubble.PDF_DIALOG.getDisplayName(),
+                () -> AssistantUtil.toPDF(response));
     }
 
     /**
@@ -982,6 +1135,15 @@ public class ChatPanel extends JPanel {
      * non-image source, is listed by name instead.
      */
     static String chatToMarkdown(AssistantContext ctx, AIChat chat, String title) {
+        return chatToMarkdown(ctx, chat, title, _ -> true);
+    }
+
+    /**
+     * As {@link #chatToMarkdown(AssistantContext, AIChat, String)}, for the messages whose place
+     * in the chat {@code include} accepts: the selection of the chat page.
+     */
+    static String chatToMarkdown(AssistantContext ctx, AIChat chat, String title, java.util.function.IntPredicate include) {
+        int index = -1;
         StringBuilder sb = new StringBuilder();
         sb.append("# ").append(title).append("\n\n");
         if (chat.getProvider() != null || chat.getModel() != null) {
@@ -993,6 +1155,7 @@ public class ChatPanel extends JPanel {
         }
         for (NVEntity e : chat.getMessages().values()) {
             AIMessage m = (AIMessage) e;
+            if (!include.test(++index)) continue;
             AIRequest req = m.getAIRequest();
             AIResponse res = m.getAIResponse();
             if (req != null && req.getContent() != null) {
@@ -1283,7 +1446,9 @@ public class ChatPanel extends JPanel {
                 }, saveAs,
                 user ? () -> insertIntoComposer(response) : null,
                 // the first prompt carries no flag: history from it on is the whole conversation
-                user && index > 0 ? () -> markHistory(marked ? 0 : index) : null, marked);
+                user && index > 0 ? () -> markHistory(marked ? 0 : index) : null, marked,
+                // a reply carries a mail icon when the host can send (2026-12-14)
+                !user && ctx.getReportMailer() != null ? () -> mailReply(response) : null);
         String cons = user
                 ? "wmin 0, wmax 60%, alignx trailing"
                 : "growx, wmin 0, wmax 92%, alignx leading";
@@ -1861,6 +2026,8 @@ public class ChatPanel extends JPanel {
     }
 
     public void reset() {
+        selecting = false;
+        picked.clear();
         sendFullHistory.setSelected(false);
         autoCopyCode.setSelected(false);
         pendingSkills.clear();

@@ -12,6 +12,16 @@ detail lives in the module `CLAUDE.md` files, named below.*
 
 **Maintainer's own items**
 1. **Live checks owed**, in the order the features landed:
+   - (2026-12-14, a chat's PDF by email) *Account → Email*: add the Mailgun server (host, 587 or
+     465, the SMTP user and password), **Send test message** to your own address arrives; on the
+     Chat page **Send chat by email** (under the Model box) sends the whole chat as a PDF, **Select messages**
+     then *Send selection by email* sends only the selected ones, the envelope under a reply
+     sends that reply; the question names the server and every recipient and Cancel sends
+     nothing; a wrong password reads *The mail server refused the user name or the password*.
+     No message has gone to a real mail server yet. zoxweb-core: `HTTPMediaType.APPLICATION_PDF`
+     listed the extension `json` instead of `pdf`: fixed in zoxweb-core's source on 2026-12-14
+     at the maintainer's request and its jar reinstalled; the `.pdf` check in
+     `SMTPSender.attachmentType` is removed, so install zoxweb-core first.
    - first sign-in downloads the Wireshark vendor list and a LAN scan names vendors; the next
      sign-in does not download; *Account → Settings → Sync MAC vendors* replaces the list;
    - a scan with no probe chips sends no probe traffic; ticking *Service detection* fills the strip;

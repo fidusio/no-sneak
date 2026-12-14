@@ -88,6 +88,31 @@ public class AssistantContext {
         if (speech != null) this.speech = speech;
     }
 
+    /**
+     * Sends a PDF made from the chat by email (2026-12-14). The host implements it: this module
+     * knows no mail server and holds no mail credential, it only hands over what to send.
+     */
+    @FunctionalInterface
+    public interface ReportMailer {
+        /**
+         * @param owner the component the request came from, for the host's window
+         * @param title what the PDF is, the chat's title: the host's default subject and file name
+         * @param pdf   builds the PDF; called off the event thread, and only if the subject goes on
+         */
+        void mail(java.awt.Component owner, String title, java.util.concurrent.Callable<byte[]> pdf);
+    }
+
+    /** Null until the host sets one: the chat then offers no Send by email. */
+    private volatile ReportMailer reportMailer;
+
+    public ReportMailer getReportMailer() {
+        return reportMailer;
+    }
+
+    public void setReportMailer(ReportMailer reportMailer) {
+        this.reportMailer = reportMailer;
+    }
+
     public AssistantContext(AICredentialSource credentials, AIRepository repository) {
         this.credentials = credentials;
         this.repository = repository;

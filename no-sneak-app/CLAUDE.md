@@ -205,6 +205,8 @@ io.xlogistx.nosneak.app
     │   ├── ProbeLibraryModel.java ← the Probe library's table: rows over the subject's probes, the Origin column, the search (pure; ProbeLibraryModelTest)
     │   ├── ProbeGroupModel.java   ← probe groups (2026-11-01): the groups table, names ↔ tick keys, tick/untick, missing members, a rename followed into the groups (pure; ProbeGroupModelTest)
     │   └── ReportView.java        ← the engine's JSON parsed into records (pure; ReportViewTest)
+    ├── MailPanel.java             ← the Email page (2026-12-14): the subject's mail servers (SMTPConfig rows), Send test message, and the chat's Send by email form
+    ├── mail/                      ← MailModel (pure rules), MailSender (reads the server whole, sends once), MailSendForm (the form: recipients, preview, one confirmation)
     ├── MenuBarFactory.java        ← builds the application menu bar; owns the Statistics window (showStatistics, 2026-12-04)
     ├── StatisticsModel.java       ← Help → Statistics: what NoSneak adds to the snapshot (two big figures, its list, the sessions table); the panel and the generic figures are gui-audio's (2026-12-05)
     ├── assistant/                 ← app-side bindings for the ai-assistant module
@@ -346,8 +348,27 @@ itself (the library's All / Bundled / Mine segment, `NSAppUtil.ProbeLibraryFilte
 |---|---|
 | Scan | Scan → `SCAN` → `ScanPanel.show(SECTION_SCAN)`; Scan History → `SCAN_HISTORY` → `SECTION_HISTORY`; Probe Library → `PROBES` → `SECTION_PROBES` |
 | Assistant | Chat / Capture / Skills / Providers → `CHAT` / `CAPTURE` / `SKILLS` / `PROVIDERS` → `AssistantPanel.showPage(Page.CHAT …)`; Chat is the list of chats and the open conversation in one page (merged 2026-10-26) |
-| Account | Profile / API Keys / Settings → `PROFILE` / `API_KEYS` / `SETTINGS` → `SubjectPanel.show(SECTION_PROFILE / SECTION_CREDENTIALS / SECTION_SETTINGS)` |
+| Account | Profile / API Keys / Settings → `PROFILE` / `API_KEYS` / `SETTINGS` → `SubjectPanel.show(SECTION_PROFILE / SECTION_CREDENTIALS / SECTION_SETTINGS)`; Email (2026-12-14, between API Keys and Settings) → `EMAIL` → `MailPanel.showPage` |
 | Admin | Access Control → `ACL` → `SubjectSecManagerPanel` (visible only for the super-admin: `nav.setSectionVisible("admin", …)` on every login; since 2026-11-12 the sidebar is the only way in: its View-menu item is commented out in `MenuBarFactory`, the code kept) |
+
+**The sidebar's items scroll (2026-12-14;** the maintainer: "make the left-hand side
+scrollable … sometimes I'm running it on a laptop screen"**).** In a window too short for the
+sections, the list of items gets a vertical scroll bar; Help and the version line stay under
+it, and a page shown from elsewhere (the View menu, a link) has its item brought into view.
+The change is gui-audio's `SideNavPanel` (install gui-audio from io-xlogistx first);
+`PageHeadActionsTest` checks it on a 520-point window in both themes
+(`page-settings-<theme>-short.png`). Not tried in the running app.
+
+**The sidebar is resizable (same day;** "make the sidebar resizable so I can drag it wider"**).**
+Its right edge is a 5-pixel handle (a left-right arrow cursor, the tooltip
+`Shell.SIDEBAR_RESIZE`): dragged, the sidebar goes from 160 to 520 pixels and the page takes
+the rest; a double click puts 232 back. The width is kept for this installation
+(`AppPrefs.sidebarWidth`, 0 = never dragged) and survives a theme switch and a restart:
+`AppShell.rememberSidebarWidth()` applies it and stores every later drag, and only the frame
+calls it (both places `NoSneakMain` builds a shell), so a shell built by a test keeps 232 and
+never reads or writes the preferences. The handle is gui-audio's (`SideNavPanelTest`);
+`PageHeadActionsTest` drags it in the app's shell (`page-settings-<theme>-wide.png`). The drag
+was not done by hand in the running app.
 
 Footer of the sidebar: **Help** (`MenuBarFactory.showDescription`) and the version line, a muted
 link that opens About (`showAbout`; since 2026-10-27 the line is name + version only, the Java /
@@ -1514,6 +1535,93 @@ lists it; built as `new SshHostsPanel(ctx, JSSHMain.controller(), new SshLaunche
   other, a refusal, the client's dialog, an edit in place, delete, sign out; renders in both
   themes with `-Drender.dir`). **Not done:** a click-through in the running app; the SSH
   Logins page still takes a typed host and does not offer the saved ones.
+
+### `MailPanel`
+The **Email** page (2026-12-14; the maintainer: "add email client to send reports from the chat
+… we can store them inside the database with username and password, and the SMTP server as
+well", then "just make it simple with password. No need for Gmail or Outlook for now").
+Sidebar section **Account**, after API Keys: screen `Screen.EMAIL` (icon `mail`), route
+`mailPanel::showPage`; the View menu lists it. Built as `new MailPanel(ctx, new
+MailSender(ctx.session()))`, and `AppShell` hands `mailPanel::mail` to the assistant as its
+`ReportMailer`, which is the whole coupling to the chat.
+
+- **A mail server is io-xlogistx's `SMTPConfig`** (`io.xlogistx.shared.data`, an existing
+  entity, unchanged): `name` = the label (unique among the subject's servers; the host when
+  none is typed), `host`, `port` (587 when left empty), `user`, and `password`, a `String`
+  under `FilterType.ENCRYPT`, which the h2p store seals (`H2PFieldCrypto`). `token` is not used and not
+  shown. **`trust` is the editor's *Trust this host* box** (2026-12-14, later; the maintainer:
+  "you should add the trust field to set to true or false"): selected, `SMTPSender` sets
+  `mail.smtp.ssl.trust` to the host, so its certificate is accepted without being checked and
+  the connection is still encrypted (a self-signed server, or an antivirus that inspects TLS);
+  unselected, the default, the certificate is checked. The detail pane says which
+  (*Certificate*). **The server is only the server** (the maintainer: "SMTP config
+  is just to configure the mail server"): the sender, the recipients and the attachment belong
+  to the message.
+- **`Session`**: `saveMailServer` / `deleteMailServer` / `getMailServer(guid)` /
+  `getAllMailServers()`, through the subject view of the store. **The list is a projected read
+  without `password`**, so nothing on screen holds one; `saveMailServer` refuses a row with no
+  password (a listed row would erase the stored one), so an edit reads the whole row first.
+- **`ui.mail.MailModel`** (pure): the table (Label · Host · Port · User · Encryption), `rows`,
+  `validate` (a host, a port, a user, a free label, and a password unless the edited row keeps
+  its own), `security(port)` (*TLS from the start* for 465, *STARTTLS required* otherwise: the
+  sender's rule, said here), `addresses` (commas, semicolons or spaces; each once, through
+  zoxweb's email filter), `validateSend`, `attachmentName` (a title made into a safe `.pdf`
+  name), `message` (the `SMTPMessage`: From left unset when blank so the server's user is
+  used, To, Cc, subject, text, one attachment), `testMessage`, `confirmText`, and
+  `failureText`: a failed send as a plain sentence (a refused login, a host not found, no
+  connection, a timeout, a TLS failure, an address the server refused; anything else with its
+  own reason).
+- **`ui.mail.MailSender`**: `send(row, message)` (blocking, off the event thread) reads the
+  stored row whole, password included, and hands it to the transport,
+  `SMTPSender::sendEmail` in the application and a recorder in the tests. One message, one
+  try. It is the one place a mail server's password is read.
+- **The page** is a table page: head (*New mail server*), search and count, a status line, the
+  table beside a detail stack (a how-to; the server's label with Edit / Delete / **Send test
+  message**, then its host, port, user, encryption and *Stored sealed; never shown*). The
+  editor card is Host, Port, User, Password, Label; the password field is always empty on
+  open, and left empty on an edit it keeps the stored one. **Send test message** asks for an
+  address (the last sender used, else the server's user, is offered) and sends one short
+  message with no attachment.
+- **Send by email** (`mail(owner, title, pdf)`, what the chat calls): the servers are read off
+  the event thread; with none saved a dialog says so and the app goes to this page; otherwise
+  `ui.mail.MailSendForm` opens in a modeless dialog: Mail server, From (empty = the server's
+  user, shown as the placeholder), To, Cc, Subject (the chat's title), Message, Attachment
+  (the title as a file name) with *Preview PDF*. Send checks the fields, builds the PDF once
+  off the event thread, asks **one confirmation that names the attachment and its size, the
+  server, the sender and every recipient**, then sends on a `SwingWorker`. Declined, nothing
+  leaves; refused, the reason is said on the form and nothing is sent again. After a send the
+  typed From is remembered for this installation (`AppPrefs.mailFrom`; an address, not a
+  secret) and **the window closes by itself** (2026-12-14, later; the maintainer: "after the
+  email is successfully sent, you should close the window"): `MailSendForm.setOnSent` hands
+  the *Sent to … through …* sentence to the Email page's status line, then the form runs its
+  close hook. A refused or declined send leaves the window open. (It stayed open at first,
+  with Cancel reading Close; `MailSendForm.CLOSE` is deleted.)
+- **Sign out** empties the table, the editor and the status line (`resetPanel`).
+- **The sender is io-xlogistx `common`'s** (`io.xlogistx.common.smtp`): `SMTPMessage` gained
+  the param `attachments` (a list of `DataContent`, `addAttachment(name, bytes)`,
+  `getAttachments()`; the maintainer approved the entity change) and `SMTPSender` composes a
+  `multipart/mixed` mail when there are any (plain text otherwise, as before), turns on
+  `mail.smtp.ssl.enable` for port 465 and `starttls.enable` + `starttls.required` for every
+  other port (it was implicit TLS always, so 587 could not work), and sets a 15 s connect and
+  60 s read / write timeout. An attachment's type comes from its file name, through
+  zoxweb-core's `HTTPMediaType.lookupByExtension`; its `APPLICATION_PDF` listed the extension
+  `json` until the maintainer had it fixed the same day, so install zoxweb-core first.
+  `SMTPSenderTest` there (10). Install `xlogistx-common` from io-xlogistx after it.
+- Strings: `NSAppUtil.MailPage`, `MailEditor`, `MailColumn`, `MailSendForm`, **`MailText`**
+  (every message), `SessionText.MAIL_NO_PASSWORD`. Tests: `ui/mail/MailModelTest` (8, the pure
+  rules, and the mail the sender composes from a form's message), `ui/mail/MailSendFormTest`
+  (1, a real store and a recording transport: refused while incomplete, nothing sent when the
+  question is declined, one message with the PDF and the stored password read for it, the PDF
+  built once, From remembered only after a send, a refusal said once, a server deleted
+  meanwhile), `MailPanelTest` (2: a server kept per subject, its password absent from the
+  list and read back by its owner; the editor, an edit that keeps the password, the test
+  message, Send by email with and without a server, delete, sign out). Both store tests paint
+  the page and the form in both themes with `-Drender.dir`.
+- **Not done:** a message sent to a real mail server (no account on the dev box: the tests
+  stop at the composed mail and at the transport); a click-through in the running app. On a
+  machine whose HTTPS is inspected by an antivirus the TLS check may fail, as it does for the
+  speech model download; the form then says the encrypted connection could not be set up.
+  Out by decision: OAuth sign-in (Gmail, Microsoft 365) and unencrypted SMTP.
 
 ### `StatisticsPanel` (Help → Statistics)
 **2026-12-05: the panel is gui-audio's, and it draws the generic part itself** (the

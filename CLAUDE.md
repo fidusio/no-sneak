@@ -505,6 +505,38 @@
 > LDAP; no bind, nothing read from the directory. Not run against a live directory server.
 > With every probe selected and no port typed, a scan now also covers 23, 2323, 636, 3269 and
 > 3389.
+> **2026-12-14, uncommitted — a chat's PDF by email** (the maintainer: "add email client to
+> send reports from the chat, so we can create a PDF … for the whole chat or for a specific
+> section of the chat … store them inside the database with username and password, and the SMTP
+> server as well"; then, on Google and Microsoft sign-in: "just make it simple with password").
+> **Email**, a new page of the Account section, keeps the subject's mail servers: io-xlogistx's
+> existing **`SMTPConfig`** rows (label, host, port, user, a password the store seals; no entity
+> changed), with an editor and **Send test message**. On the Chat page, **Send by email** sends
+> a PDF attached to a message: the whole chat (*Send chat by email*, on the line under the Model box), the messages picked with the new **Select
+> messages** mode (a box on every prompt, *PDF of selection* beside it), or one reply (an
+> envelope icon under it). A form takes the server, From, To, Cc, the subject, a short text and
+> the file name, *Preview PDF* shows the attachment, and **nothing is sent before one
+> confirmation that names the server and every recipient**; one try, the server's answer as a
+> plain sentence. The server is only the server (the maintainer: "SMTP config is just to
+> configure the mail server"): the mail is io-xlogistx `common`'s **`SMTPMessage`**, which
+> gained an **`attachments`** param (a list of zoxweb-core `DataContent`: name = the file name,
+> data = its bytes; approved by the maintainer, "add the attachment to the SMTP message so it
+> becomes more complete"), and **`SMTPSender`** now sends them as multipart, requires STARTTLS
+> on any port but 465 (TLS from the start there) and sets timeouts. Install `xlogistx-common`
+> and `xlogistx-gui-audio` (a new `mail.svg`) from io-xlogistx first. OAuth sign-in (Gmail,
+> Microsoft 365) is out by decision; a service that gives an SMTP user and password (Mailgun)
+> is what it is for. **Not done: a message sent to a real mail server**; the tests stop at the
+> composed mail and a recording transport (`no-sneak-app/CLAUDE.md` → *MailPanel*;
+> `ai-assistant/CLAUDE.md` → the Send by email bullet).
+> **Same day, uncommitted — the sidebar scrolls** (the maintainer: "make the left-hand side
+> scrollable … sometimes I'm running it on a laptop screen"): in a window too short for the
+> page list on the left, the list scrolls; Help and the version line stay in view. **And it is
+> resizable** ("make the sidebar resizable so I can drag it wider"): its right edge is dragged
+> (160 to 520 pixels, a double click for the usual 232), the width kept per installation in
+> `AppPrefs`. Both changes are gui-audio's `SideNavPanel`: install gui-audio from io-xlogistx first. Also that day, at
+> the maintainer's request: zoxweb-core's `HTTPMediaType.APPLICATION_PDF` declares the
+> extension `pdf` (it said `json`) and the `.pdf` special case left `SMTPSender`; install
+> zoxweb-core, then `xlogistx-common`.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
@@ -538,7 +570,10 @@ discovery on a segment the operator controls, grading, and reporting.
 
 **Data handling.** Everything a subject produces is scoped to that subject in the encrypted H2
 store. Scan reports carry network topology and are sensitive: they cross a trust boundary only when
-the subject attaches one to a chat, under the subject's own provider credentials. Any path that
+the subject attaches one to a chat, under the subject's own provider credentials, or (since
+2026-12-14) sends a PDF made from a chat by email: through a mail server the subject saved, to
+recipients the subject typed, after one confirmation that names them; nothing is mailed by
+itself and no scan result is mailed directly. Any path that
 shows one subject's data to another is a defect, not a feature — see `PENDING-ISSUES.md` finding 1.
 
 **SSH delivery (maintainer's decision, 2026-12-02).** One thing the app does is not

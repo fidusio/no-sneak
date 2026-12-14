@@ -26,7 +26,9 @@ signed in and the state of the MAC vendor list.
 
 ## Where things live
 
-Every page is in the sidebar on the left; the **View** menu lists the same pages. Rest the
+Every page is in the sidebar on the left; the **View** menu lists the same pages. In a short
+window the sidebar's list scrolls, and its right edge can be dragged to make it wider or
+narrower (double-click the edge for the usual width; the width is remembered). Rest the
 pointer on a sidebar item or a menu entry for a line on what the page is for; every button,
 option, filter segment and tab carries the same kind of tooltip. The **File** menu has *Sign
 out*, which returns to the unlock screen, and *Exit*, which closes NoSneak like closing the
@@ -180,6 +182,15 @@ window does.
     once under *Settings*;
   - every reply has *Copy*, a *PDF* button, **Save as skill** and **Save as probe**;
     **Chat as PDF** in the head prints the whole conversation, attachments included;
+  - **Select messages**, on the line under the Model box, puts a box on every prompt: select the ones you want (a
+    prompt goes with what was attached to it and its reply), then **PDF of selection** shows
+    just those; **Done** leaves the selection and changes no message;
+  - **Send by email** sends a PDF attached to an email, through a mail server you saved on the
+    *Email* page: the whole chat with **Send chat by email** on that same line, the selected messages from the selection's
+    line, or one reply from the envelope icon under it. A form asks for the recipients, the
+    subject and a short message, **Preview PDF** shows what will be attached, and nothing is
+    sent until you confirm a question that names the server and every recipient. Once the
+    message is sent the form closes; if the server refuses it, the form stays open and says why;
   - **Edit** renames the chat or rebinds its provider and model; **All chats** returns to the
     list.
 - **Capture** — **Define area** drags out a region of the screen (on any monitor; Esc cancels)
@@ -204,6 +215,16 @@ window does.
 - **API Keys** — the third-party keys the assistant borrows (import, edit, delete). The
   assistant holds none of its own. *Copy* on a key's secret clears the clipboard again a minute
   later.
+- **Email** — the mail servers a PDF is sent through: a host, a port, a user and a password
+  (what a service such as Mailgun gives you for SMTP), kept sealed in your store; the password
+  is never shown again. The connection is always encrypted: port 465 uses TLS from the start,
+  any other port (587 when left empty) must upgrade with STARTTLS. **Trust this host** accepts that server's certificate without checking it
+  (the connection is still encrypted): select it only for a server with a self-signed
+  certificate, or when a security program on this computer inspects encrypted connections.
+  **Send test message** sends
+  a short message through the selected server to an address you give, to check the settings.
+  Sign-in through Google or Microsoft accounts is not supported; a service that gives you an
+  SMTP user and password is.
 - **Settings** — *Appearance* picks the theme (Light or Dark; it applies at once and
   reloads the pages, so finish a scan first) and the text size of the controls (applies at once,
   Reset returns to the usual 13 points); both are kept for this installation. *Assistant* holds
@@ -254,5 +275,6 @@ Everything is kept in a local **encrypted H2 store** that is opened with your ow
 and every scan report, chat, capture, skill and probe is kept under your account alone. The
 assistant holds no keys of its own — it borrows the ones you added under API Keys — and nothing
 leaves the machine that you did not attach to a message: a report, a capture or a file crosses to
-a provider only when you send it, under your own key. Sign out and nothing of yours stays on
-screen.
+a provider only when you send it, under your own key. A PDF made from a chat leaves by email
+only when you press Send on its form and confirm the recipients, through the mail server you
+picked. Sign out and nothing of yours stays on screen.

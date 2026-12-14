@@ -60,6 +60,7 @@ public class AppShell extends JPanel {
     private final ScriptsPanel scriptsPanel;
     private final SshLoginsPanel sshLoginsPanel;
     private final SshHostsPanel sshHostsPanel;
+    private final MailPanel mailPanel;
 
     public AppShell(AppContext ctx) {
         setLayout(new BorderLayout());
@@ -100,6 +101,11 @@ public class AppShell extends JPanel {
         sshHostsPanel = new SshHostsPanel(ctx, io.xlogistx.jssh.JSSHMain.controller(),
                 new io.xlogistx.nosneak.app.ui.ssh.SshLauncher(ctx.session(), io.xlogistx.jssh.JSSHMain.controller()));
 
+        // the mail servers (2026-12-14), and the chat's Send by email: the assistant hands over a PDF
+        // to build, the Email page shows the form that addresses it and asks before it sends
+        mailPanel = new MailPanel(ctx, new io.xlogistx.nosneak.app.ui.mail.MailSender(ctx.session()));
+        assistantContext.setReportMailer(mailPanel::mail);
+
         // the navigator adds each panel to the content host as a card the first time a screen
         // names it (2026-10-27); a route is a ComponentRef over that panel keyed by the Screen
         navigator = new Navigator(cards, content);
@@ -115,6 +121,7 @@ public class AppShell extends JPanel {
         navigator.register(Screen.PROVIDERS, assistantPanel, () -> assistantPanel.showPage(AIAssistantUtil.Page.PROVIDERS));
         navigator.register(Screen.PROFILE, subjectPanel, () -> subjectPanel.show(SubjectPanel.SECTION_PROFILE));
         navigator.register(Screen.API_KEYS, subjectPanel, () -> subjectPanel.show(SubjectPanel.SECTION_CREDENTIALS));
+        navigator.register(Screen.EMAIL, mailPanel, mailPanel::showPage);
         navigator.register(Screen.SETTINGS, subjectPanel, () -> subjectPanel.show(SubjectPanel.SECTION_SETTINGS));
         navigator.register(Screen.ACL, managerPanel, null);
         ctx.setNavigator(navigator);
@@ -162,6 +169,17 @@ public class AppShell extends JPanel {
         }));
 
         navigator.show(Screen.SCAN);
+    }
+
+    /**
+     * The sidebar's width follows this installation (2026-12-14): the width it was last dragged
+     * to is applied, and every later drag is remembered. The frame calls it for the shell it
+     * shows; a shell built by a test keeps the usual width and never touches the preferences.
+     */
+    public void rememberSidebarWidth() {
+        int stored = AppPrefs.sidebarWidth();
+        if (stored > 0) nav.setColumnWidth(stored);
+        nav.onWidthChange(AppPrefs::sidebarWidth);
     }
 
     /** The menu bar that goes with this shell (File / View / Help); the frame installs it while signed in. */
@@ -233,6 +251,7 @@ public class AppShell extends JPanel {
         section(NSAppUtil.Shell.SECTION_ACCOUNT);
         item(Screen.PROFILE, "user");
         item(Screen.API_KEYS, "key");
+        item(Screen.EMAIL, "mail");
         item(Screen.SETTINGS, "settings");
 
         section(NSAppUtil.Shell.SECTION_ADMIN);
@@ -240,6 +259,7 @@ public class AppShell extends JPanel {
         nav.setSectionVisible(NSAppUtil.Shell.SECTION_ADMIN.getName(), false);
 
         nav.onSelect(key -> navigator.show(Screen.byName(key)));
+        GUIUtil.applyProp(nav.getResizeHandle(), NSAppUtil.Shell.SIDEBAR_RESIZE);
 
         // Help opens the page-by-page description; the version line is the About entry (2026-10-27),
         // so the Java / platform / store facts live in the About card instead of the sidebar.

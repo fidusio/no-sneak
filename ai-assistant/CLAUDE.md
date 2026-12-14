@@ -197,6 +197,34 @@ has chosen to use.
 >   and hands it to the same `AssistantUtil.showAsPDF(owner, title, markdown)` the bubble button
 >   uses (now public, with the dialog title as a parameter; the dialog carries PDF window icons).
 >   No chat or an empty chat gets an information dialog instead.
+> - **A PDF of the chat can be sent by email, and a part of the chat can be selected
+>   (2026-12-14).** The maintainer: "create a PDF for the whole chat or for a specific section
+>   of the chat. And we send the content as PDF". This module knows no mail server and holds
+>   no mail credential: `AssistantContext.ReportMailer` is a hook the host sets
+>   (`setReportMailer`; `mail(owner, title, Callable<byte[]> pdf)`), and the chat only hands
+>   over a title and a PDF to build. **With no mailer there is no mail button anywhere.** With
+>   one: **Send chat by email** (`ChatPage.CHAT_BY_EMAIL`, the whole chat) on the options'
+>   second line, after *Auto-copy code* and *Select messages* (they were in the head for an
+>   hour: two more buttons there cut *All chats* and *New chat* with dots at 1000 points, and
+>   that line wraps), an envelope icon after the PDF icon on every reply (`ChatBubble.EMAIL`; the
+>   twelve-argument `chatBubble` takes `onMail`), and *Send selection by email* on the
+>   selection's line. **Select messages** (`ChatPage.SELECT_MESSAGES`, a toggle on that line)
+>   puts a box above every prompt (`SELECTION_BOX`, named `chat.select.box.<index>`); a
+>   selected message is the prompt, what was attached to it and its reply. While it is on, a
+>   third line of the options row shows the count, *Select all*, *Unselect all*, **PDF of
+>   selection**, *Send selection by email* and **Done**. The picks are view state
+>   (`ChatPanel.selecting` / `picked`): nothing is stored, no message changes, and *Done*, a
+>   change of chat and a sign out forget them. `chatToMarkdown(ctx, chat, title, IntPredicate)`
+>   is the whole-chat document for the accepted places only, so a selection's PDF is built by
+>   the same code as the chat's. `AssistantUtil.toPDF(markdown)` and
+>   `showPDF(owner, title, Callable<byte[]>)` were split out of `showAsPDF` for the host's
+>   preview. The dialog texts *Open a chat first* and *This chat has no messages yet* are
+>   constants now (`ChatPage.TEXT_*`), and `AIAssistantUtil.text(template, values…)` fills a
+>   text with values like the app's `NSAppUtil.text`. gui-audio gained `mail.svg`.
+>   `ChatPanelSelectAndMailTest` (2, and the page painted while selecting with `-Drender.dir`):
+>   no mailer, no button; the chat, one reply and a selection each handed over, the
+>   selection's PDF read back with PDFBox to hold the selected messages only. The host's side
+>   is `no-sneak-app/CLAUDE.md` → *MailPanel*. Not clicked in the running app.
 > - **The code in a reply can be auto-copied (2026-10-07).** The chat header carries an
 >   **`Auto-copy code`** checkbox (after *Send history*, default off, reset to off at logout like
 >   the rest of the session view state). While it is ticked, every reply that lands in the

@@ -85,6 +85,18 @@ public class AssistantUtil {
                                         Integer inTokens, Integer outTokens, Runnable onSaveAsSkill,
                                         Map<String, Runnable> saveAs, Runnable onReuse,
                                         Runnable onMark, boolean marked) {
+        return chatBubble(markdown, who, user, latency, inTokens, outTokens, onSaveAsSkill, saveAs, onReuse, onMark, marked, null);
+    }
+
+    /**
+     * @param onMail what a click on the reply's mail icon does (2026-12-14): the host sends the
+     *               reply as a PDF attached to an email. Assistant bubbles only; null = no icon.
+     *               The button is named {@code ChatBubble.EMAIL}.
+     */
+    public static JComponent chatBubble(String markdown, String who, boolean user, Integer latency,
+                                        Integer inTokens, Integer outTokens, Runnable onSaveAsSkill,
+                                        Map<String, Runnable> saveAs, Runnable onReuse,
+                                        Runnable onMark, boolean marked, Runnable onMail) {
 
         boolean targets = !user && saveAs != null && !saveAs.isEmpty();
         boolean reuse = user && onReuse != null && markdown != null;
@@ -176,11 +188,24 @@ public class AssistantUtil {
                 convertMDToPDF.setFocusable(false);
                 convertMDToPDF.addActionListener(_ -> showAsPDF(convertMDToPDF, AIAssistantUtil.ChatBubble.PDF_DIALOG.getDisplayName(), markdown));
                 south.add(convertMDToPDF);
+
+                if (onMail != null) {
+                    JButton mail = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 16)), AIAssistantUtil.ChatBubble.EMAIL);
+                    mail.putClientProperty("JButton.buttonType", "borderless");
+                    mail.setFocusable(false);
+                    mail.addActionListener(_ -> onMail.run());
+                    south.add(mail);
+                }
             }
             bubble.add(south, BorderLayout.SOUTH);
         }
 
         return bubble;
+    }
+
+    /** The markdown as a PDF document's bytes; slow (fonts embedded, layout), so never on the event thread. */
+    public static byte[] toPDF(String markdown) throws java.io.IOException {
+        return MDToPDF.mdToPDF(markdown == null ? "" : markdown).toByteArray();
     }
 
     /**
@@ -205,10 +230,15 @@ public class AssistantUtil {
      * have to read the store first (the whole-chat PDF pulls capture images out of it).
      */
     public static void showAsPDF(JComponent owner, String title, Callable<String> markdown) {
-        BackgroundTask.run(owner, owner, () -> {
-            String md = markdown.call();
-            return MDToPDF.mdToPDF(md == null ? "" : md).toByteArray();
-        }, pdf -> {
+        showPDF(owner, title, () -> toPDF(markdown.call()));
+    }
+
+    /**
+     * Shows a PDF document, built by {@code document} on a background worker, in the viewer
+     * dialog (2026-12-14): the Send by email form previews what it attaches with it.
+     */
+    public static void showPDF(JComponent owner, String title, Callable<byte[]> document) {
+        BackgroundTask.run(owner, owner, document::call, pdf -> {
             Window parent = SwingUtilities.getWindowAncestor(owner);
             JDialog dialog = new JDialog(parent, title, Dialog.ModalityType.MODELESS);
             dialog.setIconImages(IconUtil.windowIcons(IconUtil.PDFIcon::new, Color.WHITE, NVColor.BOOTSTRAP_RED.getValue()));

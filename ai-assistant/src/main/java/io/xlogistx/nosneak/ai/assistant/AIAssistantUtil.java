@@ -406,6 +406,11 @@ public class AIAssistantUtil {
         }
     }
 
+    /** A text with values: {@code template}'s display name is a {@link String#format} pattern (the app's {@code NSAppUtil.text}). */
+    public static String text(GetNameDescriptionDisplay template, Object... values) {
+        return String.format(java.util.Locale.ROOT, template.getDisplayName(), values);
+    }
+
     /** The conversation page of the Chat page (2026-11-01): its head actions, the provider and model row, the transcript and its dialog titles. */
     public enum ChatPage implements GetNameDescriptionDisplay {
         PAGE("chat.page", "", "The open conversation: transcript over the composer"),
@@ -414,6 +419,16 @@ public class AIAssistantUtil {
         EDIT("chat.edit", "Edit", "Rename this chat, or change its provider and model"),
         CHAT_AS_PDF("chat.pdf", "Chat as PDF", "Show the whole chat as a PDF"),
         PDF_DIALOG("chat.pdf.dialog", "Chat as PDF", null),
+        CHAT_BY_EMAIL("chat.email", "Send chat by email", "Send the whole chat as a PDF attached to an email"),
+        SELECT_MESSAGES("chat.select", "Select messages", "Select the messages that go in a PDF: a box appears on every prompt"),
+        SELECTION_BAR("chat.select.bar", "", "What to do with the selected messages"),
+        SELECTION_COUNT("chat.select.count", "", "How many messages are selected"),
+        SELECTION_ALL("chat.select.all", "Select all", "Select every message of this chat"),
+        SELECTION_NONE("chat.select.none", "Unselect all", "Unselect every message"),
+        SELECTION_PDF("chat.select.pdf", "PDF of selection", "Show the selected messages as a PDF"),
+        SELECTION_EMAIL("chat.select.email", "Send selection by email", "Send the selected messages as a PDF attached to an email"),
+        SELECTION_DONE("chat.select.done", "Done", "Leave the selection: the boxes go, no message is changed"),
+        SELECTION_BOX("chat.select.box", "Include this prompt and its reply", "Selected: this prompt, what was attached to it and its reply go in the PDF"),
         NEW_CHAT("chat.new", "New chat", "Create a new chat"),
         PROVIDER("chat.provider", "Provider", null),
         PROVIDER_SELECTOR("chat.provider.selector", "", "The assistant the next message goes to. Switching keeps this chat and its transcript; the model list follows"),
@@ -432,7 +447,13 @@ public class AIAssistantUtil {
         HISTORY_MARKER_REMOVE("chat.history.marker.remove", "", "Remove the marker: history is sent from the beginning"),
         AUTO_COPY_CODE("chat.autoCopyCode", "Auto-copy code", "Checked: the code blocks of every new reply are copied to the clipboard as it arrives."),
         SEND_DIALOG("chat.send.dialog", "Send", null),
-        NOT_VALID_DIALOG("chat.saveAs.invalid.dialog", "Not a valid", "Followed by the save target's label");
+        NOT_VALID_DIALOG("chat.saveAs.invalid.dialog", "Not a valid", "Followed by the save target's label"),
+        TEXT_NO_CHAT("chat.text.noChat", "Open a chat first (Chat > New chat)", "A PDF or an email asked for with no chat open"),
+        TEXT_NO_MESSAGES("chat.text.noMessages", "This chat has no messages yet.", "A PDF or an email asked for on an empty chat"),
+        TEXT_SELECTED_ONE("chat.text.selected.one", "1 message selected", "The selection's count of one"),
+        TEXT_SELECTED_MANY("chat.text.selected.many", "%d messages selected", "The selection's count"),
+        TEXT_SELECTION_TITLE("chat.text.selection.title", "%s (selection)", "The title of a PDF made from selected messages: the chat's title"),
+        TEXT_PDF_TITLE("chat.text.pdf.title", "%s \u2014 PDF", "The PDF window's title: the chat's title");
 
         private final GetNameDescriptionDisplay gndd;
 
@@ -522,6 +543,7 @@ public class AIAssistantUtil {
         UNMARK("bubble.unmark", "", "History is sent from this message. Click to send it from the beginning again"),
         COPY("bubble.copy", "", "Copy the response text"),
         PDF("bubble.pdf", "", "Show this response as a PDF"),
+        EMAIL("bubble.email", "", "Send this response as a PDF attached to an email"),
         PDF_DIALOG("bubble.pdf.dialog", "Response as PDF", null);
 
         private final GetNameDescriptionDisplay gndd;

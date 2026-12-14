@@ -1304,4 +1304,48 @@ public class Session {
                 new QueryMatchString("canonical_id", ScriptModel.CANONICAL_ID, Const.RelationalOperator.EQUAL));
     }
 
+    // Mail servers (2026-12-14): the SMTP servers a chat's PDF is sent through, io-xlogistx's
+    // SMTPConfig rows (name = the label, host, port, user, password). The password is an ENCRYPT
+    // field: the store seals it under the owner's key. A server is only the server; the sender,
+    // the recipients and the attachment belong to the message.
+
+    /** The columns of an {@link io.xlogistx.shared.data.SMTPConfig} the list reads: everything but {@code password}. */
+    private static final List<String> MAIL_SERVER_LIST_FIELDS = List.of("subject_guid", "name", "description", "user", "host", "port", "trust");
+
+    /**
+     * Inserts or updates a mail server. An update must be handed a row read whole through
+     * {@link #getMailServer}: a row of {@link #getAllMailServers()} carries no password, and
+     * saving it would write that absence over the stored one, so it is refused.
+     */
+    public io.xlogistx.shared.data.SMTPConfig saveMailServer(io.xlogistx.shared.data.SMTPConfig server) throws AccessSecurityException {
+        requireSignedIn();
+        if (SUS.isEmpty(server.getPassword())) throw new AccessSecurityException(NSAppUtil.SessionText.MAIL_NO_PASSWORD.getDisplayName());
+        if (SUS.isNotEmpty(server.getGUID())) return ds.update(server);
+        server.setSubjectGUID(getSubjectGUID());
+        return ds.insert(server);
+    }
+
+    public void deleteMailServer(io.xlogistx.shared.data.SMTPConfig server) throws AccessSecurityException {
+        requireSignedIn();
+        ds.delete(server, true);
+    }
+
+    /** The whole row, password included, opened for its owner; null when it is gone or nobody is signed in. */
+    public io.xlogistx.shared.data.SMTPConfig getMailServer(String guid) {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o) || SUS.isEmpty(guid)) return null;
+        List<io.xlogistx.shared.data.SMTPConfig> found = ds.userSearchByID(o, io.xlogistx.shared.data.SMTPConfig.NVC_SMTP_CONFIG, guid);
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    /**
+     * <b>A projected read: it omits {@code password}</b>, so a list on screen holds none. Rows
+     * from here are not saveable; see {@link #saveMailServer}. Empty when signed out.
+     */
+    public List<io.xlogistx.shared.data.SMTPConfig> getAllMailServers() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return ds.userSearch(o, io.xlogistx.shared.data.SMTPConfig.NVC_SMTP_CONFIG, MAIL_SERVER_LIST_FIELDS);
+    }
+
 }

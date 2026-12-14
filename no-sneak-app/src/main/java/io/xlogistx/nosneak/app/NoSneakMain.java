@@ -29,7 +29,7 @@ import java.io.IOException;
 
 public class NoSneakMain {
 
-    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.1.9");
+    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.2.0");
     /** The H2 database name inside the installation directory; see {@link NoSneakStore}. */
     public static final String dbName = NoSneakStore.DB_NAME;
 
@@ -181,6 +181,7 @@ public class NoSneakMain {
                 // the speech models live beside the store, in its directory
                 context.setSpeechModelsDirectory(AppPrefs.storeLocation());
                 built = new AppShell(context);
+                built.rememberSidebarWidth();
             } catch (RuntimeException | Error e) {
                 e.printStackTrace();
                 try {
@@ -278,6 +279,7 @@ public class NoSneakMain {
             session.removeListeners();
             session.onAuthChange(authListener);
             shell = new AppShell(ctx);
+            shell.rememberSidebarWidth();
             menuBar = shell.menuBar();
             unlock = new UnlockPanel(NoSneakStore::openOrCreate, this::storeOpened);
             unlock.bindSession(session);

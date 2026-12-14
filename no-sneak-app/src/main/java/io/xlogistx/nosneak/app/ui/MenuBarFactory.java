@@ -129,6 +129,7 @@ public class MenuBarFactory {
         view.addSeparator();
         view.add(page(NSAppUtil.Screen.PROFILE));
         view.add(page(NSAppUtil.Screen.API_KEYS));
+        view.add(page(NSAppUtil.Screen.EMAIL));
         view.add(page(NSAppUtil.Screen.SETTINGS));
         // Access Control is no longer offered under View (the maintainer, 2026-11-12: "remove it
         // from menu but keep the code"): the page, its Screen and its route are all still there,

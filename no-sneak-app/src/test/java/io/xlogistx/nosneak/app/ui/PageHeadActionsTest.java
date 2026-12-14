@@ -171,6 +171,63 @@ class PageHeadActionsTest {
                     }
                     render(shell, "page-" + screen.name().toLowerCase() + "-" + theme.name().toLowerCase() + "-tall.png");
                 }
+                // a laptop-height window (2026-12-14, "make the left-hand side scrollable"): the sidebar's
+                // items scroll, Help under them stays in the window, and the shown page's item is in view
+                for (int pass = 0; pass < 2; pass++) {
+                    onEDT(() -> {
+                        ctx.nav().show(NSAppUtil.Screen.SETTINGS);
+                        shell.setSize(1280, 520);
+                        for (int i = 0; i < 3; i++) layoutAll(shell);
+                        return null;
+                    });
+                }
+                JComponent settingsItem = find(shell, NSAppUtil.Screen.SETTINGS.getName());
+                JComponent help = find(shell, NSAppUtil.Shell.HELP.getName());
+                assertNotNull(settingsItem, "the Settings item");
+                assertNotNull(help, "the sidebar's Help");
+                JScrollPane navScroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, settingsItem);
+                assertNotNull(navScroll, "the sidebar's items are in a scroll pane, " + theme);
+                assertTrue(onEDT(() -> navScroll.getViewport().getView().getHeight() > navScroll.getViewport().getHeight()),
+                        "at 520 points the items need scrolling, " + theme);
+                Rectangle h = onEDT(() -> SwingUtilities.convertRectangle(help, new Rectangle(0, 0, help.getWidth(), help.getHeight()), shell));
+                assertTrue(h.y > 0 && h.y + h.height <= 520 && h.height >= onEDT(() -> help.getPreferredSize().height),
+                        "Help is whole and inside the short window: " + h + ", " + theme);
+                onEDT(() -> {
+                    ctx.nav().show(NSAppUtil.Screen.SCAN);
+                    ctx.nav().show(NSAppUtil.Screen.SETTINGS); // selected again, now that the column is laid out
+                    for (int i = 0; i < 3; i++) layoutAll(shell);
+                    return null;
+                });
+                assertTrue(onEDT(() -> navScroll.getViewport().getViewRect().contains(settingsItem.getBounds())),
+                        "the shown page's item is scrolled into view, " + theme);
+                render(shell, "page-settings-" + theme.name().toLowerCase() + "-short.png");
+                // the sidebar's right edge is dragged wider (2026-12-14, "make the sidebar resizable"):
+                // the page gives up exactly that width; this shell does not remember it
+                JComponent resize = find(shell, NSAppUtil.Shell.SIDEBAR_RESIZE.getName());
+                assertNotNull(resize, "the sidebar's resize handle");
+                assertNotNull(resize.getToolTipText(), "the handle says what it is for");
+                Container sidebar = (Container) onEDT(resize::getParent);
+                int before = onEDT(sidebar::getWidth);
+                onEDT(() -> {
+                    for (int[] step : new int[][]{{java.awt.event.MouseEvent.MOUSE_PRESSED, 300}, {java.awt.event.MouseEvent.MOUSE_DRAGGED, 420},
+                            {java.awt.event.MouseEvent.MOUSE_RELEASED, 420}}) {
+                        java.awt.event.MouseEvent e = new java.awt.event.MouseEvent(resize, step[0], System.currentTimeMillis(), 0,
+                                2, 10, step[1], 10, 1, false, java.awt.event.MouseEvent.BUTTON1);
+                        for (java.awt.event.MouseListener l : resize.getMouseListeners()) {
+                            if (step[0] == java.awt.event.MouseEvent.MOUSE_PRESSED) l.mousePressed(e);
+                            if (step[0] == java.awt.event.MouseEvent.MOUSE_RELEASED) l.mouseReleased(e);
+                        }
+                        if (step[0] == java.awt.event.MouseEvent.MOUSE_DRAGGED)
+                            for (java.awt.event.MouseMotionListener l : resize.getMouseMotionListeners()) l.mouseDragged(e);
+                    }
+                    shell.setSize(1280, 800);
+                    for (int i = 0; i < 3; i++) layoutAll(shell);
+                    return null;
+                });
+                assertEquals(before + 120, (int) onEDT(sidebar::getWidth), "the sidebar is 120 wider, " + theme);
+                PagePanel beside = onEDT(() -> visiblePage(shell));
+                assertTrue(onEDT(() -> SwingUtilities.convertPoint(beside, 0, 0, shell).x) >= before + 120, "the page starts after the wider sidebar, " + theme);
+                render(shell, "page-settings-" + theme.name().toLowerCase() + "-wide.png");
                 // a selected API key: Edit and Delete follow its label (2026-11-14, "do the same for the api keys page")
                 ctx.session().storeAPIKey("claude-" + theme.name().toLowerCase(), "The team's key", null, null, "sk-test-not-a-real-key",
                         "Claude", "https://api.anthropic.com", null, null, true);
