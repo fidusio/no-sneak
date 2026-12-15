@@ -537,6 +537,16 @@
 > the maintainer's request: zoxweb-core's `HTTPMediaType.APPLICATION_PDF` declares the
 > extension `pdf` (it said `json`) and the `.pdf` special case left `SMTPSender`; install
 > zoxweb-core, then `xlogistx-common`.
+> **Same day, uncommitted — the store's pool ran out at sign-in** (the maintainer pasted
+> `Connection is not available, request timed out after 30002ms (total=10, active=10)` and
+> `execDDLQuiet failed: CREATE INDEX …` warnings 30 s apart): the first read of each table in a
+> run holds its connection, takes the store's schema lock and borrows a second connection per
+> step; ten such reads at once (the pages all load at sign-in) held all ten and waited on each
+> other. The maintainer raised h2p-datastore's default `pool_max_size` to 20, and Email,
+> Scripts, SSH Logins and SSH Hosts no longer read at sign-in: they read when opened, as they
+> already did (`no-sneak-app/LOADING.md` → *Data reads*). Not reproduced in a test. The chat
+> list is read on a worker since then (`ChatHistoryPanel.refreshHistory`; it ran on the event
+> thread and froze the window while it waited).
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

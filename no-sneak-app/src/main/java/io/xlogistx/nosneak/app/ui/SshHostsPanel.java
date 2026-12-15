@@ -123,8 +123,8 @@ public class SshHostsPanel extends JPanel {
         setLogins(List.of());
 
         ctx.session().onAuthChange(e -> SwingUtilities.invokeLater(() -> {
-            if ((boolean) e.getNewValue()) reload();
-            else resetPanel();
+            // nothing is read at sign-in (2026-12-14): showPage() reads when the page is opened
+            if (!(boolean) e.getNewValue()) resetPanel();
         }));
         updateActions();
     }

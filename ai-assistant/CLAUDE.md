@@ -1003,7 +1003,10 @@ strip for delete) — not in the prompt header.
 > to the raw reference (`no provider` when blank), the message count is `getMessages().size()`
 > (still the full chat graph per row, see `no-sneak-app/LOADING.md`), and the two timestamp
 > columns are `Long`s rendered `yyyy-MM-dd HH:mm` by a muted renderer so they sort as numbers.
-> `refreshHistory()` (EDT-safe) re-reads `getAllChats()` and keeps the selected row by GUID. The
+> `refreshHistory()` (callable from any thread) re-reads `getAllChats()` **on a worker** since
+> 2026-12-14 (it read on the event thread, and a slow store read at sign-in froze the window),
+> fills the table back on the event thread and keeps the selected row by GUID; a read that
+> finishes after a newer one started applies nothing (`refreshGeneration`). The
 > **New chat** and **Edit chat** forms are the other two cards of the panel's `CardStack`, each a
 > `PagePanel` with the three rows (Name, Provider, Model) and a primary Create / Save beside
 > Cancel, which returns to the list (`closeForm`, which also tells `setOnFormClosed` — the Chat

@@ -320,14 +320,28 @@ public class ChatHistoryPanel extends JPanel {
         ctx.setCurrentChat(chat); // the Chat page shows the conversation on this
     }
 
-    /** Re-reads the chats (EDT-safe) and keeps the selected row by GUID when it survives. */
+    /** Counts the reads started; a read that finishes after a newer one started applies nothing. */
+    private int refreshGeneration;
+
+    /**
+     * Re-reads the chats and keeps the selected row by GUID when it survives. Callable from any
+     * thread. The store is read on a worker (2026-12-14: it ran on the event thread, and a slow
+     * read at sign-in froze the window); the table is filled back on the event thread.
+     */
     public void refreshHistory() {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(this::refreshHistory);
             return;
         }
+        final int generation = ++refreshGeneration;
+        BackgroundTask.run(this, null, ctx::getAllChats, chats -> {
+            if (generation == refreshGeneration) showChats(chats);
+        });
+    }
+
+    private void showChats(java.util.List<AIChat> chats) {
         AIChat keep = selectedRow();
-        historyModel.setRows(ctx.getAllChats());
+        historyModel.setRows(chats);
         updateCount();
         if (keep != null && keep.getGUID() != null) {
             for (int i = 0; i < historyModel.getRowCount(); i++) {

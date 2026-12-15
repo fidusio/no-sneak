@@ -117,6 +117,16 @@ that is a few hundred milliseconds even when nothing is downloaded — the row r
 
 ---
 
+**2026-12-14: four pages stopped reading at sign-in.** Email, Scripts, SSH Logins and SSH
+Hosts read their rows at sign-in and again in `showPage()`; the sign-in read is removed (their
+`onAuthChange` listener now only empties the page at sign-out). Reason: about a dozen first
+reads at once exhausted the store's pool of 10 connections (a first read of a table holds one
+connection and borrows a second for the schema check, under one lock); the pool's default is 20
+since that day. Still read at sign-in: probes, probe groups, scan history, providers, skills,
+API keys and profile, and the chat list. The chat list's store read moved off the event thread
+the same day (`ChatHistoryPanel.refreshHistory` reads on a `BackgroundTask` and fills the table
+back on the event thread; a read that finishes after a newer one started applies nothing).
+
 ## 2. Lazy — deferred until actually needed
 
 - **The scanner's `NIOSocket`.** `Session.getNio()` opens it on first use and caches it, so a

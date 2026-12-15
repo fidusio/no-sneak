@@ -149,8 +149,8 @@ public class SshLoginsPanel extends JPanel {
         cards.show(CARD_LIST);
 
         ctx.session().onAuthChange(e -> SwingUtilities.invokeLater(() -> {
-            if ((boolean) e.getNewValue()) reload();
-            else resetPanel();
+            // nothing is read at sign-in (2026-12-14): showPage() reads when the page is opened
+            if (!(boolean) e.getNewValue()) resetPanel();
         }));
         refreshSessions();
         updateActions();
