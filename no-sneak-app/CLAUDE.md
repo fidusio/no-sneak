@@ -994,6 +994,33 @@ button still navigates here) nor a stored report open on its card — then
     most 300 high, the hosts table starts by 450, folding gives the result 150 more, and Min
     RTT stays visible when its line wraps. Measured there: the hosts table starts at 440 of
     696 open and about 217 folded; before, the form alone was about 530 high.
+- **New scan's room (2026-12-20).** The maintainer, after the chat's New chat: "do the same
+  for the New scan button". The layout never cut either New scan button (`ProbeLibraryHeadTest`,
+  1400 to 420 points wide, and now text sizes 10, 18 and 24 on the Scan page). What
+  `ButtonTextNotClippedTest.aButtonsTextFitsOnAScaledScreen` reproduced: a button asks for
+  exactly its text's width, and the same text measured at a screen scale of 125 % to 300 % is
+  up to 6 points wider than at 100 %, so a button measured at one scale and drawn at another
+  reads *New s...* (819 cases per theme over text sizes 8 to 32, none with 6 points to spare).
+  - *The buttons*: the Scan page's and the Scan history page's New scan are added with
+    `ScanPanel.TEXT_ROOM` (`w pref+8, wmin pref+8`; MigLayout's points, so the room grows
+    with the text size).
+  - *The window*: `NoSneakMain.AppFrame` listens to its `graphicsConfiguration` property (the
+    window moved to a screen with another scale, or the scale changed) and marks every
+    component for layout again (`invalidateAll`), hidden pages included; Swing does not do
+    that for lightweight components by itself. This is the part that covers every other
+    button.
+  - **Not confirmed:** that this is what the maintainer saw; a headless test cannot change a
+    screen's scale, so the listener itself has no test. Seen in the same renders and not
+    fixed: the history's action bar passes the page's edge at 420 points at text size 18.
+- **The Command line wraps (2026-12-20).** The maintainer: "fix the Stop and Copy buttons on
+  the Command line". At text size 18 and a 1000-point page the line (Command, Help, Run scan,
+  Stop, Copy) was wider than its half of the card: Stop was cut and Copy was not shown. The
+  line is now a `wrapLine()` of whole pieces (`ScanFormPanel.piece`, each never narrower than
+  it asks), so what does not fit takes a second line; at the usual size it is one line as
+  before. Run scan and Stop sit in `runSlot` / `stopSlot`, which the folded bar borrows them
+  from and gives them back to. `ProbeLibraryHeadTest` checks Run scan, Stop and Copy whole and
+  inside the card at text sizes 10, 18 and 24, at 1300, 1000 and 900 points, in both themes
+  (`scan-command-<theme>-size<n>-<width>.png`). Not looked at in the running app.
 - **The result's head (2026-12-06).** The maintainer: "put the command in a read-only text box
   … it will not wrap. It will have fixed size, and the user could click on it and move the
   cursor forward, so it doesn't shrink. And all the buttons after it, you make them left
@@ -1005,6 +1032,26 @@ button still navigates here) nor a stored report open on its card — then
   assistant*; in a window too narrow for one line the last pieces take a second line.
   `ScanResultHeadTest` lays it out at 1300 and 620 points with a short and a long command
   (`NOSNEAK_RENDER_DIR` or `-Dnosneak.render.dir` makes it write the pictures).
+- **Selected hosts as targets (2026-12-18).** The maintainer: "I want to be able to select
+  like some hosts from that list … put them as the discovery host for the next scan", then
+  "we should give option, add or replace", the same from the history. The Hosts table is
+  multi-select; the detail pane shows the last host clicked (`selectedHost` reads the lead
+  row). Two buttons follow the tabs on their line, from the left ("move the two target buttons to the left of the tab line"; Hosts / Services / Raw JSON; FlatLaf's
+  `JTabbedPane.trailingComponent`, so they take no height: in the head they made a second
+  line and `ProbeLibraryHeadTest` caught the hosts table starting 12 points lower), **Replace targets** and **Add to targets**
+  (`ScanResult.TARGETS_REPLACE` / `TARGETS_ADD`), shown once `ScanResultView.onUseTargets`
+  gives them an action and enabled while a host is selected; they hand over
+  `selectedAddresses()`, in the table's order, a down host included (the run checks it).
+  `ScanPanel.useTargets` is that action for both views (the Scan page's result and a stored
+  report): it shows the whole form, calls `ScanFormPanel.useTargets(hosts, replace)`, says
+  what was done under the command (`ScanText.TARGETS_REPLACED` / `TARGETS_ADDED`) and shows
+  the Scan page. The form replaces the targets or adds each host once, unselects
+  *Discovered hosts only* (Run would put every discovered host back) and Skip ping (each
+  host is checked alive first), and leaves the probes, ports, name and every other option;
+  the command follows. Nothing runs. `ScanResultTargetsTest` (3: the buttons and the detail
+  pane, the form's replace and add, the buttons on the tabs' line at 1300 and 700 points in both themes;
+  `NOSNEAK_RENDER_DIR` writes `result-targets-*.png`). `ScanPanel.useTargets` itself and a
+  click in the running app were not exercised.
 - **The result as tables.** `ScanResultView` parses the JSON with **`ui.scan.ReportView`** (pure;
   `ReportViewTest` reads a hand-written sample and a report the engine itself rendered; since
   2026-10-31 a port's `identifications` — one `probe · service version` per entry of the JSON's
@@ -1597,6 +1644,67 @@ MailSender(ctx.session()))`, and `AppShell` hands `mailPanel::mail` to the assis
   close hook. A refused or declined send leaves the window open. (It stayed open at first,
   with Cancel reading Close; `MailSendForm.CLOSE` is deleted.)
 - **Sign out** empties the table, the editor and the status line (`resetPanel`).
+- **A formatted message (2026-12-20).** The maintainer: "can you make it a little bit more
+  rich … something more rich I can write as an email, not just plain", then "Word like editor,
+  create the editor in gui-audio module", "do it automatically", "preview".
+  - *The form*: the Message box of `MailSendForm` is gui-audio's **`RichTextEditor`** (a
+    toolbar: bold, italic, underline, two headings, bullet and numbered lists, link, colour,
+    clear; no table, no picture). Its buttons take their names and tooltips from
+    `NSAppUtil.MailSendForm.TOOL_*`, the link question from `LINK_DIALOG` and
+    `MailText.LINK_PROMPT`.
+  - *What is sent*: the message's content is the HTML document the editor writes out
+    (`note.getHTML()`), or empty. **No entity changed**: io-xlogistx's `SMTPSender` finds out
+    by itself (`isHTML`: the content starts with `<html` or `<!doctype html`) and sends both
+    forms, `multipart/alternative` (the plain text it derives with `htmlToText`, then the
+    HTML), inside the `multipart/mixed` that carries the PDF. *Send test message* is plain
+    text as before.
+  - *The confirmation* shows, under the sentence that names the server and every recipient,
+    the message as it will arrive (`MailSendForm.confirmBody`, `RichTextEditor.viewer`, on
+    white as a mail program shows it).
+  - *The Sent tab* shows the selected message the same way (`RichTextEditor.show`); a row
+    stored before this day is plain text and is shown as paragraphs.
+  - Install `xlogistx-common` and `xlogistx-gui-audio` from io-xlogistx first. Tests:
+    `SMTPSenderTest` (4 new, in io-xlogistx), `RichTextEditorTest` (gui-audio),
+    `MailSendFormTest` (the composed content, both forms on the wire, the confirmation's
+    preview), `MailPanelHistoryTest` (the Sent tab's view). **Not done:** typed by hand in the
+    running app, and a message read in a real mail program.
+- **Sent and Recipients (2026-12-18).** The maintainer: "keep history of the sent emails so we
+  can delete them later on … keep a history of the people we send email to, so … don't have to
+  enter it every time". The list page is a `JTabbedPane` (`MailPage.TABS`): *Mail servers*
+  (the table above), **Sent** and **Recipients**; a tab reads its list off the event thread
+  when it comes to the front (`reloadTab`), nothing at sign-in.
+  - *What is kept* (`ui.mail.MailHistory`, pure; `MailSender.record`): after the transport
+    accepted a message, the send form's worker stores `MailHistory.record(server, mail, now)`,
+    an **`SMTPMessage` row** (the existing entity, unchanged): From (the one typed, else the
+    server's user when it is an address), To, Cc, subject, text, creation time = when sent,
+    `canonical_id` = the server (`Label (host:port)`), `description` = the attachment's
+    `name (size)`. **No attachment bytes** (the maintainer's pick: a PDF may carry scan
+    results and would make the store grow). A declined or refused send and *Send test
+    message* record nothing. A history row that cannot be stored does not turn the send into
+    a failure: the form says *Sent … It could not be added to the Sent list: reason*.
+  - *The recipients* are one `DataContent` row marked `canonical_id = mail-recipients`
+    (`MailHistory.RECIPIENTS_ID`), one address per line, sorted, each once; the To and Cc of
+    every recorded message are added. The two lists are apart: deleting a sent message forgets
+    no address, forgetting an address deletes no message.
+  - *`Session`*: `saveSentMail` / `deleteSentMails` / `getAllSentMails` (every `SMTPMessage`
+    row of a subject is a sent message: the app stores that entity for nothing else),
+    `getMailRecipients` / `saveMailRecipients`, all through the subject view of the store.
+  - *The Sent tab*: search, count, **Delete** (the selection, multi-select) and **Delete
+    all**, each after one question; the table (Sent · To · Subject · Mail server ·
+    Attachment, newest first; `NSAppUtil.MailSentColumn`) beside the selected message: its
+    facts and its text, read-only.
+  - *The Recipients tab*: a note, the count, **Delete** over a multi-select list.
+  - *The send form* is given the addresses (`MailSendForm.setKnownRecipients`, read with the
+    servers by `MailPanel.mail`) and offers them while To or Cc is typed, through gui-audio's
+    **`TokenSuggest`**: the piece at the caret is matched, an address already in the field is
+    not offered, a click or Down / Up then Enter puts it in.
+  - Tests: `ui/mail/MailHistoryTest` (3: the row kept, the recipients' rules, and on a real
+    store a declined and a refused send keep nothing, a sent one is kept without the PDF, the
+    next form offers the addresses, each list is deleted apart, another subject sees neither),
+    `MailPanelHistoryTest` (1: both tabs, Delete, Delete all, an address forgotten, sign out;
+    `-Drender.dir` writes `mail-sent-*.png` and `mail-recipients-*.png`). **Not done:** the
+    drop-down of addresses was not seen on screen (a headless test cannot show a popup); a
+    click-through in the running app.
 - **The sender is io-xlogistx `common`'s** (`io.xlogistx.common.smtp`): `SMTPMessage` gained
   the param `attachments` (a list of `DataContent`, `addAttachment(name, bytes)`,
   `getAttachments()`; the maintainer approved the entity change) and `SMTPSender` composes a

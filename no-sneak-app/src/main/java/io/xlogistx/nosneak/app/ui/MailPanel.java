@@ -14,6 +14,7 @@ import io.xlogistx.nosneak.app.NSAppUtil;
 import io.xlogistx.nosneak.app.NSAppUtil.MailEditor;
 import io.xlogistx.nosneak.app.NSAppUtil.MailPage;
 import io.xlogistx.nosneak.app.NSAppUtil.MailText;
+import io.xlogistx.nosneak.app.ui.mail.MailHistory;
 import io.xlogistx.nosneak.app.ui.mail.MailModel;
 import io.xlogistx.nosneak.app.ui.mail.MailModel.Row;
 import io.xlogistx.nosneak.app.ui.mail.MailSendForm;
@@ -86,6 +87,26 @@ public class MailPanel extends JPanel {
     /** The row the editor is changing; null for a new server. */
     private Row editing;
 
+    // the Sent and Recipients tabs (2026-12-18)
+    private static final int TAB_SERVERS = 0, TAB_SENT = 1, TAB_RECIPIENTS = 2;
+    private static final String SENT_HOWTO = "howto", SENT_MESSAGE = "message";
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final MailHistory sentModel = new MailHistory();
+    private final JTable sentTable = new JTable(sentModel);
+    private final TableRowSorter<MailHistory> sentSorter = new TableRowSorter<>(sentModel);
+    private final JTextField sentSearch = new JTextField();
+    private final JLabel sentCount = new JLabel();
+    private final JButton sentDelete = new JButton(new IconUtil.DeleteIcon(16));
+    private final JButton sentDeleteAll = new JButton();
+    private final CardStack sentDetail = new CardStack();
+    private final JLabel sentTitle = new JLabel();
+    private final KeyValuePanel sentFacts = new KeyValuePanel(96);
+    private final JEditorPane sentText = io.xlogistx.gui.RichTextEditor.viewer("");
+    private final DefaultListModel<String> recipientModel = new DefaultListModel<>();
+    private final JList<String> recipientList = new JList<>(recipientModel);
+    private final JLabel recipientCount = new JLabel();
+    private final JButton recipientDelete = new JButton(new IconUtil.DeleteIcon(16));
+
     /** Asks before a server is deleted: (dialog title, question) → go. A field so a test can answer. */
     BiPredicate<String, String> confirm = (title, question) -> JOptionPane.showConfirmDialog(this, question, title,
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
@@ -119,6 +140,13 @@ public class MailPanel extends JPanel {
     public void showPage() {
         cards.show(CARD_LIST);
         reload();
+        reloadTab();
+    }
+
+    /** Reads what the tab in front shows: the Sent list or the addresses; the servers are read by {@link #reload}. */
+    private void reloadTab() {
+        if (tabs.getSelectedIndex() == TAB_SENT) reloadSent();
+        else if (tabs.getSelectedIndex() == TAB_RECIPIENTS) reloadRecipients();
     }
 
     // ── the list page ───────────────────────────────────────────────────────────────────────
@@ -138,8 +166,6 @@ public class MailPanel extends JPanel {
         count.setForeground(UITokens.muted());
         count.setFont(UITokens.font(Font.PLAIN, -1f));
         bar.add(count);
-        page.add(bar, "growx");
-
         status.setName(MailPage.STATUS.getName());
         page.add(status, "growx, hidemode 3");
 
@@ -194,9 +220,277 @@ public class MailPanel extends JPanel {
         split.setBorder(BorderFactory.createLineBorder(UITokens.border()));
         split.setDividerSize(6);
         split.setMinimumSize(new Dimension(0, 0));
-        page.add(split, "grow, push");
+        JPanel servers = tabPanel();
+        servers.add(bar, "growx");
+        servers.add(split, "grow, push");
+        GUIUtil.applyProp(tabs, MailPage.TABS);
+        tabs.addTab(MailPage.TAB_SERVERS.getDisplayName(), null, servers, MailPage.TAB_SERVERS.getDescription());
+        tabs.addTab(MailPage.TAB_SENT.getDisplayName(), null, buildSentTab(), MailPage.TAB_SENT.getDescription());
+        tabs.addTab(MailPage.TAB_RECIPIENTS.getDisplayName(), null, buildRecipientsTab(), MailPage.TAB_RECIPIENTS.getDescription());
+        tabs.setMinimumSize(new Dimension(0, 0));
+        // a tab reads its list when it comes to the front, off the event thread
+        tabs.addChangeListener(_ -> reloadTab());
+        page.add(tabs, "grow, push");
         filter();
         return page;
+    }
+
+    private static JPanel tabPanel() {
+        JPanel p = new JPanel(new MigLayout("insets 10 0 0 0, wrap 1, gapy 8, fill", "[grow,fill]", "[][grow,fill]"));
+        p.setOpaque(false);
+        return p;
+    }
+
+    // ── the Sent tab ────────────────────────────────────────────────────────────────────────
+
+    /** The messages sent from the chat: search, count, Delete and Delete all over a table, the selected message beside it. */
+    private JPanel buildSentTab() {
+        JPanel bar = new JPanel(new io.xlogistx.gui.WrapLayout(FlowLayout.LEFT, 8, 2));
+        bar.setOpaque(false);
+        GUIUtil.applyProp(sentSearch, MailPage.SENT_SEARCH);
+        sentSearch.setColumns(22);
+        sentSearch.putClientProperty("JTextField.leadingIcon", new IconUtil.SearchIcon(14));
+        bar.add(sentSearch);
+        GUIUtil.applyProp(sentCount, MailPage.SENT_COUNT);
+        sentCount.setForeground(UITokens.muted());
+        sentCount.setFont(UITokens.font(Font.PLAIN, -1f));
+        bar.add(sentCount);
+        GUIUtil.applyProp(sentDelete, MailPage.SENT_DELETE);
+        sentDelete.addActionListener(_ -> deleteSent(false));
+        bar.add(sentDelete);
+        GUIUtil.applyProp(sentDeleteAll, MailPage.SENT_DELETE_ALL);
+        sentDeleteAll.addActionListener(_ -> deleteSent(true));
+        bar.add(sentDeleteAll);
+
+        Tables.style(GUIUtil.applyProp(sentTable, MailPage.SENT_TABLE));
+        Tables.width(sentTable, MailHistory.COL_WHEN, 130);
+        // a date is read whole; the other columns give way and the message is beside the table
+        sentTable.getColumnModel().getColumn(MailHistory.COL_WHEN).setMinWidth(125);
+        Tables.width(sentTable, MailHistory.COL_TO, 220);
+        Tables.width(sentTable, MailHistory.COL_SUBJECT, 240);
+        Tables.width(sentTable, MailHistory.COL_SERVER, 180);
+        Tables.width(sentTable, MailHistory.COL_ATTACHMENT, 180);
+        sentTable.setRowSorter(sentSorter);
+        sentTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        sentTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) showSent();
+        });
+        sentSearch.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) {
+                filterSent();
+            }
+
+            public void removeUpdate(DocumentEvent e) {
+                filterSent();
+            }
+
+            public void changedUpdate(DocumentEvent e) {
+                filterSent();
+            }
+        });
+        JScrollPane tableScroll = new JScrollPane(sentTable);
+        tableScroll.setBorder(BorderFactory.createEmptyBorder());
+        tableScroll.getViewport().setBackground(UITokens.surface());
+        tableScroll.setMinimumSize(new Dimension(0, 0));
+
+        JPanel howTo = new JPanel(new MigLayout("insets 20, wrap 1", "[grow,fill]"));
+        howTo.setOpaque(false);
+        WrapLabel what = GUIUtil.applyProp(new WrapLabel(""), MailPage.SENT_HOWTO);
+        what.setWrapWidth(300);
+        what.setForeground(UITokens.muted());
+        howTo.add(what);
+
+        JPanel message = new JPanel(new MigLayout("insets 16, wrap 1, gapy 8, fill", "[grow,fill]", "[][][grow,fill]"));
+        message.setOpaque(false);
+        GUIUtil.applyProp(sentTitle, MailPage.SENT_TITLE);
+        sentTitle.setFont(UITokens.font(Font.BOLD, 2f));
+        message.add(sentTitle, "wmin 0");
+        message.add(sentFacts);
+        sentText.setName(MailPage.SENT_TEXT.getName());
+        sentText.setToolTipText(MailPage.SENT_TEXT.getDescription());
+        JScrollPane textScroll = new JScrollPane(sentText);
+        textScroll.setMinimumSize(new Dimension(0, 60));
+        message.add(textScroll, "grow, wmin 0, hmin 60");
+
+        sentDetail.add(howTo, SENT_HOWTO);
+        sentDetail.add(message, SENT_MESSAGE);
+        JComponent detail = sentDetail.view();
+        detail.setBackground(UITokens.surfaceAlt());
+        detail.setOpaque(true);
+        detail.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UITokens.border()));
+        detail.setMinimumSize(new Dimension(0, 0));
+        sentDetail.show(SENT_HOWTO);
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, tableScroll, detail);
+        split.setResizeWeight(0.6);
+        split.setBorder(BorderFactory.createLineBorder(UITokens.border()));
+        split.setDividerSize(6);
+        split.setMinimumSize(new Dimension(0, 0));
+
+        JPanel tab = tabPanel();
+        tab.add(bar, "growx, wmin 0");
+        tab.add(split, "grow, push");
+        filterSent();
+        return tab;
+    }
+
+    /** The selected sent messages, in the table's order. */
+    List<MailHistory.Sent> selectedSent() {
+        List<MailHistory.Sent> out = new java.util.ArrayList<>();
+        for (int row : sentTable.getSelectedRows()) out.add(sentModel.at(sentTable.convertRowIndexToModel(row)));
+        return out;
+    }
+
+    private void showSent() {
+        List<MailHistory.Sent> picked = selectedSent();
+        sentDelete.setEnabled(!picked.isEmpty());
+        sentDeleteAll.setEnabled(sentModel.getRowCount() > 0);
+        if (picked.size() != 1) {
+            sentDetail.show(SENT_HOWTO);
+            return;
+        }
+        MailHistory.Sent m = picked.getFirst();
+        sentTitle.setText(m.subject());
+        sentFacts.clear();
+        sentFacts.put(MailPage.FACT_SENT_WHEN.getDisplayName(), m.whenText());
+        sentFacts.put(MailPage.FACT_SENT_SERVER.getDisplayName(), m.server());
+        if (!m.from().isEmpty()) sentFacts.putMono(MailPage.FACT_SENT_FROM.getDisplayName(), m.from());
+        sentFacts.putMono(MailPage.FACT_SENT_TO.getDisplayName(), String.join(", ", m.to()));
+        if (!m.cc().isEmpty()) sentFacts.putMono(MailPage.FACT_SENT_CC.getDisplayName(), String.join(", ", m.cc()));
+        if (!m.attachment().isEmpty()) sentFacts.put(MailPage.FACT_SENT_ATTACHMENT.getDisplayName(), m.attachment());
+        sentFacts.revalidate();
+        sentFacts.repaint();
+        // formatted as its recipients read it; a message from before 2026-12-20 is plain text
+        io.xlogistx.gui.RichTextEditor.show(sentText, m.text());
+        sentDetail.show(SENT_MESSAGE);
+    }
+
+    private void filterSent() {
+        String q = sentSearch.getText();
+        sentSorter.setRowFilter(new RowFilter<>() {
+            @Override
+            public boolean include(Entry<? extends MailHistory, ? extends Integer> entry) {
+                return entry.getModel().at(entry.getIdentifier()).matches(q);
+            }
+        });
+        sentCount.setText(MailHistory.countText(sentTable.getRowCount(), sentModel.getRowCount()));
+        showSent();
+    }
+
+    /** Reads the subject's sent messages again, off the event thread. */
+    void reloadSent() {
+        BackgroundTask.run(this, null, () -> MailHistory.rows(ctx.session().getAllSentMails()), rows -> {
+            sentModel.setRows(rows);
+            filterSent();
+        });
+    }
+
+    /** Deletes the selected sent messages, or every one, after one question; the addresses stay. */
+    void deleteSent(boolean all) {
+        List<MailHistory.Sent> gone = all ? sentModel.all() : selectedSent();
+        if (gone.isEmpty()) return;
+        if (!confirm.test(MailPage.SENT_DELETE_DIALOG.getDisplayName(),
+                NSAppUtil.text(all ? MailText.SENT_DELETE_ALL_QUESTION : MailText.SENT_DELETE_QUESTION, gone.size()))) return;
+        BackgroundTask.run(this, all ? sentDeleteAll : sentDelete, () -> {
+            List<io.xlogistx.common.smtp.SMTPMessage> rows = new java.util.ArrayList<>();
+            for (MailHistory.Sent s : gone) rows.add(s.message());
+            ctx.session().deleteSentMails(rows);
+            return rows.size();
+        }, n -> {
+            say(true, NSAppUtil.text(MailText.SENT_DELETED, n));
+            reloadSent();
+        });
+    }
+
+    void selectSent(int... viewRows) {
+        sentTable.clearSelection();
+        for (int r : viewRows) sentTable.addRowSelectionInterval(r, r);
+    }
+
+    List<MailHistory.Sent> sentRows() {
+        return sentModel.all();
+    }
+
+    // ── the Recipients tab ──────────────────────────────────────────────────────────────────
+
+    /** The addresses the subject sent to: a note, the count and Delete over the list. */
+    private JPanel buildRecipientsTab() {
+        JPanel bar = new JPanel(new io.xlogistx.gui.WrapLayout(FlowLayout.LEFT, 8, 2));
+        bar.setOpaque(false);
+        GUIUtil.applyProp(recipientCount, MailPage.RECIPIENTS_COUNT);
+        recipientCount.setForeground(UITokens.muted());
+        recipientCount.setFont(UITokens.font(Font.PLAIN, -1f));
+        bar.add(recipientCount);
+        GUIUtil.applyProp(recipientDelete, MailPage.RECIPIENTS_DELETE);
+        recipientDelete.addActionListener(_ -> deleteRecipients());
+        bar.add(recipientDelete);
+
+        recipientList.setName(MailPage.RECIPIENTS_LIST.getName());
+        recipientList.setToolTipText(MailPage.RECIPIENTS_LIST.getDescription());
+        recipientList.setFont(UITokens.mono(0));
+        recipientList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        recipientList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) recipientDelete.setEnabled(!recipientList.isSelectionEmpty());
+        });
+        JScrollPane scroll = new JScrollPane(recipientList);
+        scroll.setBorder(BorderFactory.createLineBorder(UITokens.border()));
+        scroll.setMinimumSize(new Dimension(0, 0));
+
+        WrapLabel note = GUIUtil.applyProp(new WrapLabel(""), MailPage.RECIPIENTS_NOTE);
+        note.setWrapWidth(560);
+        note.setForeground(UITokens.muted());
+
+        JPanel tab = new JPanel(new MigLayout("insets 10 0 0 0, wrap 1, gapy 8, fill", "[grow,fill]", "[][][grow,fill]"));
+        tab.setOpaque(false);
+        tab.add(note, "wmin 0");
+        tab.add(bar, "growx, wmin 0");
+        tab.add(scroll, "grow, push");
+        showRecipients(List.of());
+        return tab;
+    }
+
+    private void showRecipients(List<String> addresses) {
+        recipientModel.clear();
+        for (String a : addresses) recipientModel.addElement(a);
+        recipientCount.setText(MailHistory.recipientCountText(addresses.size()));
+        recipientDelete.setEnabled(false);
+    }
+
+    /** Reads the subject's remembered addresses again, off the event thread. */
+    void reloadRecipients() {
+        BackgroundTask.run(this, null, () -> ctx.session().getMailRecipients(), this::showRecipients);
+    }
+
+    /** Forgets the selected addresses after one question; the Sent list is not touched. */
+    void deleteRecipients() {
+        List<String> gone = recipientList.getSelectedValuesList();
+        if (gone.isEmpty()) return;
+        if (!confirm.test(MailPage.RECIPIENTS_DELETE_DIALOG.getDisplayName(), NSAppUtil.text(MailText.RECIPIENTS_DELETE_QUESTION, gone.size()))) return;
+        BackgroundTask.run(this, recipientDelete, () -> {
+            List<String> left = MailHistory.without(ctx.session().getMailRecipients(), gone);
+            ctx.session().saveMailRecipients(left);
+            return left;
+        }, left -> {
+            say(true, NSAppUtil.text(MailText.RECIPIENTS_DELETED, gone.size()));
+            showRecipients(left);
+        });
+    }
+
+    void selectRecipients(String... addresses) {
+        recipientList.clearSelection();
+        for (String a : addresses) {
+            int at = recipientModel.indexOf(a);
+            if (at >= 0) recipientList.addSelectionInterval(at, at);
+        }
+    }
+
+    List<String> recipientAddresses() {
+        return java.util.Collections.list(recipientModel.elements());
+    }
+
+    /** Brings a tab to the front: 0 the servers, 1 Sent, 2 Recipients. For a test and a render. */
+    void showTab(int index) {
+        tabs.setSelectedIndex(index);
     }
 
     private JPanel buildHowTo() {
@@ -346,6 +640,11 @@ public class MailPanel extends JPanel {
         model.setRows(List.of());
         search.setText("");
         filter();
+        sentModel.setRows(List.of());
+        sentSearch.setText("");
+        filterSent();
+        showRecipients(List.of());
+        tabs.setSelectedIndex(TAB_SERVERS);
         status.clear();
         lastStatus = "";
         clearEditor();
@@ -403,9 +702,12 @@ public class MailPanel extends JPanel {
      * where one is added. Nothing is sent here; the form asks before it sends.
      */
     public void mail(Component owner, String title, Callable<byte[]> pdf) {
+        record Loaded(List<Row> rows, List<String> recipients) {
+        }
         BackgroundTask.run(owner != null ? owner : this, null,
-                () -> MailModel.rows(ctx.session().getAllMailServers()),
-                rows -> {
+                () -> new Loaded(MailModel.rows(ctx.session().getAllMailServers()), ctx.session().getMailRecipients()),
+                loaded -> {
+                    List<Row> rows = loaded.rows();
                     if (rows.isEmpty()) {
                         noServer.accept(MailText.NO_SERVER.getDisplayName());
                         if (ctx.nav() != null) ctx.nav().show(NSAppUtil.Screen.EMAIL);
@@ -413,7 +715,12 @@ public class MailPanel extends JPanel {
                     }
                     MailSendForm form = new MailSendForm(rows, title, pdf, sender, AppPrefs.mailFrom(), AppPrefs::mailFrom);
                     // the form closes itself after a send; what was sent stays on this page's status line
-                    form.setOnSent(text -> say(true, text));
+                    form.setKnownRecipients(loaded.recipients());
+                    form.setOnSent(text -> {
+                        say(true, text);
+                        // the message is in the Sent list and its addresses among the recipients now
+                        reloadTab();
+                    });
                     showForm.accept(form);
                 });
     }
@@ -425,7 +732,7 @@ public class MailPanel extends JPanel {
         dialog.setContentPane(form);
         form.setOnClose(dialog::dispose);
         dialog.pack();
-        dialog.setSize(Math.max(600, dialog.getWidth()), Math.max(460, dialog.getHeight()));
+        dialog.setSize(Math.max(640, dialog.getWidth()), Math.max(560, dialog.getHeight()));
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
     }

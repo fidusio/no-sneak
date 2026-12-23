@@ -29,7 +29,7 @@ import java.io.IOException;
 
 public class NoSneakMain {
 
-    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.2.0");
+    public final static AppVersion VERSION = new AppVersion("NOSNEAK::1.2.3");
     /** The H2 database name inside the installation directory; see {@link NoSneakStore}. */
     public static final String dbName = NoSneakStore.DB_NAME;
 
@@ -122,6 +122,13 @@ public class NoSneakMain {
      * is signed in, the unlock panel (at its sign-in step) otherwise. The store is opened once per
      * process and closed on window close only, not on logout.
      */
+    /** Marks a component and everything inside it as needing layout, hidden pages included. */
+    static void invalidateAll(Component c) {
+        c.invalidate();
+        if (c instanceof Container k)
+            for (Component child : k.getComponents()) invalidateAll(child);
+    }
+
     public static class AppFrame extends JFrame {
 
         private UnlockPanel unlock;
@@ -144,6 +151,17 @@ public class NoSneakMain {
 
             unlock = new UnlockPanel(NoSneakStore::openOrCreate, this::storeOpened);
             setContentPane(unlock);
+
+            // the window moved to a screen with another scale (a laptop at 125 % and a monitor
+            // at 100 %), or the scale was changed (2026-12-20, "New scan … sometimes get
+            // chopped"): text measures differently there, and Swing does not lay the pages out
+            // again by itself, so a button kept the width of the other scale and its text was
+            // cut with dots. Every component is measured and laid out again
+            addPropertyChangeListener("graphicsConfiguration", _ -> SwingUtilities.invokeLater(() -> {
+                invalidateAll(this);
+                validate();
+                repaint();
+            }));
 
             addWindowListener(new WindowAdapter() {
                 @Override

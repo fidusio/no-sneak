@@ -45,4 +45,14 @@ public final class MailSender {
         if (whole == null) throw new IllegalStateException(NSAppUtil.text(MailText.GONE, server.label()));
         transport.send(whole, message);
     }
+
+    /**
+     * Keeps a message the server accepted (2026-12-18): a row in the subject's Sent list,
+     * without the attachment's bytes, and its To and Cc addresses among the remembered
+     * recipients. Blocking, never on the event thread. The test message is not recorded.
+     */
+    public void record(MailModel.Row server, SMTPMessage message) {
+        session.saveSentMail(MailHistory.record(server, message, System.currentTimeMillis()));
+        session.saveMailRecipients(MailHistory.withRecipientsOf(session.getMailRecipients(), message));
+    }
 }

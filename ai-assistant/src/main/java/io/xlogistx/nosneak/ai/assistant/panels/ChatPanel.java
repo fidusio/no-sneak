@@ -2,14 +2,7 @@ package io.xlogistx.nosneak.ai.assistant.panels;
 
 import io.xlogistx.gui.*;
 import io.xlogistx.nosneak.ai.AIProvider;
-import io.xlogistx.nosneak.ai.assistant.AIAPIProvider;
-import io.xlogistx.nosneak.ai.assistant.AIAssistantUtil;
-import io.xlogistx.nosneak.ai.assistant.AssistantCallback;
-import io.xlogistx.nosneak.ai.assistant.AssistantContext;
-import io.xlogistx.nosneak.ai.assistant.ModelFilter;
-import io.xlogistx.nosneak.ai.assistant.SpeechInput;
-import io.xlogistx.nosneak.ai.assistant.AssistantMDDecoder;
-import io.xlogistx.nosneak.ai.assistant.AssistantUtil;
+import io.xlogistx.nosneak.ai.assistant.*;
 import io.xlogistx.nosneak.ai.model.*;
 import io.xlogistx.s2t.S2TException;
 import io.xlogistx.s2t.SpeechToText;
@@ -40,10 +33,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static io.xlogistx.nosneak.ai.assistant.AssistantUtil.chatBubble;
-import static io.xlogistx.nosneak.ai.assistant.panels.PanelSupport.fillModels;
-import static io.xlogistx.nosneak.ai.assistant.panels.PanelSupport.fillProviders;
-import static io.xlogistx.nosneak.ai.assistant.panels.PanelSupport.providerRenderer;
-import static io.xlogistx.nosneak.ai.assistant.panels.PanelSupport.showErrorDialog;
+import static io.xlogistx.nosneak.ai.assistant.panels.PanelSupport.*;
 
 /**
  * The Chat page (merged with Chat History on 2026-10-26, in the house list look): the list of
@@ -67,7 +57,8 @@ public class ChatPanel extends JPanel {
     /** Set when a form (Edit, New chat) was opened from the conversation, so closing it returns there. */
     private boolean returnToConversation;
     /** The conversation page's once-built pieces, re-framed by every {@link #showConversation()}. */
-    private JPanel headActions;
+    /** All chats, Edit, Chat as PDF, New chat: each its own page action, so they wrap whole in a narrow page (2026-12-20). */
+    private JButton[] headActions;
     private JPanel options;
     private JPanel surface;
 
@@ -343,7 +334,7 @@ public class ChatPanel extends JPanel {
         }
         returnToConversation = false;
         PagePanel page = new PagePanel(ChatHistoryModel.title(chat), history.facts(chat));
-        page.action(headActions);
+        for (JButton action : headActions) page.action(action);
         page.row(options);
         page.card(surface);
         chatHost.removeAll();
@@ -511,19 +502,14 @@ public class ChatPanel extends JPanel {
             chatCards.show("list");
         });
         // the whole chat by email, and the selection of a part of it (2026-12-14)
-        chatByEmail = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 16)), AIAssistantUtil.ChatPage.CHAT_BY_EMAIL);
+        chatByEmail = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 16)), (AIAssistantUtil.ChatPage.CHAT_BY_EMAIL));
         chatByEmail.addActionListener(_ -> mailChat(chatByEmail, false));
         selectMessages = GUIUtil.applyProp(new JToggleButton(new IconUtil.CheckIcon(16)), AIAssistantUtil.ChatPage.SELECT_MESSAGES);
         selectMessages.addActionListener(_ -> setSelecting(selectMessages.isSelected()));
         // both sit on the options' second line, which wraps: two more buttons in the head cut
         // All chats and New chat with dots at 1000 points
         for (AbstractButton b : new AbstractButton[]{allChats, edit, chatToPDF, chatByEmail, selectMessages, newChat}) b.putClientProperty("JButton.buttonType", "toolBarButton");
-        headActions = new JPanel(new MigLayout("insets 0, gapx 8"));
-        headActions.setOpaque(false);
-        headActions.add(allChats);
-        headActions.add(edit);
-        headActions.add(chatToPDF);
-        headActions.add(newChat);
+        headActions = new JButton[]{allChats, edit, chatToPDF, newChat};
 
         JLabel providerLabel = GUIUtil.applyProp(new JLabel(), AIAssistantUtil.ChatPage.PROVIDER);
         providerLabel.setForeground(UITokens.muted());
@@ -560,9 +546,11 @@ public class ChatPanel extends JPanel {
         options = new JPanel(new MigLayout("insets 0, gapx 8, gapy 4, wrap 4", "[][][][]push"));
         options.setOpaque(false);
         options.add(providerLabel);
-        options.add(providerSelector, "wmin 160");
+        // the two boxes give way in a narrow page (2026-12-20): with 160 and 320 as their least
+        // width the row was wider than a narrow page, and the page's head ran past its edge with it
+        options.add(providerSelector, "w 80:max(160,pref):");
         options.add(modelLabel);
-        options.add(modelSelector, "wmin 320");
+        options.add(modelSelector, "w 120:max(320,pref):");
         options.add(historyRow, "span, growx, wmin 0, pad 0 -8 0 0");
 
         // the selection's own line, shown only while Select messages is on
@@ -1107,7 +1095,7 @@ public class ChatPanel extends JPanel {
      */
     void mailChat(Component owner, boolean selection) {
         AssistantContext.ReportMailer mailer = ctx.getReportMailer();
-        AIChat chat = chatWithMessages(AIAssistantUtil.ChatPage.CHAT_BY_EMAIL);
+        AIChat chat = chatWithMessages(AIAssistantUtil.ChatPage.EMAIL_DIALOG);
         if (mailer == null || chat == null || (selection && picked.isEmpty())) return;
         String chatTitle = ChatHistoryModel.title(chat);
         if (!selection) {

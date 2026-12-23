@@ -852,7 +852,32 @@ public class NSAppUtil {
         PASSWORD_HIDDEN("mail.server.password.hidden", "Stored sealed; never shown", null),
         FACT_TRUST("mail.server.trust", "Certificate", null),
         TRUST_CHECKED("mail.server.trust.checked", "Checked before the login", null),
-        TRUST_ACCEPTED("mail.server.trust.accepted", "Accepted without a check: this host is trusted", null);
+        TRUST_ACCEPTED("mail.server.trust.accepted", "Accepted without a check: this host is trusted", null),
+        // the Sent and Recipients tabs (2026-12-18)
+        TABS("mail.tabs", "", null),
+        TAB_SERVERS("mail.tab.servers", "Mail servers", "The SMTP servers you send through"),
+        TAB_SENT("mail.tab.sent", "Sent", "The messages you sent from the chat. The attached PDF is not kept, only its name and size."),
+        TAB_RECIPIENTS("mail.tab.recipients", "Recipients", "The addresses you sent to, offered while you type in To and Cc"),
+        SENT_SEARCH("mail.sent.search", "Search date, recipient, subject", "Filters the sent messages by date, mail server, sender, recipient, subject or attachment"),
+        SENT_COUNT("mail.sent.count", "", "How many sent messages are listed"),
+        SENT_TABLE("mail.sent.table", "Sent messages", "The messages you sent; select one to read it, several to delete them"),
+        SENT_DELETE("mail.sent.delete", "Delete", "Delete the selected messages from this list. Their addresses stay in Recipients."),
+        SENT_DELETE_ALL("mail.sent.deleteAll", "Delete all", "Delete every message of this list. The addresses stay in Recipients."),
+        SENT_DELETE_DIALOG("mail.sent.delete.dialog", "Delete sent messages", null),
+        SENT_HOWTO("mail.sent.howto", "Every message you send from the chat is listed here once the mail server accepted it: when, through which server, from, to, the subject and the text. The attached PDF is not kept, only its name and size. Select a message to read it; select several to delete them.", null),
+        SENT_TITLE("mail.sent.title", "", "The subject of the selected message"),
+        FACT_SENT_WHEN("mail.sent.when", "Sent", null),
+        FACT_SENT_SERVER("mail.sent.server", "Mail server", null),
+        FACT_SENT_FROM("mail.sent.from", "From", null),
+        FACT_SENT_TO("mail.sent.to", "To", null),
+        FACT_SENT_CC("mail.sent.cc", "Cc", null),
+        FACT_SENT_ATTACHMENT("mail.sent.attachment", "Attachment", null),
+        SENT_TEXT("mail.sent.text", "", "The text of the selected message, as its recipients read it"),
+        RECIPIENTS_NOTE("mail.recipients.note", "Every address you send to is remembered here and offered while you type in To and Cc. Deleting a sent message forgets no address; delete an address here to stop it being offered.", null),
+        RECIPIENTS_COUNT("mail.recipients.count", "", "How many addresses are remembered"),
+        RECIPIENTS_LIST("mail.recipients.list", "Recipients", "The remembered addresses; select one or several to delete them"),
+        RECIPIENTS_DELETE("mail.recipients.delete", "Delete", "Forget the selected addresses"),
+        RECIPIENTS_DELETE_DIALOG("mail.recipients.delete.dialog", "Delete addresses", null);
 
         private final GetNameDescriptionDisplay gndd;
 
@@ -954,6 +979,37 @@ public class NSAppUtil {
     }
 
 
+    /** The columns of the Email page's Sent table, in order (2026-12-18); {@code MailHistory} reads its headers here. */
+    public enum MailSentColumn implements GetNameDescriptionDisplay {
+        WHEN("mail.sent.col.when", "Sent", "When the mail server accepted the message"),
+        TO("mail.sent.col.to", "To", "The recipients"),
+        SUBJECT("mail.sent.col.subject", "Subject", "The message's subject"),
+        SERVER("mail.sent.col.server", "Mail server", "The server it was sent through"),
+        ATTACHMENT("mail.sent.col.attachment", "Attachment", "The attached file's name and size");
+
+        private final GetNameDescriptionDisplay gndd;
+
+        MailSentColumn(String name, String displayName, String description) {
+            gndd = new GetNameDescriptionDisplayImpl(name, description, displayName);
+        }
+
+        @Override
+        public String getName() {
+            return gndd.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return gndd.getDisplayName();
+        }
+
+        @Override
+        public String getDescription() {
+            return gndd.getDescription();
+        }
+    }
+
+
     /** The Send by email form (2026-12-14): a PDF made from a chat, attached to a message the subject addresses and confirms. */
     public enum MailSendForm implements GetNameDescriptionDisplay {
         DIALOG("mailSend", "Send by email", "Send a PDF made from the chat, attached to an email, through one of your mail servers"),
@@ -968,7 +1024,19 @@ public class NSAppUtil {
         SUBJECT("mailSend.subject", "Subject", null),
         SUBJECT_FIELD("mailSend.subject.field", "", "The message's subject"),
         NOTE("mailSend.note", "Message", null),
-        NOTE_AREA("mailSend.note.area", "", "The text of the message; the PDF is attached to it"),
+        NOTE_AREA("mailSend.note.area", "", "The message, written as it will be read; the PDF is attached to it"),
+        TOOL_BOLD("mailSend.tool.bold", "", "Bold (Ctrl+B)"),
+        TOOL_ITALIC("mailSend.tool.italic", "", "Italic (Ctrl+I)"),
+        TOOL_UNDERLINE("mailSend.tool.underline", "", "Underline (Ctrl+U)"),
+        TOOL_HEADING1("mailSend.tool.heading1", "", "Large heading"),
+        TOOL_HEADING2("mailSend.tool.heading2", "", "Small heading"),
+        TOOL_BULLETS("mailSend.tool.bullets", "", "Bullet list"),
+        TOOL_NUMBERS("mailSend.tool.numbers", "", "Numbered list"),
+        TOOL_LINK("mailSend.tool.link", "", "Link: make the selected text a link, or change or remove the link under the caret"),
+        TOOL_COLOR("mailSend.tool.color", "", "Text colour"),
+        TOOL_CLEAR("mailSend.tool.clear", "", "Clear the formatting of the selected text"),
+        LINK_DIALOG("mailSend.link.dialog", "Link", null),
+        CONFIRM_PREVIEW("mailSend.confirm.preview", "The message as it will arrive:", "The message's text, formatted as the recipients will read it"),
         ATTACHMENT("mailSend.attachment", "Attachment", null),
         ATTACHMENT_FIELD("mailSend.attachment.field", "", "The PDF's file name as the recipient sees it"),
         PREVIEW("mailSend.preview", "Preview PDF", "Show the PDF that will be attached"),
@@ -1044,7 +1112,22 @@ public class NSAppUtil {
         FAIL_TIMEOUT("mail.text.fail.timeout", "%s did not answer in time.", "A connect or a read that timed out"),
         FAIL_TLS("mail.text.fail.tls", "The encrypted connection to %s could not be set up: %s", "A TLS failure: an untrusted certificate, or a server without STARTTLS"),
         FAIL_RECIPIENT("mail.text.fail.recipient", "The mail server refused the message: %s", "A sender or a recipient the server refused"),
-        FAIL_OTHER("mail.text.fail.other", "The message was not sent: %s", "Any other failure, with the reason as it came");
+        FAIL_OTHER("mail.text.fail.other", "The message was not sent: %s", "Any other failure, with the reason as it came"),
+        SENT_ATTACHMENT("mail.text.sent.attachment", "%s (%s)", "An attachment in the Sent list: its file name and size"),
+        SENT_EMPTY("mail.text.sent.empty", "No sent message yet", "The Sent list with nothing in it"),
+        SENT_ONE("mail.text.sent.one", "1 sent message", "A count of one"),
+        SENT_MANY("mail.text.sent.many", "%d sent messages", "A count of several"),
+        SENT_SHOWN("mail.text.sent.shown", "%d of %d sent messages", "The count while a search hides some"),
+        SENT_DELETE_QUESTION("mail.text.sent.delete.question", "Delete from the Sent list: %d selected?\n\nThe addresses stay in Recipients.", "Asked before sent messages are deleted"),
+        SENT_DELETE_ALL_QUESTION("mail.text.sent.deleteAll.question", "Delete the whole Sent list (%d)?\n\nThe addresses stay in Recipients.", "Asked before every sent message is deleted"),
+        SENT_DELETED("mail.text.sent.deleted", "Deleted from the Sent list: %d.", "Sent messages were deleted"),
+        LINK_PROMPT("mail.text.linkPrompt", "The address the text opens (empty removes the link):", "Asked by the Link button of the message editor"),
+        NOT_RECORDED("mail.text.notRecorded", "%s It could not be added to the Sent list: %s", "A message was sent but the history row could not be stored"),
+        RECIPIENTS_EMPTY("mail.text.recipients.empty", "No address yet", "The Recipients list with nothing in it"),
+        RECIPIENTS_ONE("mail.text.recipients.one", "1 address", "A count of one"),
+        RECIPIENTS_MANY("mail.text.recipients.many", "%d addresses", "A count of several"),
+        RECIPIENTS_DELETE_QUESTION("mail.text.recipients.delete.question", "Forget the selected addresses (%d)?\n\nThey will no longer be offered in To and Cc.", "Asked before addresses are deleted"),
+        RECIPIENTS_DELETED("mail.text.recipients.deleted", "Addresses forgotten: %d.", "Addresses were deleted");
 
         private final GetNameDescriptionDisplay gndd;
 
@@ -1209,6 +1292,8 @@ public class NSAppUtil {
         SCANS_SHOWN("scan.text.scans.shown", "%d of %d scans", "The scan count while a search hides some"),
         TARGET_ONE("scan.text.targets.one", "1 target", "One target typed"),
         TARGETS("scan.text.targets.many", "%d targets", "Several targets typed"),
+        TARGETS_REPLACED("scan.text.targets.replaced", "Targets replaced with the selected hosts (%d). Choose the probes and options, then Run scan.", "After Replace targets on a result"),
+        TARGETS_ADDED("scan.text.targets.added", "Selected hosts added to Targets (%d). Choose the probes and options, then Run scan.", "After Add to targets on a result"),
         MEMBER_MISSING("scan.text.member.missing", "%s (missing)", "A group member that is no longer a probe"),
         COUNT_MISSING("scan.text.count.missing", "%d (%d missing)", "A group count with members that are gone"),
         GROUP_MISSING_ONE("scan.text.group.missing.one", "Group \"%s\": 1 probe no longer exists (%s)", "A group with one member gone"),
@@ -1876,6 +1961,8 @@ public class NSAppUtil {
         COPY("scanResult.copy", "", "Copy the raw report to the clipboard"),
         SEND("scanResult.send", "Send to assistant", null),
         RERUN("scanResult.rerun", "Scan again", "Load this scan's command, probes and name into New scan"),
+        TARGETS_REPLACE("scanResult.targets.replace", "Replace targets", "Make the hosts selected in the Hosts table the targets of the next scan. Select several with Ctrl or Shift. Nothing runs until Run scan."),
+        TARGETS_ADD("scanResult.targets.add", "Add to targets", "Add the hosts selected in the Hosts table to the targets of the next scan. Select several with Ctrl or Shift. Nothing runs until Run scan."),
         TABS("scanResult.tabs", "", null),
         HOSTS_TABLE("scanResult.hosts.table", "", null),
         SERVICES_TABLE("scanResult.services.table", "", null),

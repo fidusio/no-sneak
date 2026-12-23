@@ -95,4 +95,58 @@ class ButtonTextNotClippedTest {
         });
         assertTrue(problems.isEmpty(), String.join("\n", problems));
     }
+
+    /**
+     * The same button on a scaled screen (Windows at 125 %, 150 %, 175 %; 2026-12-20, "the New scan
+     * button … sometimes get chopped"). A button asks for its width with the font's measures at
+     * 100 %, and is painted with the measures of the screen's scale, where the same text can be
+     * up to 6 points wider: with no room to spare the look and feel cuts it with dots (at its
+     * bare preferred width this test found 819 cut texts per theme). The two New scan buttons
+     * are laid out {@code ScanPanel.TEXT_ROOM_POINTS} wider than they ask: every text size the
+     * app offers, at every usual scale.
+     */
+    @ParameterizedTest
+    @EnumSource(NSAppUtil.Theme.class)
+    void aButtonsTextFitsOnAScaledScreen(NSAppUtil.Theme theme) throws Exception {
+        List<String> problems = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            NoSneakMain.installLookAndFeel(theme);
+            try {
+                for (float size = io.xlogistx.gui.UIFontSize.MIN; size <= io.xlogistx.gui.UIFontSize.MAX; size++) {
+                    io.xlogistx.gui.UIFontSize.apply(size);
+                    JButton[] buttons = {
+                            UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 14, Color.WHITE)), NSAppUtil.ScanPage.NEW_SCAN)),
+                            UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 14, Color.WHITE)), NSAppUtil.ScanHistoryPage.NEW_SCAN)),
+                    };
+                    for (JButton b : buttons) {
+                        // as the pages lay it out: ScanPanel.TEXT_ROOM (ProbeLibraryHeadTest checks the pages do)
+                        b.setSize(b.getPreferredSize().width + ScanPanel.TEXT_ROOM_POINTS, b.getPreferredSize().height);
+                        for (double scale : new double[]{1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3}) {
+                            for (Object aa : new Object[]{RenderingHints.VALUE_TEXT_ANTIALIAS_DEFAULT, RenderingHints.VALUE_TEXT_ANTIALIAS_ON, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB}) {
+                                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                                Graphics2D g = img.createGraphics();
+                                g.scale(scale, scale);
+                                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, aa);
+                                Rectangle view = new Rectangle(), iconR = new Rectangle(), textR = new Rectangle();
+                                Insets in = b.getInsets();
+                                view.x = in.left;
+                                view.y = in.top;
+                                view.width = b.getWidth() - in.left - in.right;
+                                view.height = b.getHeight() - in.top - in.bottom;
+                                String drawn = SwingUtilities.layoutCompoundLabel(b, g.getFontMetrics(b.getFont()), b.getText(), b.getIcon(),
+                                        b.getVerticalAlignment(), b.getHorizontalAlignment(), b.getVerticalTextPosition(), b.getHorizontalTextPosition(),
+                                        view, iconR, textR, b.getText() == null ? 0 : b.getIconTextGap());
+                                g.dispose();
+                                if (!b.getText().equals(drawn))
+                                    problems.add(theme + ", text size " + (int) size + ", scale " + scale + ", " + aa + ": \"" + b.getText() + "\" is drawn \"" + drawn + "\"");
+                            }
+                        }
+                    }
+                }
+            } finally {
+                io.xlogistx.gui.UIFontSize.reset();
+            }
+        });
+        assertTrue(problems.isEmpty(), problems.size() + " cut texts, the first ones:\n" + String.join("\n", problems.subList(0, Math.min(12, problems.size()))));
+    }
 }

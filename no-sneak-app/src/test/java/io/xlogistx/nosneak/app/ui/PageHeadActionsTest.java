@@ -267,6 +267,93 @@ class PageHeadActionsTest {
         }
     }
 
+    /**
+     * An open chat (2026-12-20; the maintainer: "the new chat is still cut … it's like half"): All
+     * chats, Edit, Chat as PDF and New chat are whole and inside the page, with a short and a long
+     * title, at every width and text size.
+     */
+    @Test
+    void theOpenChatsHeadButtonsAreWhole() throws Exception {
+        for (NSAppUtil.Theme theme : NSAppUtil.Theme.values()) {
+            AppContext ctx = new AppContext(dsm);
+            ctx.session().loginUsernamePassword(OPERATOR, OPERATOR_PWD.toCharArray());
+            try {
+                io.xlogistx.nosneak.app.ui.assistant.AssistantStorage storage = new io.xlogistx.nosneak.app.ui.assistant.AssistantStorage(ctx.session());
+                for (io.xlogistx.nosneak.ai.model.AIChat old : storage.getAllChats()) storage.deleteChat(old);
+                String[] titles = {"Posture", "The quarterly review of every externally reachable TLS endpoint, with the certificate findings and the post-quantum readiness of each one"};
+                for (String title : titles) storage.saveChat(new io.xlogistx.nosneak.ai.model.AIChat(title));
+                AppShell shell = onEDT(() -> {
+                    NoSneakMain.installLookAndFeel(theme);
+                    AppShell s = new AppShell(ctx);
+                    ctx.session().replayAuthenticated();
+                    return s;
+                });
+                JTable chats = find(shell, "chatHistory.table");
+                assertNotNull(chats, "the chats table");
+                for (int which = 0; which < titles.length; which++) {
+                    String title = titles[which];
+                    onEDT(() -> {
+                        ctx.nav().show(NSAppUtil.Screen.CHAT);
+                        return null;
+                    });
+                    long until = System.currentTimeMillis() + 15_000;
+                    while (onEDT(chats::getRowCount) < titles.length && System.currentTimeMillis() < until) Thread.sleep(50);
+                    JButton open = find(shell, "chatHistory.open");
+                    onEDT(() -> {
+                        for (int row = 0; row < chats.getRowCount(); row++)
+                            if (title.equals(String.valueOf(chats.getValueAt(row, 0)))) chats.setRowSelectionInterval(row, row);
+                        open.doClick();
+                        return null;
+                    });
+                    until = System.currentTimeMillis() + 15_000;
+                    while (!onEDT(() -> visiblePage(shell) != null && find(visiblePage(shell), "chat.new") != null) && System.currentTimeMillis() < until) Thread.sleep(50);
+                    for (float size : new float[]{13f, 18f, 24f}) {
+                        onEDT(() -> {
+                            io.xlogistx.gui.UIFontSize.apply(size);
+                            io.xlogistx.gui.UIFontSize.refresh(shell);
+                            return null;
+                        });
+                        try {
+                            for (int width : new int[]{1400, 1152, 1000, 860, 760}) {
+                                for (int pass = 0; pass < 3; pass++) {
+                                    onEDT(() -> {
+                                        shell.setSize(width, 800);
+                                        for (int i = 0; i < 3; i++) layoutAll(shell);
+                                        return null;
+                                    });
+                                }
+                                String at = (which == 0 ? "short" : "long") + " title, " + theme + " at " + width + ", text size " + size;
+                                PagePanel page = onEDT(() -> visiblePage(shell));
+                                assertNotNull(page, "the conversation page: " + at);
+                                assertNotNull(find(page, "chat.new"), "the open chat is showing: " + at);
+                                render(shell, "chat-open-" + (which == 0 ? "short" : "long") + "-" + theme.name().toLowerCase() + "-size" + (int) size + "-" + width + ".png");
+                                int pageX = onEDT(() -> SwingUtilities.convertPoint(page, 0, 0, shell).x);
+                                int pageW = onEDT(page::getWidth);
+                                assertTrue(pageX + pageW <= width, "the page ends inside the window: " + pageX + "+" + pageW + ", " + at);
+                                for (String name : new String[]{"chat.allChats", "chat.edit", "chat.pdf", "chat.new"}) {
+                                    JButton b = find(page, name);
+                                    if (b == null) continue;
+                                    Dimension pref = onEDT(b::getPreferredSize);
+                                    Rectangle r = onEDT(() -> SwingUtilities.convertRectangle(b, new Rectangle(0, 0, b.getWidth(), b.getHeight()), shell));
+                                    assertTrue(r.width >= pref.width && r.height >= pref.height, name + " is whole: " + r + " wants " + pref + ", " + at);
+                                    assertTrue(r.x + r.width <= pageX + pageW - 24, name + " is inside the page: " + r + ", page ends " + (pageX + pageW) + ", " + at);
+                                }
+                            }
+                        } finally {
+                            onEDT(() -> {
+                                io.xlogistx.gui.UIFontSize.reset();
+                                io.xlogistx.gui.UIFontSize.refresh(shell);
+                                return null;
+                            });
+                        }
+                    }
+                }
+            } finally {
+                ctx.session().logout();
+            }
+        }
+    }
+
     // ---- helpers ----
 
     @SuppressWarnings("unchecked")

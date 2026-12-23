@@ -1348,4 +1348,54 @@ public class Session {
         return ds.userSearch(o, io.xlogistx.shared.data.SMTPConfig.NVC_SMTP_CONFIG, MAIL_SERVER_LIST_FIELDS);
     }
 
+    // Sent mail and remembered recipients (2026-12-18). A sent message is kept as the
+    // SMTPMessage row MailHistory.record makes (no attachment bytes); every SMTPMessage row of a
+    // subject is one, the app stores that entity for nothing else. The recipients are one
+    // DataContent row marked MailHistory.RECIPIENTS_ID, one address per line. No new entity.
+
+    public io.xlogistx.common.smtp.SMTPMessage saveSentMail(io.xlogistx.common.smtp.SMTPMessage sent) throws AccessSecurityException {
+        requireSignedIn();
+        sent.setSubjectGUID(getSubjectGUID());
+        return ds.insert(sent);
+    }
+
+    public void deleteSentMails(Collection<io.xlogistx.common.smtp.SMTPMessage> sent) throws AccessSecurityException {
+        requireSignedIn();
+        for (io.xlogistx.common.smtp.SMTPMessage m : sent) ds.delete(m, true);
+    }
+
+    /** The signed-in subject's sent messages; empty when signed out. */
+    public List<io.xlogistx.common.smtp.SMTPMessage> getAllSentMails() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return ds.userSearch(o, io.xlogistx.common.smtp.SMTPMessage.NVC_SMTP_MESSAGE, null);
+    }
+
+    private DataContent mailRecipientsRow(String owner) {
+        List<DataContent> found = ds.userSearch(owner, DataContent.NVC_DATA_CONTENT, null,
+                new QueryMatchString("canonical_id", io.xlogistx.nosneak.app.ui.mail.MailHistory.RECIPIENTS_ID, Const.RelationalOperator.EQUAL));
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    /** The addresses the signed-in subject sent to, sorted; empty when signed out. */
+    public List<String> getMailRecipients() {
+        String o = getSubjectGUID();
+        if (SUS.isEmpty(o)) return List.of();
+        return io.xlogistx.nosneak.app.ui.mail.MailHistory.recipients(mailRecipientsRow(o));
+    }
+
+    /** Replaces the signed-in subject's remembered addresses. */
+    public void saveMailRecipients(Collection<String> addresses) throws AccessSecurityException {
+        requireSignedIn();
+        DataContent stored = mailRecipientsRow(getSubjectGUID());
+        DataContent row = io.xlogistx.nosneak.app.ui.mail.MailHistory.fillRecipients(stored, addresses);
+        if (stored != null) {
+            row.setLastTimeUpdated(System.currentTimeMillis());
+            ds.update(row);
+        } else {
+            row.setSubjectGUID(getSubjectGUID());
+            ds.insert(row);
+        }
+    }
+
 }

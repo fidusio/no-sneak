@@ -93,7 +93,13 @@ public class ScanFormPanel extends JPanel {
     private final JButton run = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/run.svg", 16, Color.WHITE)), NSAppUtil.ScanForm.RUN));
     private final JButton stop = GUIUtil.applyProp(new JButton(new IconUtil.StopIcon(16)), NSAppUtil.ScanForm.STOP);
     /** The Command label's line: label, Help, Run scan, Stop, Copy. */
-    private final JPanel commandLine = new JPanel(new MigLayout("insets 0, gapx 8"));
+    /**
+     * The Command label's line: Command, Help, Run scan, Stop, Copy. It wraps (2026-12-20): with a
+     * large text size the line is wider than its half of the card, and Stop was cut and Copy lost.
+     */
+    private final JPanel commandLine = wrapLine();
+    /** Where Run scan and Stop sit on that line; the folded bar borrows the two buttons. */
+    private final JPanel runSlot = piece(), stopSlot = piece();
     /** The one white card that holds every parameter; hidden while the form is folded. */
     private final JPanel formCard = new JPanel(new MigLayout("insets 12 16 12 16, fillx, wrap 1, gapy 8, hidemode 3", "[grow,fill]"));
     /** The folded form: Run scan, Stop and the command on one line. */
@@ -208,13 +214,15 @@ public class ScanFormPanel extends JPanel {
         cmdLabel.setToolTipText(NSAppUtil.ScanForm.COMMAND_HINT.getDisplayName());
         JPanel cmdLabels = commandLine;
         cmdLabels.setOpaque(false);
-        cmdLabels.add(cmdLabel);
+        cmdLabels.add(piece(cmdLabel));
         // Help, Run scan and Stop sit beside the Command label (the maintainer, 2026-11-11: "next
         // to command move info, run scan and stop"); the area has its row to itself
-        cmdLabels.add(help);
-        cmdLabels.add(run, "wmin pref");
+        cmdLabels.add(piece(help));
+        runSlot.add(run);
+        cmdLabels.add(runSlot);
         stop.setEnabled(false);
-        cmdLabels.add(stop, "wmin pref");
+        stopSlot.add(stop);
+        cmdLabels.add(stopSlot);
         JButton copy = GUIUtil.applyProp(new JButton(new IconUtil.CopyIcon(14)), NSAppUtil.ScanForm.COPY);
         copy.putClientProperty("JButton.buttonType", "toolBarButton");
         copy.addActionListener(_ -> {
@@ -222,14 +230,14 @@ public class ScanFormPanel extends JPanel {
             if (!text.isBlank()) Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
         });
         // Copy sits next to Stop (the maintainer, 2026-11-11: "move copy next to stop")
-        cmdLabels.add(copy);
+        cmdLabels.add(piece(copy));
         // one grid, so the two lines share a height and the two areas start level
         probeLineSlot.setOpaque(false);
         JPanel pair = new JPanel(new MigLayout("insets 8 0 0 0, gapx 16, gapy 6, fillx, wrap 2", "[grow 50,fill,sg half][grow 50,fill,sg half]"));
         pair.setOpaque(false);
         pair.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UITokens.border()));
         pair.add(probeLineSlot, "aligny center, wmin 0");
-        pair.add(cmdLabels, "growx 0, alignx left, aligny center");
+        pair.add(cmdLabels, "aligny center, wmin 0");
         pair.add(probeSlot, "aligny top, wmin 0");
         pair.add(command, "aligny top, wmin 0");
         setupCard.add(pair, "growx, wmin 0");
@@ -636,6 +644,14 @@ public class ScanFormPanel extends JPanel {
         return line;
     }
 
+    /** One piece of the Command line, never narrower than it asks; the right inset is the gap to the next piece. */
+    private static JPanel piece(JComponent... content) {
+        JPanel p = new JPanel(new MigLayout("insets 0 0 0 8"));
+        p.setOpaque(false);
+        for (JComponent c : content) p.add(c, "wmin pref");
+        return p;
+    }
+
     /** Pieces that stay together on a wrapping line (a label and its field); the right inset is the gap to the next group. */
     private static JPanel group(JComponent... pieces) {
         JPanel p = new JPanel(new MigLayout("insets 0 0 0 20, gapx 8"));
@@ -658,8 +674,8 @@ public class ScanFormPanel extends JPanel {
         if (visible == formCard.isVisible()) return;
         if (visible) {
             // back on the Command label's line, after Help
-            commandLine.add(run, "wmin pref", 2);
-            commandLine.add(stop, "wmin pref", 3);
+            runSlot.add(run);
+            stopSlot.add(stop);
         } else {
             foldedBar.add(run, "wmin pref", 0);
             foldedBar.add(stop, "wmin pref", 1);
@@ -793,6 +809,29 @@ public class ScanFormPanel extends JPanel {
         if (have.contains(target)) return;
         have.add(target);
         targets.setText(String.join(" ", have));
+    }
+
+    /**
+     * Hosts selected in a result's Hosts table become targets (2026-12-18; the maintainer: "select
+     * some hosts from that list … make those hosts available for the next scan"): they replace
+     * the targets or are added to them, each once. <i>Discovered hosts only</i> is unselected,
+     * since Run would put every discovered host back, and so is Skip ping, so each host is
+     * checked alive before it is scanned. Every other field stands; nothing runs.
+     */
+    public void useTargets(List<String> hosts, boolean replace) {
+        if (hosts == null || hosts.isEmpty()) return;
+        List<String> next = new ArrayList<>();
+        if (!replace) for (String t : targets.getText().trim().split("\\s+")) if (!t.isEmpty()) next.add(t);
+        for (String h : hosts) if (!next.contains(h)) next.add(h);
+        syncing = true;
+        try {
+            discoveredOnly.setSelected(false);
+            skipPing.setSelected(false);
+            targets.setText(String.join(" ", next));
+        } finally {
+            syncing = false;
+        }
+        fieldsChanged();
     }
 
     // ---- sync ----

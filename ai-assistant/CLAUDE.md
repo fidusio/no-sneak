@@ -203,7 +203,9 @@ has chosen to use.
 >   no mail credential: `AssistantContext.ReportMailer` is a hook the host sets
 >   (`setReportMailer`; `mail(owner, title, Callable<byte[]> pdf)`), and the chat only hands
 >   over a title and a PDF to build. **With no mailer there is no mail button anywhere.** With
->   one: **Send chat by email** (`ChatPage.CHAT_BY_EMAIL`, the whole chat) on the options'
+>   one: **Send chat by email** (`ChatPage.CHAT_BY_EMAIL`, the whole chat; an envelope icon
+>   with a tooltip and no text since 2026-12-20, the maintainer: "no need for text"; the
+>   words are now only the title of its dialogs, `ChatPage.EMAIL_DIALOG`) on the options'
 >   second line, after *Auto-copy code* and *Select messages* (they were in the head for an
 >   hour: two more buttons there cut *All chats* and *New chat* with dots at 1000 points, and
 >   that line wraps), an envelope icon after the PDF icon on every reply (`ChatBubble.EMAIL`; the
@@ -807,6 +809,17 @@ array or an intended "capture nothing" turns into "capture everything".
 > providers", after the scanner's pages). Nothing changed in this module's sources; wherever
 > this document says a head action sits at the right, read it as after the title. Pinned by
 > `no-sneak-app`'s `PageHeadActionsTest`.
+> **2026-12-20, a long chat title:** `PagePanel`'s title gives way (`wmin 0`, tooltip = the
+> whole title), so the conversation's head buttons keep their size; before, a long title
+> pushed *New chat* past the page's right edge (gui-audio's `PagePanelLongTitleTest`).
+> **Same day, later** ("the new chat is still cut … it's like half"): that fix covered a long
+> title only. With a larger text size or a narrower window the four head buttons did not fit
+> after a short title either, and the options row (Provider `wmin 160`, Model `wmin 320`) made
+> the page wider than its room. Now `ChatPanel.headActions` is the four buttons, each its own
+> `page.action(...)`, so `PagePanel` wraps them whole under the title when they do not fit, and
+> the two boxes are `w 80:max(160,pref):` / `w 120:max(320,pref):`, so they give way. Pinned by
+> the app's `PageHeadActionsTest.theOpenChatsHeadButtonsAreWhole` (short and long title, 1400
+> to 760 points, text sizes 13, 18, 24, both themes; `chat-open-*.png` with `-Drender.dir`).
 > **2026-11-14, the Chat page left-aligned** (the maintainer: "do the same to chat window left
 > align", after the scanner's bars): on the list's bar (`ChatHistoryPanel`) Open / Edit /
 > Delete follow the count (`[260!][][][][]push`, each `wmin pref`); in the conversation

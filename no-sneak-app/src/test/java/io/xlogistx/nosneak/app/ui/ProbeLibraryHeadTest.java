@@ -89,6 +89,42 @@ class ProbeLibraryHeadTest {
                 check(panel, theme, "history", () -> panel.show(ScanPanel.SECTION_HISTORY),
                         NSAppUtil.ScanHistoryPage.TITLE, NSAppUtil.ScanHistoryPage.NEW_SCAN);
 
+                // a bigger text size, set after the pages were built (2026-12-20, "the New scan
+                // button"): the buttons still get what they ask for
+                for (float size : new float[]{18f, 24f, 10f}) {
+                    onEDT(() -> {
+                        io.xlogistx.gui.UIFontSize.apply(size);
+                        io.xlogistx.gui.UIFontSize.refresh(panel);
+                        return null;
+                    });
+                    try {
+                        check(panel, theme, "scan-size" + (int) size, () -> panel.show(ScanPanel.SECTION_SCAN), null, NSAppUtil.ScanPage.NEW_SCAN, NSAppUtil.ScanPage.PARAMETERS);
+                        // the Command line (2026-12-20, "fix the Stop and Copy buttons on the Command
+                        // line"): Run scan, Stop and Copy are whole and inside the card at every size
+                        for (int width : new int[]{1300, 1000, 900}) {
+                            settle(panel, () -> panel.show(ScanPanel.SECTION_SCAN), width, 1200);
+                            JComponent card = find(panel, NSAppUtil.ScanForm.SETUP_CARD.getName());
+                            Rectangle cardAt = onEDT(() -> SwingUtilities.convertRectangle(card, new Rectangle(0, 0, card.getWidth(), card.getHeight()), panel));
+                            for (NSAppUtil.ScanForm name : new NSAppUtil.ScanForm[]{NSAppUtil.ScanForm.RUN, NSAppUtil.ScanForm.STOP, NSAppUtil.ScanForm.COPY}) {
+                                JButton b = find(panel, name.getName());
+                                assertNotNull(b, name.getName());
+                                Dimension pref = onEDT(b::getPreferredSize);
+                                Rectangle r = onEDT(() -> SwingUtilities.convertRectangle(b, new Rectangle(0, 0, b.getWidth(), b.getHeight()), panel));
+                                String at = name.getName() + " " + r + " in " + cardAt + ", " + theme + " at " + width + ", text size " + size;
+                                assertTrue(r.width >= pref.width && r.height >= pref.height, "whole: " + at);
+                                assertTrue(cardAt.contains(r), "inside the card: " + at);
+                            }
+                            render(panel, "scan-command-" + theme.name().toLowerCase() + "-size" + (int) size + "-" + width + ".png");
+                        }
+                    } finally {
+                        onEDT(() -> {
+                            io.xlogistx.gui.UIFontSize.reset();
+                            io.xlogistx.gui.UIFontSize.refresh(panel);
+                            return null;
+                        });
+                    }
+                }
+
                 // the Scan form (2026-11-12, "fix the scan form width"): both cards end inside the page
                 for (int width : new int[]{1300, 1000, 900}) {
                     settle(panel, () -> panel.show(ScanPanel.SECTION_SCAN), width, 760);
@@ -264,6 +300,9 @@ class ProbeLibraryHeadTest {
                 assertTrue(x < r.x, "in order, left to right: " + name.getName() + ", " + at);
                 assertTrue(r.y <= y && y <= r.y + r.height, "on the title's line: " + name.getName() + ", " + at);
                 assertTrue(r.width >= onEDT(() -> b.getPreferredSize().width), "not shrunk: " + name.getName() + ", " + at);
+                // the New scan buttons have room to spare for a scaled screen's wider text (2026-12-20)
+                if (name == NSAppUtil.ScanPage.NEW_SCAN || name == NSAppUtil.ScanHistoryPage.NEW_SCAN)
+                    assertTrue(r.width >= onEDT(() -> b.getPreferredSize().width) + ScanPanel.TEXT_ROOM_POINTS, "room to spare (it grows with the text size): " + name.getName() + " is " + r.width + ", " + at);
                 x = r.x;
                 end = r.x + r.width;
             }

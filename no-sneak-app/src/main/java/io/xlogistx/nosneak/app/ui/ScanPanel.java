@@ -125,6 +125,10 @@ public class ScanPanel extends JPanel {
     private final Set<String> groupEditTicks = new HashSet<>();
     private ProbeGroup editingGroup;
 
+    /** MigLayout: a button {@link #TEXT_ROOM_POINTS} wider than it asks, and never narrower (the New scan buttons, 2026-12-20). */
+    static final int TEXT_ROOM_POINTS = 8;
+    static final String TEXT_ROOM = "w pref+" + TEXT_ROOM_POINTS + ", wmin pref+" + TEXT_ROOM_POINTS;
+
     /** The scan set-up: fields that generate the command, and the command that refills them (2026-10-24). */
     private final ScanFormPanel form = new ScanFormPanel();
     /** Hide parameters / Show parameters, after New scan on the title's line (2026-12-06). */
@@ -199,6 +203,8 @@ public class ScanPanel extends JPanel {
         this.storedView.onOpenSsh(openSsh);
         // the form's Discovered hosts only box follows the hosts of the result on the page (2026-11-10)
         this.resultView.onReportChange(r -> form.setDiscoveredHosts(r != null ? r.discoveredTargets() : null));
+        this.resultView.onUseTargets(this::useTargets);
+        this.storedView.onUseTargets(this::useTargets);
 
         setLayout(new BorderLayout());
         cardStack.add(buildScanPanel(), "Scan");
@@ -292,7 +298,10 @@ public class ScanPanel extends JPanel {
         head.add(title);
         newScanButton.addActionListener(_ -> newScan());
         // New scan sits on the left, beside the title (the maintainer, 2026-11-11: "new scan to the left")
-        head.add(newScanButton, "gapleft 16, wmin pref");
+        // 8 points wider than it asks (2026-12-20, "New scan … sometimes get chopped"): on a
+        // scaled screen the same text can measure up to 6 points wider than where the button
+        // was measured, and with no room to spare it was cut with dots
+        head.add(newScanButton, "gapleft 16, " + TEXT_ROOM);
         // Hide parameters / Show parameters: folds the form to one line; never by itself
         parametersToggle.addActionListener(_ -> showParameters(!form.isParametersVisible()));
         head.add(parametersToggle, "wmin pref");
@@ -339,6 +348,18 @@ public class ScanPanel extends JPanel {
      * history, the probe library and a stored report open on their own cards are untouched.
      */
     /** Shows the whole form or folds it to one line, and words the link for the other way. */
+    /**
+     * The hosts selected in a result's Hosts table, of the Scan page or of a stored report, go to
+     * the form's Targets (2026-12-18): replaced or added, the whole form shown, the Scan page in
+     * front. The probes, ports and options stand and nothing runs.
+     */
+    void useTargets(List<String> hosts, boolean replace) {
+        showParameters(true);
+        form.useTargets(hosts, replace);
+        form.showNote(NSAppUtil.text(replace ? NSAppUtil.ScanText.TARGETS_REPLACED : NSAppUtil.ScanText.TARGETS_ADDED, hosts.size()));
+        ctx.nav().show(NSAppUtil.Screen.SCAN);
+    }
+
     void showParameters(boolean visible) {
         form.setParametersVisible(visible);
         NSAppUtil.ScanPage text = visible ? NSAppUtil.ScanPage.PARAMETERS : NSAppUtil.ScanPage.PARAMETERS_SHOW;
@@ -1541,7 +1562,7 @@ public class ScanPanel extends JPanel {
         head.add(title);
         JButton newScan = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 14, Color.WHITE)), NSAppUtil.ScanHistoryPage.NEW_SCAN));
         newScan.addActionListener(_ -> ctx.nav().show(NSAppUtil.Screen.SCAN));
-        head.add(newScan, "gapleft 16, wmin pref");
+        head.add(newScan, "gapleft 16, " + TEXT_ROOM);
         JLabel sub = GUIUtil.applyProp(new JLabel(), NSAppUtil.ScanHistoryPage.SUBTITLE);
         sub.setForeground(UITokens.muted());
         head.add(sub, "span, wmin 0");

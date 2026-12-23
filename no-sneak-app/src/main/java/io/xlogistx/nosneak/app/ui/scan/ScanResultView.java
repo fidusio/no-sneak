@@ -66,6 +66,13 @@ public class ScanResultView extends JPanel {
     private final JButton send = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/chat.svg", 16, UITokens.text())), NSAppUtil.ScanResult.SEND);
     /** Shown only once {@link #onRerun} gives it something to do (a stored report). */
     private final JButton rerun = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/refresh.svg", 16, UITokens.text())), NSAppUtil.ScanResult.RERUN);
+    /**
+     * The hosts selected in the Hosts table as the next scan's targets (2026-12-18): Replace
+     * targets and Add to targets, shown once {@link #onUseTargets} gives them something to do.
+     */
+    private final JButton targetsReplace = GUIUtil.applyProp(new JButton(), NSAppUtil.ScanResult.TARGETS_REPLACE);
+    private final JButton targetsAdd = GUIUtil.applyProp(new JButton(), NSAppUtil.ScanResult.TARGETS_ADD);
+    private final JPanel targetButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     private final HostsModel hostsModel = new HostsModel();
     private final ServicesModel servicesModel = new ServicesModel();
     private final JTable hosts = GUIUtil.applyProp(Tables.style(new JTable(hostsModel)), NSAppUtil.ScanResult.HOSTS_TABLE);
@@ -135,9 +142,28 @@ public class ScanResultView extends JPanel {
         JTabbedPane tabs = GUIUtil.applyProp(new JTabbedPane(), NSAppUtil.ScanResult.TABS);
         tabs.putClientProperty("JTabbedPane.tabAreaInsets", new Insets(0, 12, 0, 12));
         tabs.putClientProperty("JTabbedPane.showContentSeparator", true);
+        // Replace targets / Add to targets sit on the tabs' line, at its end: they act on the Hosts
+        // table under it and take no height from the result (a second head line pushed the table down)
+        targetsReplace.setEnabled(false);
+        targetsAdd.setEnabled(false);
+        targetsReplace.addActionListener(_ -> useTargets(true));
+        targetsAdd.addActionListener(_ -> useTargets(false));
+        for (JButton b : new JButton[]{targetsReplace, targetsAdd}) {
+            b.putClientProperty("JButton.buttonType", "toolBarButton");
+            targetButtons.add(b);
+        }
+        targetButtons.setOpaque(false);
+        targetButtons.setVisible(false);
+        tabs.putClientProperty("JTabbedPane.trailingComponent", targetButtons);
 
+        // several hosts can be selected (Ctrl-click, Shift-click); the detail pane shows the last one clicked
+        hosts.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         hosts.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) showHost(selectedHost());
+            if (e.getValueIsAdjusting()) return;
+            showHost(selectedHost());
+            boolean any = hosts.getSelectedRowCount() > 0;
+            targetsReplace.setEnabled(any);
+            targetsAdd.setEnabled(any);
         });
         hosts.getColumnModel().getColumn(HostsModel.COL_POSTURE).setCellRenderer(new PostureRenderer());
         hosts.getColumnModel().getColumn(HostsModel.COL_MAC).setCellRenderer(new MonoRenderer(true));
@@ -309,8 +335,34 @@ public class ScanResultView extends JPanel {
 
     // ---- detail pane ----
 
+    private BiConsumer<List<String>, Boolean> onUseTargets;
+
+    /**
+     * Gives the tabs' line <b>Replace targets</b> and <b>Add to targets</b> (2026-12-18): {@code action}
+     * receives the addresses of the hosts selected in the Hosts table, in the table's order, and
+     * true for replace, false for add. Null takes the buttons away.
+     */
+    public void onUseTargets(BiConsumer<List<String>, Boolean> action) {
+        this.onUseTargets = action;
+        targetButtons.setVisible(action != null);
+    }
+
+    /** The addresses of the hosts selected in the Hosts table, in the table's order. */
+    List<String> selectedAddresses() {
+        List<String> out = new java.util.ArrayList<>();
+        for (int row : hosts.getSelectedRows()) out.add(hostsModel.at(hosts.convertRowIndexToModel(row)).address());
+        return out;
+    }
+
+    private void useTargets(boolean replace) {
+        List<String> picked = selectedAddresses();
+        if (onUseTargets != null && !picked.isEmpty()) onUseTargets.accept(picked, replace);
+    }
+
+    /** The host the detail pane shows: the last one clicked while it is selected, else the first selected. */
     private ReportView.Host selectedHost() {
-        int row = hosts.getSelectedRow();
+        int lead = hosts.getSelectionModel().getLeadSelectionIndex();
+        int row = lead >= 0 && lead < hosts.getRowCount() && hosts.isRowSelected(lead) ? lead : hosts.getSelectedRow();
         if (row < 0) return null;
         return hostsModel.at(hosts.convertRowIndexToModel(row));
     }

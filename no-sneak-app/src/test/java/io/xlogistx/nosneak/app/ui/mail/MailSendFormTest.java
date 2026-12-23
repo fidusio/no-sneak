@@ -105,6 +105,20 @@ class MailSendFormTest {
                 assertEquals("TLS review of 10.0.0.5", form.subjectText(), "the subject starts as the chat's title");
                 assertEquals("TLS-review-of-10.0.0.5.pdf", form.attachmentText());
                 assertEquals("", form.fromText(), "no sender remembered: the field is empty and the server's user is used");
+                // the message is written formatted (2026-12-20): a heading, a bold word, a list
+                onEDT(() -> {
+                    io.xlogistx.gui.RichTextEditor note = form.noteEditor();
+                    assertEquals("The report is attached as a PDF.", note.getPlainText(), "the text the form starts with");
+                    note.setText("Review\nThe report is attached as a PDF.\nopen ports\ncertificates");
+                    note.getTextPane().select(0, 6);
+                    note.toggleBlock(io.xlogistx.gui.RichTextEditor.Block.HEADING1);
+                    note.getTextPane().select(11, 17);
+                    note.toggle(javax.swing.text.StyleConstants.Bold);
+                    note.getTextPane().select(41, 63);
+                    note.toggleBlock(io.xlogistx.gui.RichTextEditor.Block.BULLET);
+                    note.getTextPane().setCaretPosition(0);
+                    return null;
+                });
                 render(form, "mail-send-empty-" + tag + ".png");
 
                 // incomplete: refused on the form, the PDF not even built
@@ -133,6 +147,19 @@ class MailSendFormTest {
                         && questions.getFirst().contains("Through: Mailgun (smtp.mailgun.org:587)")
                         && questions.getFirst().contains("From: postmaster@mg.example.org"), questions.getFirst());
                 assertTrue(sent.isEmpty(), "declined: nothing is sent");
+                // the question shows the message as it will arrive, under the sentence that names the recipients
+                JOptionPane asked = onEDT(() -> {
+                    Object[] body = (Object[]) form.confirmBody(questions.getFirst());
+                    assertEquals(questions.getFirst(), body[0]);
+                    JEditorPane arrives = (JEditorPane) ((JScrollPane) body[2]).getViewport().getView();
+                    String shown = arrives.getDocument().getText(0, arrives.getDocument().getLength());
+                    assertTrue(shown.contains("Review") && shown.contains("open ports") && !shown.contains("<"), shown);
+                    assertFalse(arrives.isEditable());
+                    JOptionPane p = new JOptionPane(body, JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+                    p.setSize(p.getPreferredSize());
+                    return p;
+                });
+                renderAsIs(asked, "mail-send-confirm-" + tag + ".png");
                 assertEquals(0, closed.get(), "refused or declined: the window stays open");
 
                 // confirmed: one message, the PDF attached, through the stored server read whole
@@ -151,6 +178,16 @@ class MailSendFormTest {
                 assertArrayEquals(new String[]{"alice@example.org"}, mail.getTo());
                 assertArrayEquals(new String[]{"bob@example.org"}, mail.getCC());
                 assertEquals("TLS review of 10.0.0.5", mail.getSubject());
+                // the content is the HTML the editor wrote; the sender finds out by itself and adds the plain text
+                assertTrue(io.xlogistx.common.smtp.SMTPSender.isHTML(mail.getContent()), mail.getContent());
+                assertTrue(mail.getContent().contains("<h1 style=\"font-size:22px;margin:0\">Review</h1>")
+                        && mail.getContent().contains("The <b>report</b> is attached as a PDF.")
+                        && mail.getContent().contains("<li>open ports</li>\n<li>certificates</li>"), mail.getContent());
+                assertEquals("Review\nThe report is attached as a PDF.\n- open ports\n- certificates",
+                        io.xlogistx.common.smtp.SMTPSender.htmlToText(mail.getContent()));
+                jakarta.mail.internet.MimeMessage wire = io.xlogistx.common.smtp.SMTPSender.toMimeMessage(null, sent.getFirst().server(), mail);
+                jakarta.mail.internet.MimeMultipart parts = (jakarta.mail.internet.MimeMultipart) wire.getContent();
+                assertTrue(parts.getBodyPart(0).isMimeType("multipart/alternative"), parts.getBodyPart(0).getContentType());
                 assertEquals(1, mail.getAttachments().length);
                 assertEquals("TLS-review-of-10.0.0.5.pdf", mail.getAttachments()[0].getName());
                 assertArrayEquals(pdf, mail.getAttachments()[0].getData());
@@ -210,8 +247,24 @@ class MailSendFormTest {
         String out = System.getProperty("render.dir", System.getenv("RENDER_DIR"));
         if (out == null) return;
         onEDT(() -> {
-            c.setSize(620, 480);
+            c.setSize(640, 560);
             c.setBackground(UIManager.getColor("Panel.background"));
+            layoutAll(c);
+            layoutAll(c);
+            BufferedImage img = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = img.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            c.paint(g);
+            g.dispose();
+            ImageIO.write(img, "png", new File(out, file));
+            return null;
+        });
+    }
+
+    private static void renderAsIs(JComponent c, String file) throws Exception {
+        String out = System.getProperty("render.dir", System.getenv("RENDER_DIR"));
+        if (out == null) return;
+        onEDT(() -> {
             layoutAll(c);
             layoutAll(c);
             BufferedImage img = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);

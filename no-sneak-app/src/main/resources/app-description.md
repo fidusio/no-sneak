@@ -186,10 +186,12 @@ window does.
     prompt goes with what was attached to it and its reply), then **PDF of selection** shows
     just those; **Done** leaves the selection and changes no message;
   - **Send by email** sends a PDF attached to an email, through a mail server you saved on the
-    *Email* page: the whole chat with **Send chat by email** on that same line, the selected messages from the selection's
+    *Email* page: the whole chat with the envelope button on that same line (its tooltip says *Send the whole chat as a PDF attached to an email*), the selected messages from the selection's
     line, or one reply from the envelope icon under it. A form asks for the recipients, the
-    subject and a short message, **Preview PDF** shows what will be attached, and nothing is
-    sent until you confirm a question that names the server and every recipient. Once the
+    subject and a message, which you write formatted with the toolbar over it (bold, italic,
+    underline, headings, lists, a link, a text colour); **Preview PDF** shows what will be
+    attached, and nothing is sent until you confirm a question that names the server and
+    every recipient and shows the message as it will arrive. Once the
     message is sent the form closes; if the server refuses it, the form stays open and says why;
   - **Edit** renames the chat or rebinds its provider and model; **All chats** returns to the
     list.

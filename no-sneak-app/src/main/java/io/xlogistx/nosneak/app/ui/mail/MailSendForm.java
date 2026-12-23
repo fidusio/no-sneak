@@ -4,6 +4,7 @@ import io.xlogistx.common.smtp.SMTPMessage;
 import io.xlogistx.gui.GUIUtil;
 import io.xlogistx.gui.IconUtil;
 import io.xlogistx.gui.InlineMessage;
+import io.xlogistx.gui.RichTextEditor;
 import io.xlogistx.gui.UITokens;
 import io.xlogistx.nosneak.ai.assistant.AssistantUtil;
 import io.xlogistx.nosneak.app.NSAppUtil;
@@ -24,6 +25,11 @@ import java.util.function.Consumer;
  * addresses. The mail server box lists the subject's servers; From starts as the last sender
  * used; To, Cc, the subject, the message's text and the PDF's file name are typed here.
  * <p>
+ * <b>The message is written formatted</b> (2026-12-20): gui-audio's {@link RichTextEditor}, a
+ * toolbar over the text (bold, italic, underline, headings, lists, link, colour). What is sent
+ * is the HTML document the editor writes out; the mail sender finds out by itself that it is
+ * HTML and adds the plain text copy. The confirmation shows the message as it will arrive.
+ * <p>
  * <b>Nothing is sent without the confirmation</b>, which names the attachment and its size, the
  * server, the sender and every recipient. The PDF is built once, off the event thread, the
  * first time Preview or Send needs it. A send is one message, tried once: the server's refusal
@@ -41,13 +47,17 @@ public class MailSendForm extends JPanel {
     private final JTextField to = new JTextField();
     private final JTextField cc = new JTextField();
     private final JTextField subject = new JTextField();
-    private final JTextArea note = new JTextArea(4, 20);
+    private final RichTextEditor note = new RichTextEditor();
+    /** The message of the send being confirmed, shown formatted in the question. */
+    private String confirmContent = "";
     private final JTextField attachment = new JTextField();
     private final InlineMessage message = new InlineMessage();
     private final JButton preview = new JButton(new IconUtil.PDFIcon(16));
     private final JButton send = new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 16, Color.WHITE));
     private final JButton cancel = new JButton();
 
+    /** The addresses the subject sent to before, offered while To and Cc are typed (2026-12-18). */
+    private List<String> knownRecipients = List.of();
     private byte[] pdf;
     private boolean busy;
     private String lastMessage = "";
@@ -57,7 +67,7 @@ public class MailSendForm extends JPanel {
     };
 
     /** Asks before a send: (dialog title, question) → go. A field so a test can answer. */
-    BiPredicate<String, String> confirm = (dialogTitle, question) -> JOptionPane.showConfirmDialog(this, question, dialogTitle,
+    BiPredicate<String, String> confirm = (dialogTitle, question) -> JOptionPane.showConfirmDialog(this, confirmBody(question), dialogTitle,
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
 
     /**
@@ -92,6 +102,8 @@ public class MailSendForm extends JPanel {
         add(GUIUtil.applyProp(to, NSAppUtil.MailSendForm.TO_FIELD), "wmin 0");
         add(GUIUtil.applyProp(new JLabel(), NSAppUtil.MailSendForm.CC));
         add(GUIUtil.applyProp(cc, NSAppUtil.MailSendForm.CC_FIELD), "wmin 0");
+        toSuggest = io.xlogistx.gui.TokenSuggest.install(to, () -> knownRecipients);
+        io.xlogistx.gui.TokenSuggest.install(cc, () -> knownRecipients);
         add(GUIUtil.applyProp(new JLabel(), NSAppUtil.MailSendForm.SUBJECT));
         add(GUIUtil.applyProp(subject, NSAppUtil.MailSendForm.SUBJECT_FIELD), "wmin 0");
         subject.setText(this.title);
@@ -99,14 +111,18 @@ public class MailSendForm extends JPanel {
         JLabel noteLabel = GUIUtil.applyProp(new JLabel(), NSAppUtil.MailSendForm.NOTE);
         noteLabel.setVerticalAlignment(SwingConstants.TOP);
         add(noteLabel, "aligny top, gaptop 6");
-        note.setName(NSAppUtil.MailSendForm.NOTE_AREA.getName());
-        note.setToolTipText(NSAppUtil.MailSendForm.NOTE_AREA.getDescription());
-        note.setLineWrap(true);
-        note.setWrapStyleWord(true);
+        note.getTextPane().setName(NSAppUtil.MailSendForm.NOTE_AREA.getName());
+        note.getTextPane().setToolTipText(NSAppUtil.MailSendForm.NOTE_AREA.getDescription());
+        RichTextEditor.Tool[] tools = RichTextEditor.Tool.values();
+        NSAppUtil.MailSendForm[] toolTexts = {NSAppUtil.MailSendForm.TOOL_BOLD, NSAppUtil.MailSendForm.TOOL_ITALIC,
+                NSAppUtil.MailSendForm.TOOL_UNDERLINE, NSAppUtil.MailSendForm.TOOL_HEADING1, NSAppUtil.MailSendForm.TOOL_HEADING2,
+                NSAppUtil.MailSendForm.TOOL_BULLETS, NSAppUtil.MailSendForm.TOOL_NUMBERS, NSAppUtil.MailSendForm.TOOL_LINK,
+                NSAppUtil.MailSendForm.TOOL_COLOR, NSAppUtil.MailSendForm.TOOL_CLEAR};
+        for (int i = 0; i < tools.length; i++) GUIUtil.applyProp(note.button(tools[i]), toolTexts[i]);
+        note.setLinkPrompt(NSAppUtil.MailSendForm.LINK_DIALOG.getDisplayName(), MailText.LINK_PROMPT.getDisplayName());
         note.setText(MailText.DEFAULT_NOTE.getDisplayName());
-        JScrollPane noteScroll = new JScrollPane(note);
-        noteScroll.setMinimumSize(new Dimension(0, 60));
-        add(noteScroll, "wmin 0, hmin 60");
+        note.setMinimumSize(new Dimension(0, 110));
+        add(note, "wmin 0, hmin 110");
 
         add(GUIUtil.applyProp(new JLabel(), NSAppUtil.MailSendForm.ATTACHMENT));
         JPanel file = new JPanel(new MigLayout("insets 0, gapx 8", "[grow,fill][]"));
@@ -131,6 +147,27 @@ public class MailSendForm extends JPanel {
         cancel.addActionListener(_ -> onClose.run());
         buttons.add(cancel, "wmin pref");
         add(buttons, "span 2, growx, gaptop 6");
+    }
+
+    private final io.xlogistx.gui.TokenSuggest toSuggest;
+
+    /** The addresses offered while To and Cc are typed: the ones the subject sent to before. */
+    public void setKnownRecipients(List<String> addresses) {
+        knownRecipients = addresses == null ? List.of() : List.copyOf(addresses);
+    }
+
+    /** What To offers as it stands; for a test. */
+    List<String> offeredForTo() {
+        return toSuggest.offered();
+    }
+
+    /** Picks one of the addresses To offers; for a test. */
+    void acceptForTo(String address) {
+        toSuggest.accept(address);
+    }
+
+    String toText() {
+        return to.getText();
     }
 
     /** Told the sentence that reports a message the server accepted, just before the form closes. */
@@ -213,32 +250,42 @@ public class MailSendForm extends JPanel {
             return;
         }
         String sender0 = from.getText(), to0 = to.getText(), cc0 = cc.getText(), subject0 = subject.getText(),
-                note0 = note.getText(), file0 = attachment.getText();
+                note0 = note.getHTML(), file0 = attachment.getText();
         withPDF(bytes -> {
+            confirmContent = note0;
             if (!confirm.test(NSAppUtil.MailSendForm.CONFIRM_DIALOG.getDisplayName(),
                     MailModel.confirmText(server, sender0, to0, cc0, file0, bytes.length))) return;
             SMTPMessage mail = MailModel.message(sender0, to0, cc0, subject0, note0, file0, bytes);
             String recipients = String.join(", ", MailModel.addresses(to0 + " " + cc0));
             setBusy(true);
             say('i', NSAppUtil.text(MailText.SENDING, recipients));
-            new SwingWorker<Void, Void>() {
+            new SwingWorker<String, Void>() {
+                /** Sends, then keeps the message in the Sent list; returns why it was not kept, or null. */
                 @Override
-                protected Void doInBackground() throws Exception {
+                protected String doInBackground() throws Exception {
                     sender.send(server, mail);
-                    return null;
+                    try {
+                        sender.record(server, mail);
+                        return null;
+                    } catch (Exception e) {
+                        // the message left: a history that could not be written is said, not thrown
+                        return reason(e);
+                    }
                 }
 
                 @Override
                 protected void done() {
                     setBusy(false);
+                    String notRecorded;
                     try {
-                        get();
+                        notRecorded = get();
                     } catch (Exception e) {
                         Throwable cause = e instanceof ExecutionException && e.getCause() != null ? e.getCause() : e;
                         say('e', cause instanceof IllegalStateException ? cause.getMessage() : MailModel.failureText(cause, server));
                         return;
                     }
-                    say('k', NSAppUtil.text(MailText.SENT, recipients, server.summary()));
+                    String sentText = NSAppUtil.text(MailText.SENT, recipients, server.summary());
+                    say('k', notRecorded == null ? sentText : NSAppUtil.text(MailText.NOT_RECORDED, sentText, notRecorded));
                     if (rememberFrom != null && !sender0.isBlank()) rememberFrom.accept(sender0.trim());
                     // sent: the window has nothing left to do and closes; its owner is told what was sent
                     onSent.accept(lastMessage);
@@ -246,6 +293,24 @@ public class MailSendForm extends JPanel {
                 }
             }.execute();
         });
+    }
+
+    /** What the question shows: the sentence that names the recipients, then the message as it will arrive. */
+    Object confirmBody(String question) {
+        if (confirmContent.isEmpty()) return question;
+        JEditorPane view = RichTextEditor.viewer(confirmContent);
+        view.setName(NSAppUtil.MailSendForm.CONFIRM_PREVIEW.getName());
+        view.setToolTipText(NSAppUtil.MailSendForm.CONFIRM_PREVIEW.getDescription());
+        JScrollPane scroll = new JScrollPane(view);
+        scroll.setPreferredSize(new Dimension(520, 220));
+        JLabel caption = new JLabel(NSAppUtil.MailSendForm.CONFIRM_PREVIEW.getDisplayName());
+        caption.setBorder(BorderFactory.createEmptyBorder(8, 0, 2, 0));
+        return new Object[]{question, caption, scroll};
+    }
+
+    /** The message editor; for a test. */
+    RichTextEditor noteEditor() {
+        return note;
     }
 
     private static String reason(Exception e) {

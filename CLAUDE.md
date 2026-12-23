@@ -512,7 +512,7 @@
 > **Email**, a new page of the Account section, keeps the subject's mail servers: io-xlogistx's
 > existing **`SMTPConfig`** rows (label, host, port, user, a password the store seals; no entity
 > changed), with an editor and **Send test message**. On the Chat page, **Send by email** sends
-> a PDF attached to a message: the whole chat (*Send chat by email*, on the line under the Model box), the messages picked with the new **Select
+> a PDF attached to a message: the whole chat (an envelope button on the line under the Model box; icon only, no text, since 2026-12-20: "no need for text"), the messages picked with the new **Select
 > messages** mode (a box on every prompt, *PDF of selection* beside it), or one reply (an
 > envelope icon under it). A form takes the server, From, To, Cc, the subject, a short text and
 > the file name, *Preview PDF* shows the attachment, and **nothing is sent before one
@@ -547,6 +547,72 @@
 > already did (`no-sneak-app/LOADING.md` → *Data reads*). Not reproduced in a test. The chat
 > list is read on a worker since then (`ChatHistoryPanel.refreshHistory`; it ran on the event
 > thread and froze the window while it waited).
+> **2026-12-18, uncommitted — selected hosts as the next scan's targets** (the maintainer: "I
+> want to be able to select like some hosts from that list … make those hosts available for the
+> next scan", then "we should give option, add or replace"): several rows of a result's Hosts
+> table can be selected (Ctrl-click, Shift-click), and **Replace targets** / **Add to targets**
+> on the result's tab line put their addresses in the Scan form's Targets. It works the same on
+> the Scan page's result and on a report opened from Scan history, which then goes to the Scan
+> page. Probes, ports and options stand; *Discovered hosts only* and Skip ping are unselected,
+> so each host is checked alive first; nothing runs until Run scan. App-only, no engine change
+> (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *Selected hosts as targets*). Not clicked in the
+> running app.
+> **Same day, uncommitted — sent mail history and remembered recipients** (the maintainer: "keep
+> history of the sent emails so we can delete them later on … keep a history of the people we
+> send email to, so … don't have to enter it every time"). The Email page has three tabs: *Mail
+> servers* (as before), **Sent** and **Recipients**. A message sent from the chat is kept in the
+> subject's encrypted store once the server accepted it: when, the server, From, To, Cc, the
+> subject and the text, as an `SMTPMessage` row (the existing entity; nothing changed in it).
+> **The attached PDF is not kept**, only its file name and size, and a failed or declined send
+> and the test message are not recorded (the maintainer's picks). Sent messages are read beside
+> the table and deleted one, several or all. Every address sent to is remembered in one
+> `DataContent` row marked `mail-recipients` and offered while To or Cc is typed (gui-audio's
+> new **`TokenSuggest`**; install gui-audio from io-xlogistx first); the two lists are apart:
+> deleting a message forgets no address (`no-sneak-app/CLAUDE.md` → *MailPanel* → *Sent and
+> Recipients*). Not done: the drop-down of addresses seen in the running app.
+> **2026-12-20, uncommitted — a formatted message in Send by email** (the maintainer: "something
+> more rich I can write as an email, not just plain", then "Word like editor, create the editor
+> in gui-audio module", "do it automatically", "preview"). The Message box of the send form is
+> gui-audio's new **`RichTextEditor`**: a toolbar (bold, italic, underline, two headings, bullet
+> and numbered lists, link, text colour, clear) over text that looks as it will be read; no
+> table and no picture. The mail's content is the HTML the editor writes out, and **no entity
+> changed**: io-xlogistx's `SMTPSender` finds out by itself that a content is HTML and sends it
+> in two forms together, the plain text it derives and the HTML, with the PDF attached as
+> before. The confirmation shows the message as it will arrive, and so does the Sent tab.
+> Install `xlogistx-common` and `xlogistx-gui-audio` from io-xlogistx first
+> (`no-sneak-app/CLAUDE.md` → *MailPanel* → *A formatted message*). Not done: typed by hand in
+> the running app, and a message read in a real mail program.
+> **Same day, uncommitted, in gui-audio — New chat no longer cut off** (the maintainer: "the new
+> chat … sometimes get chopped"): in an open chat with a long title, the buttons after the
+> title (All chats, Edit, Chat as PDF, New chat) ran past the page's right edge and the last
+> one, New chat, was cut. The title now gives way (cut with dots, whole in its tooltip) and
+> the buttons keep their size. The change is gui-audio's `PagePanel`, so it holds for every
+> page: install gui-audio from io-xlogistx first (`PagePanelLongTitleTest`). Not looked at in
+> the running app. Also that day the whole-chat email button became an icon with no text.
+> **Then the New scan buttons** ("do the same for the New scan button"): neither page's New
+> scan was ever cut by the layout (every width and text size measured whole). What a test did
+> reproduce: on a scaled screen (Windows at 125 % and up) the same text measures up to 6 points
+> wider than at 100 %, and a button has no room to spare, so its text is cut with dots when it
+> was measured at one scale and is drawn at another. Two changes, app-only: both New scan
+> buttons are laid out 8 points wider than they ask (`ScanPanel.TEXT_ROOM`), and the window
+> lays every page out again when it moves to a screen with another scale
+> (`NoSneakMain.AppFrame`, the `graphicsConfiguration` listener), which covers every other
+> button. **Not confirmed on the maintainer's screen**: whether that is what they saw
+> (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *New scan's room*).
+> **Then the Scan form's Command line** ("fix the Stop and Copy buttons on the Command line"):
+> with a large text size (18 points on a 1000-point page) Stop was cut and Copy was not shown.
+> The line now wraps: a button that does not fit goes to a second line, whole. At the usual
+> size nothing changed (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *The Command line wraps*).
+> **Then New chat again** (the maintainer: "the new chat is still cut … it's like half"): the
+> morning's fix covered a long title only. Reproduced in the whole window this time
+> (`PageHeadActionsTest.theOpenChatsHeadButtonsAreWhole`): at text size 18 in an 860-point
+> window the four head buttons do not fit after even a short title, and the Provider / Model
+> row (least widths 160 and 320) made the page wider than its room, so New chat read "New cha".
+> Three changes: gui-audio's `PagePanel` lays its title line out itself (one line when it fits,
+> the title shrinking first; otherwise the actions wrap whole under the title) and no row or
+> card can make a page wider than its room; the chat's four head buttons are four page actions;
+> the Provider and Model boxes give way in a narrow page. Install gui-audio from io-xlogistx
+> first, then reload Maven in IntelliJ. Not looked at in the running app.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
