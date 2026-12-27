@@ -49,8 +49,8 @@ public class AssistantContext {
     /** Whether the assistant's window is hidden while the capture areas are shot (2026-10-29); a session preference, kept across sign-out. */
     private volatile boolean hideWindowOnCapture = true;
 
-    /** The reply timeout a host starts with when it has no stored value: zoxweb's own 40 s, which is right for a responsive endpoint. */
-    public static final long DEFAULT_CALL_TIMEOUT_SECONDS = 40;
+    /** The reply timeout a host starts with when it has no stored value: 180 s since 2026-12-24 (it was zoxweb's own 40 s, too short for a long answer). */
+    public static final long DEFAULT_CALL_TIMEOUT_SECONDS = 180;
     /**
      * How long one request to a provider may wait for its reply, in seconds (2026-10-31); the
      * host's Settings page sets it, to stretch the limit for a congested endpoint. 0 leaves the

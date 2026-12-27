@@ -172,6 +172,52 @@ public final class ProbeLibraryModel extends AbstractTableModel {
         return out;
     }
 
+    /**
+     * The row an imported probe file becomes (2026-12-24; the maintainer: "import a probe from
+     * the file system … it has to be validated. If it's invalid, you do not import it"). The
+     * text goes through the same loader the engine and the editor use; the name must be in the
+     * stored form; and a file never replaces a probe the subject already has.
+     *
+     * @param stored the subject's probes, and the files already imported in this run
+     * @throws IllegalArgumentException with the reason the file is not imported
+     */
+    public static ProbeType importProbe(String fileText, List<ProbeType> stored) {
+        if (fileText == null || fileText.isBlank()) {
+            throw new IllegalArgumentException(NSAppUtil.ScanText.IMPORT_EMPTY.getDisplayName());
+        }
+        String json = unfence(fileText).trim();
+        ProbeDefinition def = ProbeDefinitionLoader.parse(json, "import");
+        String form = ProbeSelection.nameForm(def.getName());
+        if (form != null) {
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_NAME_QUOTED, NSAppUtil.ProbeEditor.NAME_FORM.getDisplayName(), form));
+        }
+        if (ProbeSelection.existingByName(stored, def.getName()) != null) {
+            throw new IllegalArgumentException(NSAppUtil.text(NSAppUtil.ScanText.PROBE_NAME_QUOTED, NSAppUtil.ProbeEditor.NAME_TAKEN.getDisplayName(), def.getName()));
+        }
+        ProbeType row = new ProbeType();
+        row.setName(def.getName());
+        row.setDefinition(json);
+        return row;
+    }
+
+    /**
+     * The files an export of the whole library writes (2026-12-24; the maintainer: "add export
+     * all probes to a folder"): one per probe, {@code <name>.json} → its stored JSON, in the
+     * rows' order. A character a file name cannot carry becomes {@code _}, and two probes that
+     * would then share a file name are told apart with {@code -2}, {@code -3}.
+     */
+    public static java.util.Map<String, String> exportFiles(List<Row> rows) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (Row r : rows) {
+            String base = r.name() == null ? "" : r.name().replaceAll("[^A-Za-z0-9._-]", "_");
+            if (base.isEmpty() || base.startsWith(".")) base = "probe" + base;
+            String file = base + ".json";
+            for (int n = 2; out.containsKey(file); n++) file = base + "-" + n + ".json";
+            out.put(file, r.source() == null ? "" : r.source());
+        }
+        return out;
+    }
+
     static String unfence(String text) {
         if (text == null) return "";
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("```[a-zA-Z]*\\s*\\n(.*?)```", java.util.regex.Pattern.DOTALL).matcher(text);

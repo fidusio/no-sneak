@@ -45,8 +45,8 @@ public final class AppPrefs {
     static final String MAIL_FROM = "mail.from";
     static final String SIDEBAR_WIDTH = "ui.sidebar.width";
 
-    /** The reply timeout's default (the http library's own 40 s) and bounds, in seconds; the Settings spinner moves in tens. */
-    public static final int AI_TIMEOUT_DEFAULT = 40, AI_TIMEOUT_MIN = 10, AI_TIMEOUT_MAX = 600;
+    /** The reply timeout's default (180 s since 2026-12-24; it was the http library's own 40 s) and bounds, in seconds; the Settings spinner moves in tens. */
+    public static final int AI_TIMEOUT_DEFAULT = 180, AI_TIMEOUT_MIN = 10, AI_TIMEOUT_MAX = 600;
     /** The control text size the app ships with, in points: the Roboto default font {@code NoSneakMain} installs. */
     public static final float UI_FONT_SIZE_DEFAULT = 13f;
 

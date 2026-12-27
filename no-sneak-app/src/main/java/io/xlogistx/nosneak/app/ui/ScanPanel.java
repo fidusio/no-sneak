@@ -8,6 +8,7 @@ import io.xlogistx.nosneak.app.ui.scan.ProbeSelection;
 import io.xlogistx.nosneak.app.ui.scan.ScanFormPanel;
 import io.xlogistx.nosneak.app.ui.scan.ScanResultView;
 import io.xlogistx.nosneak.app.ui.utility.AppContext;
+import io.xlogistx.nosneak.app.ui.utility.AppPrefs;
 import io.xlogistx.scan.data.ProbeType;
 import io.xlogistx.scan.data.ProbeGroup;
 import io.xlogistx.scan.data.ReportContent;
@@ -28,6 +29,9 @@ import javax.swing.*;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -406,13 +410,18 @@ public class ScanPanel extends JPanel {
         return running == null ? null : name == null || name.isBlank() ? NSAppUtil.Statistics.SCAN_RUNNING.getDisplayName() : name;
     }
 
-    /** Stop button: cancel the scan in flight. Idempotent; the worker delivers the partial report. */
+    /**
+     * Stop button: cancel the scan in flight. Idempotent; the worker delivers the partial report.
+     * The cancel itself runs on a worker thread, never on the event thread: it closes every
+     * connection in flight and takes each running probe's lock, so the window would stand still
+     * for as long as the slowest of them takes to let go.
+     */
     private void onStop() {
         NMapScanner.ScanHandle h = running;
-        if (h != null) {
-            h.cancel();
-        }
         stopButton.setEnabled(false);
+        if (h != null) {
+            BackgroundTask.runCatching(this, null, h::cancel, null);
+        }
     }
 
     /** What one press of Run scans: the configuration handed to the engine, and what the report records of it. */
@@ -787,45 +796,75 @@ public class ScanPanel extends JPanel {
         // the two buttons on the left, on the title's line, like New scan on the Scan page (the
         // maintainer, 2026-11-12); the subtitle is a sentence as wide as the page, so it has the
         // line under them. "wmin pref": a narrow window cuts the subtitle, never a button's text
-        JPanel head = new JPanel(new MigLayout("insets 0, gapx 12, gapy 2, wrap 3", "[][][]push"));
+        // Since 2026-12-24 the title's line wraps ("make the probe library bar wrap so the buttons
+        // are never cut"): in a page too narrow for the title and both buttons, a button goes to
+        // the next line whole. Fixed cells made the page wider than its room, so the bar under
+        // it was laid out past the page's edge and never wrapped
+        JPanel head = new JPanel(new MigLayout("insets 0, gapy 2, wrap 1", "[grow,fill]"));
         head.setOpaque(false);
+        JPanel headLine = new JPanel(new WrapLayout(FlowLayout.LEFT, 12, 2));
+        headLine.setOpaque(false);
         JLabel title = GUIUtil.applyProp(new JLabel(), NSAppUtil.ProbeLibraryPage.TITLE);
         title.setFont(UITokens.font(Font.BOLD, 8f));
-        head.add(title);
+        title.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 16));
+        headLine.add(title);
         JButton withAssistant = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/chat.svg", 16, UITokens.text())), NSAppUtil.ProbeLibraryPage.WRITE_WITH_ASSISTANT);
         withAssistant.addActionListener(_ -> onWriteProbeWithAssistant());
-        head.add(withAssistant, "gapleft 16, wmin pref");
+        headLine.add(withAssistant);
         JButton newProbe = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 14, Color.WHITE)), NSAppUtil.ProbeLibraryPage.NEW_PROBE));
         newProbe.addActionListener(_ -> newProbe());
-        head.add(newProbe, "wmin pref");
+        headLine.add(newProbe);
+        // FlowLayout keeps its gap at the left end too: the pad puts the title on the page's edge
+        head.add(headLine, "growx, wmin 0, pad 0 -12 0 0");
         JLabel sub = GUIUtil.applyProp(new JLabel(), NSAppUtil.ProbeLibraryPage.SUBTITLE);
         sub.setForeground(UITokens.muted());
-        head.add(sub, "span, wmin 0");
-        out.add(head, "growx");
+        head.add(sub, "wmin 0");
+        head.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                headLine.revalidate(); // a wrapping line knows its height only once it has its width
+            }
+        });
+        out.add(head, "growx, wmin 0");
 
         // the three buttons follow the count, on the left (2026-11-14, after the Scan history bar:
         // "do the same for the probe library bar"); they were pushed to the right end
-        JPanel bar = new JPanel(new MigLayout("insets 0, gapx 8", "[260!][][][][]push"));
+        // five buttons since 2026-12-24 (Import probes, Export all), in one wrapping panel like the
+        // Scan history bar's ("make the probe library bar wrap so the buttons are never cut"): on
+        // the search's line while they fit, under it and wrapping when they do not
+        MigLayout barLayout = new MigLayout("insets 0, gapx 8, gapy 2", "[120:260:260,fill][][grow,fill]");
+        JPanel bar = new JPanel(barLayout);
         bar.setOpaque(false);
+        JPanel actions = new JPanel(new WrapLayout(FlowLayout.LEFT, 8, 0));
+        actions.setOpaque(false);
         GUIUtil.applyProp(librarySearch, NSAppUtil.ProbeLibraryPage.SEARCH);
         librarySearch.putClientProperty("JTextField.leadingIcon", new IconUtil.SearchIcon(14));
-        bar.add(librarySearch, "growx");
+        bar.add(librarySearch, "growx, wmin 120, shrinkprio 200");
         libraryCount.setForeground(UITokens.muted());
         libraryCount.setFont(UITokens.font(Font.PLAIN, -1f));
         bar.add(libraryCount);
+        JButton importProbes = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/folder.svg", 16, UITokens.text())), NSAppUtil.ProbeLibraryPage.IMPORT);
+        importProbes.putClientProperty("JButton.buttonType", "toolBarButton");
+        importProbes.addActionListener(_ -> onImportProbes(importProbes));
+        actions.add(importProbes);
+        JButton exportAll = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/save.svg", 16, UITokens.text())), NSAppUtil.ProbeLibraryPage.EXPORT_ALL);
+        exportAll.putClientProperty("JButton.buttonType", "toolBarButton");
+        exportAll.addActionListener(_ -> onExportAllProbes(exportAll));
+        actions.add(exportAll);
         JButton restore = GUIUtil.applyProp(new JButton(new IconUtil.RollbackIcon(16)), NSAppUtil.ProbeLibraryPage.RESTORE);
         restore.putClientProperty("JButton.buttonType", "toolBarButton");
         restore.addActionListener(_ -> onRestoreBundledProbes(restore));
-        bar.add(restore);
+        actions.add(restore);
         JButton groups = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/folder.svg", 16, UITokens.text())), NSAppUtil.ProbeGroupsPage.OPEN);
         groups.putClientProperty("JButton.buttonType", "toolBarButton");
         groups.addActionListener(_ -> showProbeGroups());
-        bar.add(groups);
+        actions.add(groups);
         JButton definition = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/book.svg", 16, UITokens.text())), NSAppUtil.ProbeLibraryPage.DEFINITION);
         definition.putClientProperty("JButton.buttonType", "toolBarButton");
         definition.addActionListener(_ -> showProbeDefinition());
-        bar.add(definition);
-        out.add(bar, "growx");
+        actions.add(definition);
+        followOrWrap(bar, barLayout, libraryCount, actions);
+        out.add(bar, "growx, wmin 0");
 
         Tables.style(GUIUtil.applyProp(libraryTable, NSAppUtil.ProbeLibraryPage.TABLE));
         Tables.width(libraryTable, ProbeLibraryModel.COL_NAME, 170);
@@ -924,6 +963,33 @@ public class ScanPanel extends JPanel {
         return l;
     }
 
+    /**
+     * Puts a bar's wrapping {@code actions} panel after its search box and count: on that line
+     * while every action fits, on the line under it (and wrapping there) when they do not, so no
+     * button is ever cut. The Scan history bar (2026-11-12) and the Probe library bar (2026-12-24).
+     */
+    private static void followOrWrap(JPanel bar, MigLayout barLayout, JComponent count, JPanel actions) {
+        // FlowLayout keeps its gap at both ends: under the search the pad moves the panel's edge by it, so the first action is on the table's edge
+        String beside = "growx, pushx, wmin 0", under = "newline, spanx, growx, wmin 0, pad 0 -8 0 0";
+        bar.add(actions, beside);
+        bar.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int oneLine = 0;
+                for (Component c : actions.getComponents()) oneLine += c.getPreferredSize().width + 8;
+                boolean fits = bar.getWidth() >= 120 + 8 + count.getPreferredSize().width + 8 + oneLine;
+                // beside, the actions keep one line's width, so it is the search box that gives way
+                // (260 down to 120) and no action drops to a second line while they all fit
+                String want = fits ? beside.replace("wmin 0", "wmin " + oneLine) : under;
+                if (!want.equals(barLayout.getComponentConstraints(actions))) {
+                    barLayout.setComponentConstraints(actions, want);
+                }
+                // a wrapping panel knows its height only once it has its width: lay the page out again
+                actions.revalidate();
+            }
+        });
+    }
+
     /** The detail pane for a selected probe: its name with what you can do with it, its facts, its JSON read-only. */
     private JPanel buildLibraryProbeCard() {
         JPanel p = new JPanel(new MigLayout("insets 16, wrap 1, gapy 8, fill", "[grow,fill]", "[][][][grow,fill]"));
@@ -933,9 +999,14 @@ public class ScanPanel extends JPanel {
         // can I do with this" next to the name, not under a long JSON listing (2026-10-30). Since
         // 2026-11-14 they follow the name directly; they were at the pane's right end. A long
         // name is what gives way, the buttons keep their width
-        JPanel header = new JPanel(new MigLayout("insets 0, gapx 8", "[][][]push"));
+        JPanel header = new JPanel(new MigLayout("insets 0, gapx 8", "[][][][]push"));
         header.setOpaque(false);
         header.add(probeTitle, "wmin 0");
+        JButton exportProbe = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/save.svg", 16, UITokens.text())), NSAppUtil.ProbeLibraryPage.EXPORT);
+        exportProbe.addActionListener(_ -> {
+            ProbeLibraryModel.Row row = selectedLibraryRow();
+            if (row != null) onExportProbe(row);
+        });
         editProbe.addActionListener(_ -> {
             ProbeLibraryModel.Row row = selectedLibraryRow();
             if (row != null) onEditProbe(row.content());
@@ -948,7 +1019,7 @@ public class ScanPanel extends JPanel {
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok == JOptionPane.OK_OPTION) onRemoveProbe(row.content());
         });
-        for (JButton b : new JButton[]{editProbe, deleteProbe}) {
+        for (JButton b : new JButton[]{editProbe, exportProbe, deleteProbe}) {
             b.putClientProperty("JButton.buttonType", "toolBarButton");
             header.add(b, "hidemode 3, wmin pref");
         }
@@ -1047,6 +1118,158 @@ public class ScanPanel extends JPanel {
     /** Opens the editor on an empty draft. */
     public void newProbe() {
         openProbeEditor(new ProbeType(), NSAppUtil.ProbeEditor.TITLE_NEW.getDisplayName());
+    }
+
+    /**
+     * Export (2026-12-24; the maintainer: "add export probe to a file as well"): the selected
+     * probe's JSON, as it is stored, written to a file the subject picks ({@code <name>.json}
+     * offered; an existing file is replaced only after a question). What it writes is what
+     * Import probes reads.
+     */
+    private void onExportProbe(ProbeLibraryModel.Row row) {
+        JFileChooser chooser = new JFileChooser(AppPrefs.fileDirectory());
+        chooser.setDialogTitle(NSAppUtil.ProbeLibraryPage.EXPORT_DIALOG.getDisplayName());
+        chooser.setSelectedFile(new File(AppPrefs.fileDirectory(), row.name() + EXPORT_SUFFIX));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File picked = chooser.getSelectedFile();
+        File target = picked.getName().contains(".") ? picked : new File(picked.getParentFile(), picked.getName() + EXPORT_SUFFIX);
+        if (target.exists() && JOptionPane.showConfirmDialog(this, NSAppUtil.text(NSAppUtil.ScanText.EXPORT_OVERWRITE, target.getName()),
+                NSAppUtil.ProbeLibraryPage.EXPORT_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        AppPrefs.fileDirectory(target.getParentFile());
+        try {
+            exportProbe(row.source(), target);
+            JOptionPane.showMessageDialog(this, NSAppUtil.text(NSAppUtil.ScanText.EXPORT_DONE, row.name(), target.getPath()),
+                    NSAppUtil.ProbeLibraryPage.EXPORT_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
+        } catch (java.io.IOException e) {
+            JOptionPane.showMessageDialog(this, NSAppUtil.text(NSAppUtil.ScanText.EXPORT_FAILED, target.getPath(), e.getMessage()),
+                    NSAppUtil.ProbeLibraryPage.EXPORT_DIALOG.getDisplayName(), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Export all (2026-12-24; the maintainer: "add export all probes to a folder"): every probe
+     * of the library, whatever the search shows, as one {@code <name>.json} each in a folder the
+     * subject picks. Files of those names already in the folder are replaced only after one
+     * question that says how many; one dialog says how many were written and where.
+     */
+    private void onExportAllProbes(JButton button) {
+        List<ProbeLibraryModel.Row> rows = libraryRows;
+        if (rows.isEmpty()) {
+            JOptionPane.showMessageDialog(this, NSAppUtil.ScanText.EXPORT_ALL_NONE.getDisplayName(),
+                    NSAppUtil.ProbeLibraryPage.EXPORT_ALL_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JFileChooser chooser = new JFileChooser(AppPrefs.fileDirectory());
+        chooser.setDialogTitle(NSAppUtil.ProbeLibraryPage.EXPORT_ALL_DIALOG.getDisplayName());
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File folder = chooser.getSelectedFile();
+        Map<String, String> files = ProbeLibraryModel.exportFiles(rows);
+        long existing = files.keySet().stream().filter(name -> new File(folder, name).exists()).count();
+        if (existing > 0 && JOptionPane.showConfirmDialog(this, NSAppUtil.text(NSAppUtil.ScanText.EXPORT_ALL_OVERWRITE, existing, folder.getPath()),
+                NSAppUtil.ProbeLibraryPage.EXPORT_ALL_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        AppPrefs.fileDirectory(folder);
+        BackgroundTask.run(this, button, () -> {
+            try {
+                return NSAppUtil.text(NSAppUtil.ScanText.EXPORT_ALL_DONE, exportProbes(files, folder), folder.getPath());
+            } catch (java.io.IOException e) {
+                return NSAppUtil.text(NSAppUtil.ScanText.EXPORT_FAILED, folder.getPath(), e.getMessage());
+            }
+        }, said -> JOptionPane.showMessageDialog(this, said, NSAppUtil.ProbeLibraryPage.EXPORT_ALL_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE));
+    }
+
+    /**
+     * Writes each entry of {@code files} (file name → JSON) into {@code folder}, created when
+     * missing; an existing file of that name is replaced.
+     *
+     * @return how many files were written
+     */
+    static int exportProbes(Map<String, String> files, File folder) throws java.io.IOException {
+        Files.createDirectories(folder.toPath());
+        int written = 0;
+        for (Map.Entry<String, String> e : files.entrySet()) {
+            exportProbe(e.getValue(), new File(folder, e.getKey()));
+            written++;
+        }
+        return written;
+    }
+
+    static final String EXPORT_SUFFIX = ".json";
+
+    /** Writes a probe's JSON to {@code target} as UTF-8, replacing what is there. */
+    static void exportProbe(String json, File target) throws java.io.IOException {
+        Files.writeString(target.toPath(), json == null ? "" : json, StandardCharsets.UTF_8);
+    }
+
+    /** A probe file is a small JSON text; anything larger is not one. */
+    static final long IMPORT_MAX_BYTES = 1024 * 1024;
+
+    /** What an import did: the names stored, and one line per file that was refused. */
+    record ImportOutcome(List<String> imported, List<String> refused) {
+        /** The sentence the dialog shows. */
+        String text() {
+            String done = imported.isEmpty() ? NSAppUtil.ScanText.IMPORT_DONE_NONE.getDisplayName()
+                    : imported.size() == 1 ? NSAppUtil.text(NSAppUtil.ScanText.IMPORT_DONE_ONE, imported.get(0))
+                    : NSAppUtil.text(NSAppUtil.ScanText.IMPORT_DONE_MANY, imported.size(), String.join(", ", imported));
+            return refused.isEmpty() ? done : NSAppUtil.text(NSAppUtil.ScanText.IMPORT_NOT, done, String.join("\n", refused));
+        }
+    }
+
+    /**
+     * Import probes (2026-12-24; the maintainer: "import a probe from the file system … it has
+     * to be validated. If it's invalid, you do not import it"): the picked files are read and
+     * checked one by one off the event thread, the valid ones are stored, and one dialog names
+     * what came in and why each other file did not.
+     */
+    private void onImportProbes(JButton button) {
+        JFileChooser chooser = new JFileChooser(AppPrefs.fileDirectory());
+        chooser.setDialogTitle(NSAppUtil.ProbeLibraryPage.IMPORT_DIALOG.getDisplayName());
+        chooser.setMultiSelectionEnabled(true);
+        chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File[] files = chooser.getSelectedFiles();
+        if (files.length == 0) return;
+        AppPrefs.fileDirectory(files[0].getParentFile());
+        BackgroundTask.run(this, button, () -> importProbes(List.of(files)), outcome -> {
+            reloadProbes();
+            JOptionPane.showMessageDialog(this, outcome.text(), NSAppUtil.ProbeLibraryPage.IMPORT_DIALOG.getDisplayName(),
+                    outcome.refused().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+        });
+    }
+
+    /**
+     * Reads, checks and stores each file as one probe ({@link ProbeLibraryModel#importProbe}).
+     * A file is refused, with its reason, when it is empty, over 1 MB, unreadable, not a valid
+     * probe definition, or named like a probe the subject already has (one imported earlier in
+     * the same run included); nothing is overwritten. Blocking: call it off the event thread.
+     */
+    ImportOutcome importProbes(List<File> files) {
+        List<ProbeType> known = new ArrayList<>(ctx.session().getAllProbes());
+        List<String> imported = new ArrayList<>(), refused = new ArrayList<>();
+        for (File f : files) {
+            String why;
+            try {
+                if (f.length() > IMPORT_MAX_BYTES) {
+                    why = NSAppUtil.ScanText.IMPORT_TOO_BIG.getDisplayName();
+                } else {
+                    ProbeType saved = ctx.session().saveProbe(
+                            ProbeLibraryModel.importProbe(Files.readString(f.toPath(), StandardCharsets.UTF_8), known));
+                    known.add(saved);
+                    imported.add(saved.getName());
+                    continue;
+                }
+            } catch (IllegalArgumentException e) {
+                why = e.getMessage();
+            } catch (java.io.IOException e) {
+                why = NSAppUtil.text(NSAppUtil.ScanText.IMPORT_UNREADABLE, e.getMessage());
+            }
+            refused.add(NSAppUtil.text(NSAppUtil.ScanText.IMPORT_REFUSED, f.getName(), why));
+        }
+        return new ImportOutcome(imported, refused);
     }
 
     /**
@@ -1608,23 +1831,7 @@ public class ScanPanel extends JPanel {
         historyDeleteAll.putClientProperty("JButton.buttonType", "toolBarButton");
         historyDeleteAll.setEnabled(false);
         actions.add(historyDeleteAll);
-        // FlowLayout keeps its gap at both ends: under the search the pad moves the panel's edge by it, so View is on the table's edge
-        String beside = "growx, pushx, wmin 0", under = "newline, spanx, growx, wmin 0, pad 0 -8 0 0";
-        bar.add(actions, beside);
-        bar.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                int oneLine = 0;
-                for (Component c : actions.getComponents()) oneLine += c.getPreferredSize().width + 8;
-                boolean fits = bar.getWidth() >= 120 + 8 + historyCount.getPreferredSize().width + 8 + oneLine;
-                String want = fits ? beside : under;
-                if (!want.equals(barLayout.getComponentConstraints(actions))) {
-                    barLayout.setComponentConstraints(actions, want);
-                }
-                // a wrapping panel knows its height only once it has its width: lay the page out again
-                actions.revalidate();
-            }
-        });
+        followOrWrap(bar, barLayout, historyCount, actions);
         out.add(bar, "growx, wmin 0");
 
         Tables.style(GUIUtil.applyProp(historyTable, NSAppUtil.ScanHistoryPage.TABLE));

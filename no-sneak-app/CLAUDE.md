@@ -56,7 +56,17 @@ network scanner screen** over `xlogistx-scan`; the PQC file-sharing screen is st
 >   **`shiro.ini`**. `create(location, vaultPassword, FirstRun)` = `H2PSetup command=create`
 >   in-process (`db.path` = the directory, `db.name=no-sneak`, `CIPHER=AES`,
 >   `app.id=xlogistx.com-nosneak`, INI beside the vault); the **operator typed on the setup screen
->   is the super-admin** (`FirstRun.adminID` / `adminPassword`, password rules enforced first);
+>   is the super-admin** (`FirstRun.adminID` / `adminPassword`, password rules enforced first;
+>   since 2026-12-24 `firstRunProblem(vaultPassword, firstRun)` checks every answer before a
+>   file is written — `SecretStore.MIN_PASSWORD_LENGTH` on the vault password,
+>   `SecConst.SubjectIDFilter` on the operator's username, the password rules, no space in the
+>   database or encryption password (H2 joins the two with a space) — because the set-up keeps
+>   a vault it wrote when a later step refuses a value, and that vault blocked the retry;
+>   `UnlockPanel` shows the reason inline before the worker starts, texts in `StoreText`; and a
+>   set-up that still fails later is undone by `removeFailedFirstRun`: `SHUTDOWN` on the
+>   database through the vault's `db.*` entries (the URL's `DB_CLOSE_DELAY=-1` keeps the file
+>   open in the process), then the files that did not exist before the run are deleted, any
+>   that stay named in the error, `StoreText.SETUP_LEFT`);
 >   an empty DB password / encryption password is generated and lives only in the vault; the
 >   app's registrar `registrar.xlogistx.com-nosneak` (owner + `app_admin` of the app, "the app
 >   super-admin", user 2026-10-21) gets the **operator's password** as a login beside its JWT
@@ -519,9 +529,8 @@ change is stored at once through `AppPrefs.aiTimeoutSeconds(int)` (per installat
 account: a timeout is about this machine's connection) and handed to the listener
 `setOnAssistantTimeoutChange` holds, which `AppShell` binds to
 `AssistantContext.setCallTimeoutSeconds`, so the next request of every provider uses it; at
-start-up `AppShell` seeds the context from `AppPrefs.aiTimeoutSeconds()` (default 40 s, the
-http library's own limit, right for a responsive endpoint; the setting exists to stretch it for
-a congested one). What happens on the wire is the assistant's business
+start-up `AppShell` seeds the context from `AppPrefs.aiTimeoutSeconds()` (default 180 s since
+2026-12-24, on the maintainer's instruction; it was 40 s, the http library's own limit). What happens on the wire is the assistant's business
 (`ai-assistant/CLAUDE.md`, *A send has a reply timeout*): the context builds one shared http
 client from the value and pushes it to every provider's endpoints; before 2026-10-31 zoxweb's
 shared client gave no way to change its 40 s. `assistantBlock(seconds, IntConsumer)` is a static factory so
@@ -684,8 +693,17 @@ a wrapping `JTextArea`: one line high until laid out once, and stretched by BoxL
     `external = true`; the AppID filters validate the optional domain/app-id pair (invalid →
     `SecurityException`), provider/baseURI go to the property bag, and the list refreshes.
     `storeAPIKey` enforces a non-blank key.
-    > Known rework: broader mandatory-field validation (label/description) on this dialog is still
-    > to come, and the dialog currently closes on click even on error.
+    **No key without the API key itself (2026-12-27;** the maintainer: "It should have a
+    non-empty API key. Otherwise, it doesn't make sense to save something that doesn't
+    exist"**).** The store always refused a blank key, but the dialog closed on *Create key*,
+    showed a warning and lost everything typed. Now `onAddAPIKey` shows the dialog again with
+    the answers kept and the reason in an `InlineMessage` under the form
+    (`ApiKeysPage.ADD_MESSAGE`) until `SubjectPanel.addKeyProblem(label, key, appID, domainID)`
+    returns null or the subject cancels: the API key first (empty or spaces only,
+    `AccountText.KEY_NO_KEY`), then the label, then the App ID / Domain ID pair.
+    `AccountText.KEY_MISSING` is gone. `AddApiKeyRulesTest` (2) pins the rule; the dialog
+    itself was not opened in the running app. The Providers page's own key form already
+    refused an empty key and keeps its fields.
   - The `editAPI` card (the same `FormPanel` sections as the add form since 2026-10-27, the secret with its Copy — wiped from the clipboard after 60 s, see *Hardening* — and Show buttons on one line, the primary **Save** beside **Delete**) is fully wired
     **Show/Hide** toggle (`VisibleIcon`/`InvisibleIcon`, re-masked on every open) and a **Copy**
     button; editable **Label** / **Description**, **App ID** / **Domain ID**, and **Provider**
@@ -1217,6 +1235,59 @@ one and leaves an edited one alone, each subject is seeded on their own and sees
 rows), `ScanPanelTest` (every key `s:`, the bundle off, `nameTaken`, the origin), core's
 `ExtraProbeCatalogTest.withoutTheBundleTheCatalogIsExactlyTheExtras`, `ProbeLibraryModelTest`
 (the origin column, the search) and `ProbeGroupModelTest` (`renamed`).
+
+**Stop does not freeze the window (2026-12-26;** the maintainer: "I cannot cancel the probe …
+the application hangs"**).** `onStop` hands `ScanHandle.cancel()` to a worker
+(`BackgroundTask`) and returns: the cancel closes every connection in flight and takes each
+running probe's lock, which the event thread must never wait on. The two engine causes (a
+queue still paced after a stop, a probe held by a runaway pattern) are fixed in the engine:
+`io-xlogistx/xlogistx-scan/CLAUDE.md` → *Stop ends a scan at once*. Sign out stops a running
+scan the same way. No test of its own in the app; not clicked in the running app.
+
+**Import probes (2026-12-24;** the maintainer: "import a probe from the file system … it has
+to be validated. If it's invalid, you do not import it"**).** The first button of the library
+bar (`ProbeLibraryPage.IMPORT`, a multi-select chooser on `AppPrefs.fileDirectory`).
+`ScanPanel.importProbes(files)` runs off the event thread: each file is read as UTF-8 and
+handed to the pure `ProbeLibraryModel.importProbe(text, known)`, which parses it with
+`ProbeDefinitionLoader` (a markdown fence around the JSON is tolerated), requires the name in
+the stored form and refuses a name the subject already has; the row is then saved and added to
+`known`, so two files of one name give one probe. Refused with a reason, and nothing stored for
+it: an empty file, one over 1 MB (`IMPORT_MAX_BYTES`), one that cannot be read, an invalid
+definition, a name not lower-case and trimmed, a name already in the library. **An import never
+overwrites** (unlike *Save as probe*, which updates by name): to replace a probe, delete or
+rename it first. One file is one probe; a JSON array is refused. The outcome is one dialog
+(`ImportOutcome.text()`: *2 probes imported: a, b.* then *Not imported:* and one line per file,
+`ScanText.IMPORT_*`). An imported probe has no `origin` property, so it reads *mine*.
+`ProbeImportTest` (a real store: one valid file in, seven refused, the subject's own `ssh`
+untouched); `ProbeLibraryHeadTest` checks the bar still fits at 1000 points. The chooser and
+the dialog were not opened in the running app.
+**Export (same day;** "add export probe to a file as well"**).** In a selected probe's detail
+pane the header is name · Edit · **Export** · Delete (`ProbeLibraryPage.EXPORT`).
+`onExportProbe` opens a save chooser on `AppPrefs.fileDirectory` with `<name>.json` offered
+(`.json` added to a name typed without an extension), asks before replacing an existing file,
+and `ScanPanel.exportProbe(json, file)` writes the row's stored JSON as UTF-8, unchanged; one
+dialog says where it went or why it failed (`ScanText.EXPORT_*`). One probe at a time: the
+table is single-select. `ProbeImportTest` exports a probe, deletes it and imports the file
+back; `ProbeLibraryHeadTest` checks the three buttons are whole and inside a 1000-point page.
+The save chooser was not opened in the running app.
+**Export all (same day;** "add export all probes to a folder"**).** The bar's second button
+(`ProbeLibraryPage.EXPORT_ALL`). `onExportAllProbes` takes every row of the library, whatever
+the search shows, asks for a folder, and `ProbeLibraryModel.exportFiles(rows)` names the files:
+`<name>.json` each, a character a file name cannot carry replaced by `_`, a clash told apart
+with `-2`. When some of those files already exist in the folder one question says how many
+before they are replaced; `ScanPanel.exportProbes(files, folder)` creates the folder when
+missing and writes off the event thread; one dialog says how many went where. A probe whose
+stored JSON no longer parses is exported as it is (Import will refuse it).
+**The bar and the title's line wrap** ("make the probe library bar wrap so the buttons are
+never cut"): the five bar buttons are one `WrapLayout` panel placed by
+`ScanPanel.followOrWrap`, the rule the Scan history bar had and now shares — on the search's
+line while they all fit, the search box giving way first (260 down to 120), else on the line
+under it and wrapping. The head's title, *Write with the assistant* and *New probe* are a
+`WrapLayout` line too: with fixed cells the head made the page wider than its room, so the bar
+was laid out past the page's edge and never wrapped. `ProbeLibraryHeadTest` checks every bar
+and head button whole, inside the page and above the table at 1400, 1000, 640 and 420 points
+in both themes; the renders were looked at. `ProbeImportTest` exports the library, deletes every probe and imports the folder back
+whole. The folder chooser was not opened in the running app.
 
 **The probe editor** (`buildEditProbe`, card `Edit_probe`, opened by `openProbeEditor(row, title)`:
 *New probe* / *Edit probe* / *Copy of <name>*) is a mono, non-wrapping text area under a help

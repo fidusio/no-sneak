@@ -533,7 +533,8 @@ has chosen to use.
 >   ordinary path (no proxy, redirects on), so there was no way to stretch it when the endpoint
 >   a subject uses is congested — the maintainer's point: "the 40s is a correct timeout, the
 >   problem if user is using a congested aiapi endpoint we need to stretch it". Now
->   `AssistantContext.callTimeoutSeconds` (default `DEFAULT_CALL_TIMEOUT_SECONDS` = 40; 0 =
+>   `AssistantContext.callTimeoutSeconds` (default `DEFAULT_CALL_TIMEOUT_SECONDS` = 180 since
+>   2026-12-24, the maintainer: "180 seconds instead of 40"; it was 40; 0 =
 >   the library's limit) is what the host sets — `no-sneak-app` loads it from `AppPrefs` and
 >   its Settings page's Assistant block pushes every change — and the context holds **one
 >   shared `OkHttpClient`** built from it (`buildHttpClient`: `OkHTTPCall.createOkHttpBuilder`,

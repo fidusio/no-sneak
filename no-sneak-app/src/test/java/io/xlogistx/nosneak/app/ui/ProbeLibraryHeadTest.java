@@ -213,8 +213,15 @@ class ProbeLibraryHeadTest {
                 Rectangle e = onEDT(() -> SwingUtilities.convertRectangle(edit, new Rectangle(0, 0, edit.getWidth(), edit.getHeight()), panel));
                 Rectangle d = onEDT(() -> SwingUtilities.convertRectangle(delete, new Rectangle(0, 0, delete.getWidth(), delete.getHeight()), panel));
                 assertTrue(n.width > 0 && e.x >= n.x + n.width && e.x - (n.x + n.width) <= 16, "Edit follows the name: " + n + " then " + e + ", " + theme);
-                assertTrue(d.x >= e.x + e.width && d.x - (e.x + e.width) <= 16, "Delete follows Edit: " + e + " then " + d + ", " + theme);
-                assertTrue(e.width >= onEDT(() -> edit.getPreferredSize().width) && d.width >= onEDT(() -> delete.getPreferredSize().width), "Edit and Delete are whole, " + theme);
+                // Export sits between them since 2026-12-24: Edit, Export, Delete, each after the other
+                JButton export = find(panel, NSAppUtil.ProbeLibraryPage.EXPORT.getName());
+                assertNotNull(export, "the Export button");
+                Rectangle x = onEDT(() -> SwingUtilities.convertRectangle(export, new Rectangle(0, 0, export.getWidth(), export.getHeight()), panel));
+                assertTrue(x.x >= e.x + e.width && x.x - (e.x + e.width) <= 16, "Export follows Edit: " + e + " then " + x + ", " + theme);
+                assertTrue(d.x >= x.x + x.width && d.x - (x.x + x.width) <= 16, "Delete follows Export: " + x + " then " + d + ", " + theme);
+                assertTrue(e.width >= onEDT(() -> edit.getPreferredSize().width) && d.width >= onEDT(() -> delete.getPreferredSize().width)
+                        && x.width >= onEDT(() -> export.getPreferredSize().width), "Edit, Export and Delete are whole, " + theme);
+                assertTrue(d.x + d.width <= 1000 - 24, "Delete is inside the page: " + d + ", " + theme);
                 render(panel, "library-selected-" + theme.name().toLowerCase() + "-1000.png");
 
                 // the same for a selected group on the Probe groups page
@@ -297,8 +304,13 @@ class ProbeLibraryHeadTest {
                 JButton b = find(panel, name.getName());
                 assertNotNull(b, name.getName());
                 Rectangle r = onEDT(() -> SwingUtilities.convertRectangle(b, new Rectangle(0, 0, b.getWidth(), b.getHeight()), panel));
-                assertTrue(x < r.x, "in order, left to right: " + name.getName() + ", " + at);
-                assertTrue(r.y <= y && y <= r.y + r.height, "on the title's line: " + name.getName() + ", " + at);
+                // the library's title line wraps in a page too narrow for it (2026-12-24): a button is then whole on a later line
+                if ("library".equals(page) && width < 640) {
+                    assertTrue(r.x >= 24 && r.x + r.width <= width - 24, "inside the page: " + name.getName() + " " + r + ", " + at);
+                } else {
+                    assertTrue(x < r.x, "in order, left to right: " + name.getName() + ", " + at);
+                    assertTrue(r.y <= y && y <= r.y + r.height, "on the title's line: " + name.getName() + ", " + at);
+                }
                 assertTrue(r.width >= onEDT(() -> b.getPreferredSize().width), "not shrunk: " + name.getName() + ", " + at);
                 // the New scan buttons have room to spare for a scaled screen's wider text (2026-12-20)
                 if (name == NSAppUtil.ScanPage.NEW_SCAN || name == NSAppUtil.ScanHistoryPage.NEW_SCAN)
@@ -312,12 +324,27 @@ class ProbeLibraryHeadTest {
                 JComponent last = find(panel, NSAppUtil.ProbeLibraryPage.DEFINITION.getName());
                 assertNotNull(last, "the Probe definition button");
                 Rectangle r = onEDT(() -> SwingUtilities.convertRectangle(last, new Rectangle(0, 0, last.getWidth(), last.getHeight()), panel));
-                JComponent count = find(panel, NSAppUtil.ProbeLibraryPage.COUNT.getName()), first = find(panel, NSAppUtil.ProbeLibraryPage.RESTORE.getName());
+                JComponent count = find(panel, NSAppUtil.ProbeLibraryPage.COUNT.getName()), first = find(panel, NSAppUtil.ProbeLibraryPage.IMPORT.getName()); // Import probes leads the bar since 2026-12-24
                 int countEnd = onEDT(() -> SwingUtilities.convertPoint(count, count.getWidth(), 0, panel).x);
                 int firstX = onEDT(() -> SwingUtilities.convertPoint(first, 0, 0, panel).x);
                 assertTrue(firstX >= countEnd && firstX - countEnd <= 16, "the library bar's buttons follow the count: " + countEnd + " then " + firstX + ", " + at);
                 assertTrue(r.x + r.width <= width - 24, "inside the page: " + r + ", " + at);
                 assertTrue(r.width >= onEDT(() -> last.getPreferredSize().width), "not shrunk: " + at);
+            }
+            if ("library".equals(page)) {
+                // the bar wraps (2026-12-24, "make the probe library bar wrap so the buttons are never
+                // cut"): at every width each button is whole, inside the page and above the table
+                JTable table = find(panel, NSAppUtil.ProbeLibraryPage.TABLE.getName());
+                int tableTop = onEDT(() -> SwingUtilities.convertPoint(table.getParent().getParent(), 0, 0, panel).y);
+                for (org.zoxweb.shared.util.GetNameDescriptionDisplay action : new org.zoxweb.shared.util.GetNameDescriptionDisplay[]{NSAppUtil.ProbeLibraryPage.IMPORT, NSAppUtil.ProbeLibraryPage.EXPORT_ALL,
+                        NSAppUtil.ProbeLibraryPage.RESTORE, NSAppUtil.ProbeGroupsPage.OPEN, NSAppUtil.ProbeLibraryPage.DEFINITION}) {
+                    JComponent b = find(panel, action.getName());
+                    assertNotNull(b, action.getName());
+                    Rectangle r = onEDT(() -> SwingUtilities.convertRectangle(b, new Rectangle(0, 0, b.getWidth(), b.getHeight()), panel));
+                    assertTrue(r.x >= 24 && r.x + r.width <= width - 24, "inside the page: " + action.getName() + " " + r + ", " + at);
+                    assertTrue(r.width >= onEDT(() -> b.getPreferredSize().width), "not shrunk: " + action.getName() + ", " + at);
+                    assertTrue(r.y + r.height <= tableTop, "above the table: " + action.getName() + " " + r + ", table at " + tableTop + ", " + at);
+                }
             }
             if ("history".equals(page)) {
                 // the action bar (2026-11-12: "fix the scan history bar so the last button fits"):

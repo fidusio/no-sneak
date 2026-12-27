@@ -484,6 +484,14 @@ public class UnlockPanel extends JPanel {
                 ? new NoSneakStore.FirstRun(operator, opPwd, dbUser.getText().trim(),
                 new String(dbPassword.getPassword()), new String(dbEncryptionPassword.getPassword()))
                 : null;
+        // a create writes nothing until every answer passes: a vault left by a refused one blocks the next try
+        String refused = create ? NoSneakStore.firstRunProblem(vault, firstRun) : null;
+        if (refused != null) {
+            storeMessage.error(Character.toUpperCase(refused.charAt(0)) + refused.substring(1) + ".");
+            Arrays.fill(vault, '\0');
+            Arrays.fill(opPwd, '\0');
+            return;
+        }
         storeMessage.info((create ? UnlockText.CREATING : UnlockText.OPENING).getDisplayName());
         showStoreFailure(null);
 

@@ -27,7 +27,7 @@ class SettingsAssistantBlockTest {
         JPanel block = SubjectPanel.assistantBlock(AppPrefs.AI_TIMEOUT_DEFAULT, seen::add);
         JSpinner spinner = find(block, SubjectPanel.REPLY_TIMEOUT);
         assertNotNull(spinner, "the spinner is named for the harness");
-        assertEquals(40, spinner.getValue(), "the default is the http library's own 40 s");
+        assertEquals(180, spinner.getValue(), "the default is 180 s");
 
         spinner.setValue(200);
         assertEquals(List.of(200), seen);

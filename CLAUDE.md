@@ -613,6 +613,70 @@
 > card can make a page wider than its room; the chat's four head buttons are four page actions;
 > the Provider and Model boxes give way in a narrow page. Install gui-audio from io-xlogistx
 > first, then reload Maven in IntelliJ. Not looked at in the running app.
+> **2026-12-24, uncommitted — a first run checks every answer before it writes** (the
+> maintainer: "if a user try to put a username less than 8 characters … you create the vault and
+> then the application stops … the key store vault that's blocking"): the set-up wrote the vault
+> first and refused the operator's username at a later step, so the directory kept a vault with
+> no database and the corrected retry was refused with *a vault already exists*. Now
+> `NoSneakStore.firstRunProblem` asks the set-up's own rules first (vault password of 8
+> characters or more; operator username an email address or 8 characters with no space; the
+> operator password rules; no space in the database or encryption password) and nothing is
+> created until all pass: the unlock screen says the reason inline, `create` refuses with it
+> (`DataStoreSetupFlowTest.createRefusesABadOperatorAndWritesNothing`). **Then the
+> clean-up** ("add the clean-up if the set-up fails later"): a set-up that fails after the
+> checks removes what it wrote (the vault, `shiro.ini`, the database files), after shutting the
+> database down with the vault's own credentials so Windows lets the file go; a file that was
+> in the directory before the run is never touched, and one that cannot be deleted is named in
+> the error (`NoSneakStore.removeFailedFirstRun`, `aSetUpThatFailsLaterRemovesWhatItWrote`).
+> **Same day, uncommitted — the assistant's reply timeout defaults to 180 seconds** (the
+> maintainer: "make the default timeout for the AI APIs to be 180 seconds instead of 40"):
+> `AppPrefs.AI_TIMEOUT_DEFAULT` and `AssistantContext.DEFAULT_CALL_TIMEOUT_SECONDS`; the range
+> (10 to 600) is unchanged. An installation where the value was changed on the Settings page
+> keeps its stored value. Notes above that say "default 40" predate it.
+> **Same day, uncommitted — Import probes** (the maintainer: "import a probe from the file
+> system … it has to be validated. If it's invalid, you do not import it"): a button on the
+> Probe library bar, before *Restore bundled probes*. One or several JSON files are picked; each
+> is checked by the engine's own loader and stored as a probe of the subject. A file that is not
+> a valid probe, is empty, over 1 MB, not named in lower case, or named like a probe the subject
+> already has is not imported, and one dialog says which and why; nothing is overwritten
+> (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *Import probes*). Not clicked in the running app.
+> **Then Export** ("add export probe to a file as well"): an **Export** button between Edit and
+> Delete in a selected probe's detail pane writes its JSON to a file the subject picks
+> (`<name>.json` offered, an existing file replaced only after a question); the file is what
+> Import probes reads. **And Export all** ("add export all probes to a folder"): a button on the
+> library bar after Import probes writes every probe of the library as `<name>.json` in a
+> folder the subject picks, after one question when files of those names are already there.
+> **The library bar wraps** ("make the probe library bar wrap so the buttons are never cut"):
+> its five buttons stay on the search's line while they fit (the search box narrows first) and
+> go under it, wrapping whole, when they do not; the title's line wraps the same way.
+> **Same day, uncommitted, in io-xlogistx — six more bundled probes** (the maintainer: "generate
+> ldap, vnc, x11, MSRPC, rpcbind probes", then "move them to the bundled probes"): `ldap` (389,
+> 3268: a StartTLS request, TLS in place when accepted), `vnc` (5900-5903: the RFB greeting and
+> the offered security types), `x11` (6000-6003: one setup request with no authorization),
+> `msrpc` (135: one bind to the endpoint mapper), `rpcbind` and `rpcbind-udp` (111: one NULL
+> call). Each identifies by an ordinary first exchange: no login, no credential, nothing listed
+> or read. The loader's bundled list is 28 now. **A subject who signed in before gets them
+> through *Restore bundled probes***; a new subject gets them at first login. Install
+> `xlogistx-scan` from io-xlogistx first (`io-xlogistx/xlogistx-scan/CLAUDE.md` → *Six bundled
+> network-service probes*). Only `msrpc` was run against a live service (this machine's 135).
+> **2026-12-26, uncommitted, here and in io-xlogistx — Stop ends a scan at once** (the
+> maintainer: "I cannot cancel the probe … the application hangs", then "fix the Stop hang
+> with the three changes"). Three changes: the engine's gate hands its whole queue over when a
+> scan is stopped (it kept letting queued connections through the rate cap just to mark them
+> cancelled: 14 s for 28,000, minutes for a large scan; nothing is sent for them, so the cap is
+> not weakened); one pass of a probe's `expect` patterns has a limit of one second, so a
+> pattern that runs away fails its probe instead of holding it, and the stop, for good; and the
+> Stop button's cancel runs on a worker, so the window never waits on the engine. Install
+> `xlogistx-scan` from io-xlogistx first (`io-xlogistx/xlogistx-scan/CLAUDE.md` → *Stop ends a
+> scan at once*; `no-sneak-app/CLAUDE.md` → *ScanPanel* → *Stop does not freeze the window*).
+> Not clicked in the running app.
+> **2026-12-27, uncommitted — Add API key keeps its dialog open until there is a key** (the
+> maintainer: "It should have a non-empty API key. Otherwise, it doesn't make sense to save
+> something that doesn't exist"): an empty key was never stored, but *Create key* closed the
+> dialog with a warning and lost what was typed. The dialog now comes back with the answers
+> kept and the reason under the form (the API key, then the label, then the scope pair) until
+> they are complete or the subject cancels (`no-sneak-app/CLAUDE.md` → *SubjectPanel* →
+> *Credentials*). Not opened in the running app.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.

@@ -502,7 +502,7 @@ public class SubjectPanel extends JPanel {
     /**
      * The Assistant block (2026-10-31, the maintainer: "the ai apis call sometimes they timeout
      * can we set the timeout as parameter in setting"): one spinner, the seconds a provider may
-     * take to answer a request. The default is the usual 40 s; the setting is there to stretch it
+     * take to answer a request. The default is 180 s (40 until 2026-12-24); the setting is there to stretch it
      * when an endpoint is congested. Stored per installation in {@link AppPrefs} and pushed to
      * the assistant through {@link #setOnAssistantTimeoutChange} the moment it changes.
      */
@@ -1613,11 +1613,20 @@ public class SubjectPanel extends JPanel {
         cards.show("input");
 
         String[] actions = {NSAppUtil.ApiKeysPage.ADD_CREATE.getDisplayName(), NSAppUtil.ApiKeysPage.ADD_CANCEL.getDisplayName()};
-        int result = JOptionPane.showOptionDialog(this, cards.view(), NSAppUtil.ApiKeysPage.ADD_DIALOG.getDisplayName(),
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
-        if (result != 0) return;   // Cancel or dialog closed
-
         boolean generating = false; //generateButton.isSelected();
+        // The dialog comes back, with what was typed and the reason, until the answers are
+        // complete or the subject cancels: a key with no secret is never handed to the store.
+        while (true) {
+            int result = JOptionPane.showOptionDialog(this, cards.view(), NSAppUtil.ApiKeysPage.ADD_DIALOG.getDisplayName(),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
+            if (result != 0) return;   // Cancel or dialog closed
+            if (generating) break;
+            String problem = addKeyProblem(in.label.getText(), new String(in.key.getPassword()),
+                    in.appID.getText(), in.domainID.getText());
+            if (problem == null) break;
+            in.message.error(problem);
+        }
+
         String label = generating ? genLabel.getText() : in.label.getText();
         String description = generating ? genDescription.getText() : in.description.getText();
         String appId = generating ? "" : in.appID.getText().trim();
@@ -1628,19 +1637,6 @@ public class SubjectPanel extends JPanel {
         String authScheme = generating ? "" : in.authScheme.getText().trim();
         String headerName = generating ? "" : in.headerName.getText().trim();
 
-        if (!generating && (label.isBlank() || key.isBlank())) {
-            JOptionPane.showMessageDialog(this,
-                    AccountText.KEY_MISSING.getDisplayName(),
-                    NSAppUtil.ApiKeysPage.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (!generating && (appId.isBlank() != domainId.isBlank())) {
-            JOptionPane.showMessageDialog(this,
-                    AccountText.KEY_SCOPE.getDisplayName(),
-                    NSAppUtil.ApiKeysPage.MISSING_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
         BackgroundTask.runCatching(this, null,
                 () -> ctx.session().storeAPIKey(label, description, domainId, appId, key, provider, baseURI, authScheme, headerName, !generating),
                 () -> {
@@ -1650,9 +1646,22 @@ public class SubjectPanel extends JPanel {
     }
 
 
+    /**
+     * Why the add dialog's answers cannot become a key, or null when they can: the API key
+     * itself first (blank or spaces only is no key), then the label, then the scope pair.
+     */
+    static String addKeyProblem(String label, String key, String appID, String domainID) {
+        if (key == null || key.isBlank()) return AccountText.KEY_NO_KEY.getDisplayName();
+        if (label == null || label.isBlank()) return AccountText.KEY_NO_LABEL.getDisplayName();
+        boolean app = appID != null && !appID.isBlank();
+        boolean domain = domainID != null && !domainID.isBlank();
+        return app != domain ? AccountText.KEY_SCOPE.getDisplayName() : null;
+    }
+
     /** The add dialog's form and its fields (one object so the dialog and the render harness share it). */
     private static final class AddKeyForm {
         final JPanel panel;
+        final InlineMessage message = GUIUtil.applyProp(new InlineMessage(), NSAppUtil.ApiKeysPage.ADD_MESSAGE);
         final JTextField label = GUIUtil.applyProp(textField(""), NSAppUtil.ApiKeysPage.LABEL_FIELD);
         final JTextField description = GUIUtil.applyProp(textField(""), NSAppUtil.ApiKeysPage.DESCRIPTION_FIELD);
         final JPasswordField key = GUIUtil.applyProp(new JPasswordField(28), NSAppUtil.ApiKeysPage.KEY_FIELD);
@@ -1678,7 +1687,8 @@ public class SubjectPanel extends JPanel {
             form.field(NSAppUtil.ApiKeysPage.BASE_URL.getDisplayName(), baseURI);
             panel = new JPanel(new MigLayout("insets 12", "[480!]")); // the note's wrap width
             panel.setOpaque(false);
-            panel.add(form, "growx");
+            panel.add(form, "growx, wrap");
+            panel.add(message, "growx, wmin 0");
         }
     }
 

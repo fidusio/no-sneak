@@ -193,8 +193,53 @@ public class DataStoreSetupFlowTest {
                 new NoSneakStore.FirstRun(OPERATOR, "weak".toCharArray(), null, null, null)), "the operator's password follows the rules");
         assertThrows(IllegalArgumentException.class, () -> NoSneakStore.create(dir.getPath(), vaultPassword,
                 new NoSneakStore.FirstRun("  ", OPERATOR_PWD.toCharArray(), null, null, null)), "an operator id is required");
+        // the answers the set-up's later steps used to refuse, after the vault was written (2026-12-24)
+        assertThrows(IllegalArgumentException.class, () -> NoSneakStore.create(dir.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun("alice", OPERATOR_PWD.toCharArray(), null, null, null)), "a username under 8 characters");
+        assertThrows(IllegalArgumentException.class, () -> NoSneakStore.create(dir.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun("two words here", OPERATOR_PWD.toCharArray(), null, null, null)), "a username with a space");
+        assertThrows(IllegalArgumentException.class, () -> NoSneakStore.create(dir.getPath(), "short".toCharArray(),
+                new NoSneakStore.FirstRun(OPERATOR, OPERATOR_PWD.toCharArray(), null, null, null)), "a vault password under 8 characters");
+        assertThrows(IllegalArgumentException.class, () -> NoSneakStore.create(dir.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun(OPERATOR, OPERATOR_PWD.toCharArray(), null, null, "enc pass")), "a space in the encryption password");
+        assertNull(NoSneakStore.firstRunProblem(vaultPassword,
+                new NoSneakStore.FirstRun("a@b.io", OPERATOR_PWD.toCharArray(), "", "", "")), "a short email address is a valid username");
         assertFalse(NoSneakStore.vaultExists(dir.getPath()), "nothing written");
         assertFalse(NoSneakStore.iniFile(dir.getPath()).exists(), "nothing written");
+        assertEquals(0, dir.list().length, "the directory is still empty");
         assertThrows(IOException.class, () -> NoSneakStore.open(dir.getPath(), vaultPassword), "no vault, no store");
+        // and the corrected answers then create the store in the same directory
+        NoSneakStore.create(dir.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun(OPERATOR, OPERATOR_PWD.toCharArray(), null, null, null)).getDataStore().close();
+        assertTrue(NoSneakStore.vaultExists(dir.getPath()), "the retry is not blocked");
+    }
+
+    /** A set-up that fails after the checks leaves nothing of its own, and the next try works (2026-12-24). */
+    @Test
+    public void aSetUpThatFailsLaterRemovesWhatItWrote() throws Exception {
+        File dir = freshDirectory();
+        char[] vaultPassword = "V4ult-pass!".toCharArray();
+        // a directory where the set-up will want its database file: the database step fails
+        File db = new File(dir, NoSneakStore.DB_NAME + ".mv.db");
+        assertTrue(db.mkdir());
+        assertThrows(IOException.class, () -> NoSneakStore.create(dir.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun(OPERATOR, OPERATOR_PWD.toCharArray(), null, null, null)));
+        assertFalse(NoSneakStore.vaultExists(dir.getPath()), "the vault of the failed run is gone");
+        assertFalse(NoSneakStore.iniFile(dir.getPath()).exists(), "no INI");
+        assertTrue(db.isDirectory(), "what was there before the run is not touched");
+        assertEquals(1, dir.list().length, "and nothing else is left");
+
+        // the whole of a written installation: the database is shut down, then every file goes
+        File other = freshDirectory();
+        NoSneakStore.create(other.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun(OPERATOR, OPERATOR_PWD.toCharArray(), null, null, null)).getDataStore().close();
+        assertTrue(new File(other, NoSneakStore.DB_NAME + ".mv.db").isFile());
+        java.util.List<File> left = NoSneakStore.removeFailedFirstRun(NoSneakStore.vaultFile(other.getPath()), vaultPassword,
+                java.util.List.of(other.listFiles()));
+        assertTrue(left.isEmpty(), "everything removed: " + left);
+        assertEquals(0, other.list().length, "the directory is empty again");
+        NoSneakStore.create(other.getPath(), vaultPassword,
+                new NoSneakStore.FirstRun(OPERATOR, OPERATOR_PWD.toCharArray(), null, null, null)).getDataStore().close();
+        assertTrue(NoSneakStore.vaultExists(other.getPath()), "and a new set-up works there");
     }
 }

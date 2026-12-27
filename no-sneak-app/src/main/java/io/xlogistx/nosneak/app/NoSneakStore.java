@@ -24,6 +24,7 @@ import org.zoxweb.shared.filters.FilterType;
 import org.zoxweb.shared.security.AccessSecurityException;
 import org.zoxweb.shared.security.CredentialInfo;
 import org.zoxweb.shared.security.RoleInfo;
+import org.zoxweb.shared.security.SecConst;
 import org.zoxweb.shared.security.SubjectIdentifier;
 import org.zoxweb.shared.security.model.SecurityModel;
 import org.zoxweb.shared.util.ResourceManager;
@@ -37,6 +38,10 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -155,6 +160,36 @@ public final class NoSneakStore {
     }
 
     /**
+     * What stops a first run, or null when {@link #create} may write: the rules the set-up's own
+     * steps apply one after the other (the vault's password length, the principal filter on the
+     * operator's username, the password rules, H2's password form), all asked here before
+     * anything exists on disk (2026-12-24). The setup screen shows the answer inline and
+     * {@link #create} refuses with it.
+     */
+    public static String firstRunProblem(char[] vaultPassword, FirstRun firstRun) {
+        SUS.checkIfNulls("vault password and first-run answers can't be null", vaultPassword, firstRun);
+        if (vaultPassword.length < SecretStore.MIN_PASSWORD_LENGTH) {
+            return NSAppUtil.text(NSAppUtil.StoreText.VAULT_PASSWORD_SHORT, SecretStore.MIN_PASSWORD_LENGTH);
+        }
+        if (SUS.isEmpty(firstRun.adminID())) {
+            return NSAppUtil.StoreText.NO_OPERATOR.getDisplayName();
+        }
+        try {
+            SecConst.SubjectIDFilter.SINGLETON.validate(firstRun.adminID());
+        } catch (RuntimeException e) {
+            return NSAppUtil.text(NSAppUtil.StoreText.OPERATOR_ID_RULES, SecConst.SubjectIDFilter.MIN_LENGTH);
+        }
+        if (!FilterType.PASSWORD.isValid(new String(firstRun.adminPassword()))) {
+            return NSAppUtil.StoreText.OPERATOR_PASSWORD_RULES.getDisplayName();
+        }
+        // H2 takes the two as one "<file password> <user password>" string, split on the space
+        if (nullToEmpty(firstRun.dbPassword()).indexOf(' ') >= 0 || nullToEmpty(firstRun.dbEncPassword()).indexOf(' ') >= 0) {
+            return NSAppUtil.StoreText.DB_PASSWORD_SPACE.getDisplayName();
+        }
+        return null;
+    }
+
+    /**
      * First run: {@code H2PSetup command=create} in-process — vault, encrypted H2 file, database
      * set-up (super-admin = the operator, common app, the no-sneak app) and Shiro INI — then
      * {@link #open}.
@@ -170,11 +205,11 @@ public final class NoSneakStore {
     public static ShiroDSDomainSecurityManager create(String location, char[] vaultPassword, FirstRun firstRun)
             throws IOException, GeneralSecurityException {
         SUS.checkIfNulls("location, vault password and first-run answers can't be null", location, vaultPassword, firstRun);
-        if (SUS.isEmpty(firstRun.adminID())) {
-            throw new IllegalArgumentException(NSAppUtil.StoreText.NO_OPERATOR.getDisplayName());
-        }
-        if (!FilterType.PASSWORD.isValid(new String(firstRun.adminPassword()))) {
-            throw new IllegalArgumentException(NSAppUtil.StoreText.OPERATOR_PASSWORD_RULES.getDisplayName());
+        // every answer is checked before the first file is written: the set-up keeps a vault it
+        // created when a later step refuses a value, and that vault then blocks the next attempt
+        String problem = firstRunProblem(vaultPassword, firstRun);
+        if (problem != null) {
+            throw new IllegalArgumentException(problem);
         }
         OPSecUtil.singleton();
         File dir = new File(location.trim());
@@ -189,6 +224,69 @@ public final class NoSneakStore {
         if (ini.exists()) {
             throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.INI_EXISTS, ini));
         }
+        // what this run may remove when it fails: only what was not there before it
+        List<File> created = new ArrayList<>();
+        created.add(vault);
+        created.add(ini);
+        for (String suffix : DB_FILE_SUFFIXES) {
+            File f = new File(dir, DB_NAME + suffix);
+            if (!f.exists()) {
+                created.add(f);
+            }
+        }
+        ShiroDSDomainSecurityManager opened = null;
+        try {
+            return opened = setUp(dir, vault, ini, location, vaultPassword, firstRun);
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            // a set-up that failed half-way leaves nothing behind, so the next try is not blocked (2026-12-24)
+            List<File> left = removeFailedFirstRun(vault, vaultPassword, created);
+            if (left.isEmpty()) {
+                throw e;
+            }
+            throw new IOException(NSAppUtil.text(NSAppUtil.StoreText.SETUP_LEFT, e.getMessage(), left), e);
+        }
+    }
+
+    /** The files H2 keeps beside a database named {@link #DB_NAME}. */
+    private static final String[] DB_FILE_SUFFIXES = {".mv.db", ".trace.db", ".lock.db"};
+
+    /**
+     * Removes what a failed first run wrote: the database is shut down first (the set-up's URL
+     * keeps it open in this process, and an open file cannot be deleted on Windows), with the
+     * credentials of the vault that run created, then each of {@code created} is deleted.
+     *
+     * @param created the files that did not exist before the run; nothing else is touched
+     * @return the files that could not be deleted, empty when the directory is as it was
+     */
+    static List<File> removeFailedFirstRun(File vault, char[] vaultPassword, List<File> created) {
+        if (vault.isFile()) {
+            try (SecretStore store = SecretStore.open(vault, vaultPassword)) {
+                String url = store.get(SecretStore.StoreParam.DB_URL.getName());
+                String user = store.get(SecretStore.StoreParam.DB_USER.getName());
+                String password = nullToEmpty(store.get(SecretStore.StoreParam.DB_PASSWORD.getName()));
+                String encPassword = store.get(SecretStore.StoreParam.DB_ENC_PASSWORD.getName());
+                if (url != null) {
+                    try (Connection con = DriverManager.getConnection(url, user, encPassword != null ? encPassword + " " + password : password);
+                         Statement st = con.createStatement()) {
+                        st.execute("SHUTDOWN");
+                    }
+                }
+            } catch (Exception e) {
+                // no database was created, or it never opened: there is nothing to shut down
+            }
+        }
+        List<File> left = new ArrayList<>();
+        for (File f : created) {
+            if (f.exists() && !f.delete()) {
+                left.add(f);
+            }
+        }
+        return left;
+    }
+
+    /** The writing half of {@link #create}: the set-up, then the open and the registrar's password. */
+    private static ShiroDSDomainSecurityManager setUp(File dir, File vault, File ini, String location, char[] vaultPassword, FirstRun firstRun)
+            throws IOException, GeneralSecurityException {
         // the set-up prints the registrar keys once; no-sneak does not keep them, so the output is dropped
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
@@ -220,6 +318,7 @@ public final class NoSneakStore {
         }
         return dsm;
     }
+
 
     /**
      * The principal of the no-sneak app's registrar, {@code registrar.xlogistx.com-nosneak}: the
