@@ -155,7 +155,11 @@ public class MailPanel extends JPanel {
         PagePanel page = new PagePanel(NSAppUtil.Screen.EMAIL.getDisplayName(), MailPage.PAGE.getDescription());
         JButton newServer = UITokens.primary(GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/plus.svg", 14, Color.WHITE)), MailPage.NEW));
         newServer.addActionListener(_ -> openEditor(null));
+        // New message (2026-12-28): an email written here, with no chat and no PDF
+        JButton compose = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/mail.svg", 14, UITokens.text())), MailPage.COMPOSE);
+        compose.addActionListener(_ -> compose());
         page.action(newServer);
+        page.action(compose);
 
         JPanel bar = new JPanel(new MigLayout("insets 0, gapx 8", "[260!][]push"));
         bar.setOpaque(false);
@@ -701,6 +705,15 @@ public class MailPanel extends JPanel {
      * form on the PDF {@code pdf} builds. With no server saved it says so and goes to this page,
      * where one is added. Nothing is sent here; the form asks before it sends.
      */
+    /**
+     * New message (2026-12-28; the maintainer: "create an email from the email window … a
+     * standalone email"): the send form with no chat behind it, so no PDF. Files from disk,
+     * scan results and probes can be attached; the form asks once before it sends.
+     */
+    public void compose() {
+        mail(this, "", null);
+    }
+
     public void mail(Component owner, String title, Callable<byte[]> pdf) {
         record Loaded(List<Row> rows, List<String> recipients) {
         }
@@ -713,7 +726,7 @@ public class MailPanel extends JPanel {
                         if (ctx.nav() != null) ctx.nav().show(NSAppUtil.Screen.EMAIL);
                         return;
                     }
-                    MailSendForm form = new MailSendForm(rows, title, pdf, sender, AppPrefs.mailFrom(), AppPrefs::mailFrom);
+                    MailSendForm form = new MailSendForm(rows, title, pdf, sender, AppPrefs.mailFrom(), AppPrefs::mailFrom, ctx.session());
                     // the form closes itself after a send; what was sent stays on this page's status line
                     form.setKnownRecipients(loaded.recipients());
                     form.setOnSent(text -> {

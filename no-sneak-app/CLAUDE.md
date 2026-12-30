@@ -1244,6 +1244,52 @@ queue still paced after a stop, a probe held by a runaway pattern) are fixed in 
 `io-xlogistx/xlogistx-scan/CLAUDE.md` → *Stop ends a scan at once*. Sign out stops a running
 scan the same way. No test of its own in the app; not clicked in the running app.
 
+**Scan results to files and back (2026-12-28;** the maintainer: "can I export probe result
+to the file system and import it as well?"**).** Two buttons on the Scan history bar
+(`ScanHistoryPage.EXPORT` / `IMPORT`). **Export**, enabled with one or more rows selected:
+a folder chooser, then `ScanPanel.exportScans(rows, folder)` reads each report whole off the
+event thread and writes it as `<name>.json`, the JSON exactly as stored; scans of one name are
+told apart with `-2` (`ScanTransfer.fileNames`), files already there are replaced only after
+one question. **Import scans**, always enabled: one or several files;
+`ScanTransfer.importScan(text, fileName)` (pure, `ui.scan`) makes the scan — named after the
+file, cut to 30 characters, its command read from the report, the `hostsUp` / `openPorts`
+counts computed — and `importScans` stores it. Refused with a reason, nothing stored: an empty
+file, one over 20 MB, unreadable, not JSON, or JSON with no `hosts` list (a probe file, for
+one). An imported scan's time is the import's; importing a file twice gives two scans (a
+scan's name is not unique). One dialog says what was imported and what was not.
+`ScanHistoryExportImportTest` (the rules; and on a real store three scans exported, deleted,
+imported back whole, four other files refused). The exported files are outside the encrypted
+store. The choosers and dialogs were not opened in the running app.
+
+**Several scans sent to the chat together (2026-12-28;** the maintainer: "select multiple
+scans and send the result to the AI chat … you put them one after the other"**).** On the
+Scan history bar *Send to assistant* is enabled with one or more rows selected and reads
+*Send to assistant 3* with several (as Delete does); View, Scan again and the two Copy buttons
+still need exactly one. `onSendScanResults` reads each selected report whole off the event
+thread (a row carries no content) and `sendScansToChat` hands them to the chat hand-off one
+after the other, in the table's order: **each scan is its own attachment** under its name,
+nothing is typed into the prompt and nothing is sent to a provider. With no chat open the
+first attach is refused with the assistant's *Open a chat first* and nothing is attached; a
+scan deleted since the list was read is counted in one message (`ScanText.SCANS_NOT_AVAILABLE`).
+`ScanHistorySendSeveralTest` (a real store, a recording hand-off: three of four rows, two
+apart, the same three whole and in order; one row as before). Not clicked in the running app,
+so the attachments were not seen in the real chat's composer.
+
+**Several probes deleted together (2026-12-28;** the maintainer: "In the probe library, I
+would like to be able to select multiple probes and delete them"**).** The library table is
+multi-select (Ctrl-click, Shift-click). With several rows selected the detail pane is a third
+card, `several`: *N probes selected*, a **Delete selected** button and the names, one per
+line (`buildLibrarySeveralCard`, `showLibrarySelection`; `ProbeLibraryPage.SEVERAL_*`,
+`ScanText.PROBES_SELECTED` / `PROBES_DELETE_QUESTION`). The button asks one question that
+names every probe, then `removeProbes` deletes them off the event thread
+(`Session.deleteProbes`) and reloads. `selectedLibraryRow()` is null unless exactly one row is
+selected, so Edit, Export and a double-click stay single-probe actions; where notes here say
+the table is single-select, read this. A deleted probe is reported as missing by a group that
+names it, as before. `ProbeLibraryMultiDeleteTest` (a real store, both themes: three rows
+selected, two of them apart, exactly those deleted; `RENDER_DIR` writes
+`probes-several-<theme>.png`, looked at). The question dialog was not opened and nothing was
+clicked in the running app.
+
 **Import probes (2026-12-24;** the maintainer: "import a probe from the file system … it has
 to be validated. If it's invalid, you do not import it"**).** The first button of the library
 bar (`ProbeLibraryPage.IMPORT`, a multi-select chooser on `AppPrefs.fileDirectory`).
@@ -1675,6 +1721,38 @@ MailSender(ctx.session()))`, and `AppShell` hands `mailPanel::mail` to the assis
   (*Certificate*). **The server is only the server** (the maintainer: "SMTP config
   is just to configure the mail server"): the sender, the recipients and the attachment belong
   to the message.
+- **Extra attachments (2026-12-28;** the maintainer: "add extra files from disk to the email
+  form … attach scan results … attach probes definition"**).** Under the PDF's row the send
+  form has **Also attach**: three links, *Add files* (a multi-select chooser), *Add scan
+  results* and *Add probes* (a list of the subject's history / library to pick several from;
+  shown only when the form was given the `Session`, which `MailPanel.mail` does), a list of
+  what was added (*name (size)*) and *Remove* for the selected ones. A scan is attached as
+  `<scan name>.json` (the report read whole by GUID), a probe as `<name>.json` (its
+  definition). `MailModel.Extra(name, data)`; `extraName` gives each a file name no other
+  attachment of the message has (`notes-2.txt`); a batch that would take the extras past
+  `EXTRAS_MAX_BYTES` (20 MB together) is refused whole; an empty or unreadable file is left
+  out and said. `MailModel.message(…, extras)` adds them after the PDF and
+  `confirmText(…, extras)` lists each under *Also attached:*, the last line then reading *The
+  PDF and these files leave this computer and your encrypted store*. The Sent list already
+  kept every attachment's name and size and no bytes. The PDF stays mandatory: the form is
+  still opened from a chat. `MailExtraAttachmentsTest` (a real store, a recording transport;
+  `RENDER_DIR` writes `mail-send-extras-<theme>.png`, looked at). Not done: the choosers and
+  the pick list opened in the running app; a message sent to a real mail server.
+- **The PDF is optional, and New message (2026-12-28;** the maintainer: "make the PDF optional
+  in the email form also allow to create an email from the email window … a standalone
+  email"**).** Where the notes here say the PDF is mandatory or the form is only opened from
+  a chat, read this. On the chat's form the Attachment row starts with an **Attach the PDF**
+  box (`MailSendForm.PDF_INCLUDE`, selected); unselected, the file name field and Preview are
+  greyed, no file name is asked for and the PDF is never built. The Email page's head has
+  **New message** (`MailPage.COMPOSE`, `MailPanel.compose()` = `mail(this, "", null)`): the
+  form with a null PDF source, so the Attachment row is not shown and the text starts empty;
+  a subject is still required. `MailSendForm.withPdf()` decides;
+  `MailModel.validateSend(…, withPdf)` and `confirmText(…, extras, withPdf)` follow it: with
+  no PDF the question starts *Send this message by email?* and ends *These files leave this
+  computer and your encrypted store* or, with nothing attached, *The message leaves this
+  computer*. `MailExtraAttachmentsTest.aMessageGoesWithoutThePdfAndAStandaloneOneHasNone`,
+  a step of `MailPanelTest`; renders `mail-send-standalone.png`, `mail-send-empty-*.png`,
+  `mail-empty-*.png` looked at. Not clicked in the running app.
 - **`Session`**: `saveMailServer` / `deleteMailServer` / `getMailServer(guid)` /
   `getAllMailServers()`, through the subject view of the store. **The list is a projected read
   without `password`**, so nothing on screen holds one; `saveMailServer` refuses a row with no

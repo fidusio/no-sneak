@@ -222,6 +222,11 @@ public final class MailModel extends AbstractTableModel {
      * is typed, at least one recipient, every address valid, a subject and a file name.
      */
     public static String validateSend(Row server, String from, String to, String cc, String subject, String attachment) {
+        return validateSend(server, from, to, cc, subject, attachment, true);
+    }
+
+    /** @param withPdf false when no PDF goes with the message: its file name is then not asked for */
+    public static String validateSend(Row server, String from, String to, String cc, String subject, String attachment, boolean withPdf) {
         if (server == null) return MailText.PICK_SERVER.getDisplayName();
         try {
             if (!str(from).isEmpty()) address(from);
@@ -231,7 +236,7 @@ public final class MailModel extends AbstractTableModel {
             return e.getMessage();
         }
         if (str(subject).isEmpty()) return MailText.NO_SUBJECT.getDisplayName();
-        if (str(attachment).isEmpty()) return MailText.NO_ATTACHMENT_NAME.getDisplayName();
+        if (withPdf && str(attachment).isEmpty()) return MailText.NO_ATTACHMENT_NAME.getDisplayName();
         return null;
     }
 
@@ -274,6 +279,85 @@ public final class MailModel extends AbstractTableModel {
         for (String a : addresses(cc)) message.addRecipient(EmailRecipient.Type.CC, a);
         if (pdf != null) message.addAttachment(attachmentName(attachment), pdf);
         return message;
+    }
+
+    /** An extra attachment of a send (2026-12-28): the file name the recipient sees and its bytes. */
+    public record Extra(String name, byte[] data) {
+        public long size() {
+            return data == null ? 0 : data.length;
+        }
+
+        /** {@code report.json (34 KB)}. */
+        @Override
+        public String toString() {
+            return NSAppUtil.text(MailText.EXTRA_LINE, name, sizeText(size()));
+        }
+    }
+
+    /** The extra attachments of one message may not be larger than this together. */
+    public static final long EXTRAS_MAX_BYTES = 20L * 1024 * 1024;
+
+    /**
+     * A file name no attachment of the message has yet: {@code wanted}, else {@code name-2.ext},
+     * {@code name-3.ext}. Characters a mail client may refuse become {@code _}.
+     */
+    public static String extraName(java.util.Collection<String> taken, String wanted) {
+        String clean = str(wanted).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        if (clean.isEmpty()) clean = "attachment";
+        int dot = clean.lastIndexOf('.');
+        String base = dot > 0 ? clean.substring(0, dot) : clean, ext = dot > 0 ? clean.substring(dot) : "";
+        String name = clean;
+        for (int n = 2; containsIgnoreCase(taken, name); n++) name = base + "-" + n + ext;
+        return name;
+    }
+
+    private static boolean containsIgnoreCase(java.util.Collection<String> names, String name) {
+        for (String n : names) if (n.equalsIgnoreCase(name)) return true;
+        return false;
+    }
+
+    public static long totalSize(List<Extra> extras) {
+        long total = 0;
+        for (Extra e : extras) total += e.size();
+        return total;
+    }
+
+    /** {@link #message(String, String, String, String, String, String, byte[])} with the extra attachments after the PDF. */
+    public static SMTPMessage message(String from, String to, String cc, String subject, String text,
+                                      String attachment, byte[] pdf, List<Extra> extras) {
+        SMTPMessage message = message(from, to, cc, subject, text, attachment, pdf);
+        if (extras != null) for (Extra e : extras) message.addAttachment(e.name(), e.data());
+        return message;
+    }
+
+    /** The send question with the extra attachments listed, each by name and size. */
+    public static String confirmText(Row server, String from, String to, String cc, String attachment, long bytes, List<Extra> extras) {
+        return confirmText(server, from, to, cc, attachment, bytes, extras, true);
+    }
+
+    /**
+     * The send question for any message (2026-12-28): with or without the PDF, with or without
+     * extra files. What leaves is always named: the PDF and its size, each extra file and its
+     * size, the server, the sender, every recipient.
+     */
+    public static String confirmText(Row server, String from, String to, String cc, String attachment, long bytes,
+                                     List<Extra> extras, boolean withPdf) {
+        boolean files = extras != null && !extras.isEmpty();
+        String sender = str(from).isEmpty() ? server.user() : address(from);
+        String recipients = String.join(", ", addresses(to));
+        StringBuilder sb = new StringBuilder(withPdf
+                ? NSAppUtil.text(MailText.CONFIRM, attachmentName(attachment), sizeText(bytes), server.summary(), sender, recipients)
+                : NSAppUtil.text(MailText.CONFIRM_NO_PDF, server.summary(), sender, recipients));
+        List<String> copies = addresses(cc);
+        if (!copies.isEmpty()) sb.append(NSAppUtil.text(MailText.CONFIRM_CC, String.join(", ", copies)));
+        if (files) {
+            StringBuilder lines = new StringBuilder();
+            for (Extra e : extras) lines.append(lines.length() == 0 ? "" : "\n").append("  ").append(e);
+            sb.append(NSAppUtil.text(MailText.CONFIRM_EXTRAS, lines));
+        }
+        MailText note = withPdf ? (files ? MailText.CONFIRM_NOTE_EXTRAS : MailText.CONFIRM_NOTE)
+                : (files ? MailText.CONFIRM_NOTE_FILES : MailText.CONFIRM_NOTE_MESSAGE);
+        return sb.append(note.getDisplayName()).toString();
     }
 
     /** The short message Send test message sends: no attachment, to the one address given. */

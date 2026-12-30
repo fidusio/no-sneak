@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ScanResultHeadTest {
 
-    private static final String LONG_COMMAND = "-sV --probe ssh,https-scan,https-pqc,http,smtp,imap,pop3,ftp,mysql,postgres-tls,redis,mongodb,rdp,dns,ntp,snmp,openvpn,telnet 192.168.1.0/24";
+    private static final String LONG_COMMAND = "-sV --probe ssh,https-scan,tls-quick,http,smtp,imap,pop3,ftp,mysql,postgres-tls,redis,mongodb,rdp,dns,ntp,snmp,openvpn,telnet 192.168.1.0/24";
 
     private static String report(String command) {
         return "{\"command\": \"" + command + "\", \"durationMs\": 1000, \"targets\": 1, \"up\": 1, \"hosts\": ["

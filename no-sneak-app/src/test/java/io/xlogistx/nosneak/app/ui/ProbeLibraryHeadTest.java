@@ -42,7 +42,7 @@ class ProbeLibraryHeadTest {
             hosts.append("{\"host\": \"192.168.1.").append(i).append("\", \"ip\": \"192.168.1.").append(i)
                     .append("\", \"up\": true, \"ports\": [{\"port\": 22, \"protocol\": \"tcp\", \"state\": \"open\", \"service\": \"ssh\"}]}");
         }
-        SAMPLE_REPORT = "{\"command\": \"-sV --probe ssh,https-scan,https-pqc,http,smtp,imap,pop3,ftp 192.168.1.0/24\", \"durationMs\": 6000, \"targets\": 256, \"up\": 30, \"hosts\": [" + hosts + "]}";
+        SAMPLE_REPORT = "{\"command\": \"-sV --probe ssh,https-scan,tls-quick,http,smtp,imap,pop3,ftp 192.168.1.0/24\", \"durationMs\": 6000, \"targets\": 256, \"up\": 30, \"hosts\": [" + hosts + "]}";
     }
 
     private static final String OPERATOR = "operator.local", OPERATOR_PWD = "Operat0r-pass!";

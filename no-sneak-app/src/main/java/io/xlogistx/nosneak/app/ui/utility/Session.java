@@ -1080,6 +1080,11 @@ public class Session {
         ds.delete(probeType, true);
     }
 
+    /** Deletes each of the given probes (the library's multi-select Delete), through the subject view. */
+    public void deleteProbes(Collection<ProbeType> probeTypes) {
+        for (ProbeType p : probeTypes) deleteProbe(p);
+    }
+
     public ProbeType getProbe(String guid) {
         List<ProbeType> found = ds.userSearchByID(getSubjectGUID(), ProbeType.NVC_PROBE_TYPE, guid);
         return found.isEmpty() ? null : found.getFirst();

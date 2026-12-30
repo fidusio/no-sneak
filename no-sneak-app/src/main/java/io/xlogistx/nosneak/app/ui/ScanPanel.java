@@ -99,6 +99,9 @@ public class ScanPanel extends JPanel {
     private final InlineMessage probeProblem = new InlineMessage();
     private final JButton editProbe = GUIUtil.applyProp(new JButton(new IconUtil.EditIcon(16)), NSAppUtil.ProbeLibraryPage.EDIT);
     private final JButton deleteProbe = GUIUtil.applyProp(new JButton(new IconUtil.DeleteIcon(16)), NSAppUtil.ProbeLibraryPage.DELETE);
+    private final JButton deleteProbes = GUIUtil.applyProp(new JButton(new IconUtil.DeleteIcon(16)), NSAppUtil.ProbeLibraryPage.SEVERAL_DELETE);
+    private final JLabel severalTitle = new JLabel();
+    private final JTextArea severalNames = new JTextArea();
     /** The library's rows: every stored probe parsed once per reload (off the EDT); the popup, the chips and the placeholder read them. */
     private List<ProbeLibraryModel.Row> libraryRows = List.of();
     private MDViewerPanel definitionView;
@@ -876,9 +879,14 @@ public class ScanPanel extends JPanel {
         libraryTable.getColumnModel().getColumn(ProbeLibraryModel.COL_NAME).setCellRenderer(new MonoRenderer());
         libraryTable.getColumnModel().getColumn(ProbeLibraryModel.COL_SOURCE).setCellRenderer(new SourceRenderer());
         libraryTable.setRowSorter(librarySorter);
-        libraryTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        // several rows can be selected (Ctrl-click, Shift-click) to delete them together; every
+        // single-probe action (Edit, Export, a double-click) needs exactly one
+        libraryTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         libraryTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) showLibraryDetail(selectedLibraryRow());
+            if (e.getValueIsAdjusting()) return;
+            List<ProbeLibraryModel.Row> picked = selectedLibraryRows();
+            if (picked.size() > 1) showLibrarySelection(picked);
+            else showLibraryDetail(selectedLibraryRow());
         });
         libraryTable.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
@@ -909,6 +917,7 @@ public class ScanPanel extends JPanel {
 
         libraryDetail.add(buildLibraryHowTo(), "howto");
         libraryDetail.add(buildLibraryProbeCard(), "probe");
+        libraryDetail.add(buildLibrarySeveralCard(), "several");
         JComponent detail = libraryDetail.view();
         detail.setBackground(UITokens.surfaceAlt());
         detail.setOpaque(true);
@@ -1037,6 +1046,66 @@ public class ScanPanel extends JPanel {
         return p;
     }
 
+    /** The detail pane for several selected probes: how many, Delete selected, their names. */
+    private JPanel buildLibrarySeveralCard() {
+        JPanel p = new JPanel(new MigLayout("insets 16, wrap 1, gapy 8, fill", "[grow,fill]", "[][grow,fill]"));
+        p.setOpaque(false);
+        GUIUtil.applyProp(severalTitle, NSAppUtil.ProbeLibraryPage.SEVERAL_TITLE);
+        severalTitle.setFont(UITokens.font(Font.BOLD, 2f));
+        JPanel header = new JPanel(new MigLayout("insets 0, gapx 8", "[][]push"));
+        header.setOpaque(false);
+        header.add(severalTitle, "wmin 0");
+        deleteProbes.setForeground(UITokens.danger());
+        deleteProbes.putClientProperty("JButton.buttonType", "toolBarButton");
+        deleteProbes.addActionListener(_ -> onRemoveSelectedProbes());
+        header.add(deleteProbes, "wmin pref");
+        p.add(header);
+        GUIUtil.applyProp(severalNames, NSAppUtil.ProbeLibraryPage.SEVERAL_NAMES);
+        severalNames.setEditable(false);
+        severalNames.setFont(UITokens.mono(-1f));
+        severalNames.setMargin(new Insets(10, 12, 10, 12));
+        JScrollPane scroll = new JScrollPane(severalNames);
+        scroll.setBorder(BorderFactory.createLineBorder(UITokens.border()));
+        scroll.setMinimumSize(new Dimension(0, 0));
+        p.add(scroll, "grow, push");
+        return p;
+    }
+
+    /** Fills the detail pane for several selected rows. */
+    private void showLibrarySelection(List<ProbeLibraryModel.Row> rows) {
+        severalTitle.setText(NSAppUtil.text(NSAppUtil.ScanText.PROBES_SELECTED, rows.size()));
+        severalNames.setText(probeNames(rows));
+        severalNames.setCaretPosition(0);
+        libraryDetail.show("several");
+    }
+
+    /** The rows' names, one per line, in the table's order. */
+    static String probeNames(List<ProbeLibraryModel.Row> rows) {
+        StringBuilder sb = new StringBuilder();
+        for (ProbeLibraryModel.Row r : rows) sb.append(sb.length() == 0 ? "" : "\n").append(r.name());
+        return sb.toString();
+    }
+
+    /** Delete selected: one question that names every probe, then all of them, then a reload. */
+    private void onRemoveSelectedProbes() {
+        List<ProbeLibraryModel.Row> rows = selectedLibraryRows();
+        if (rows.size() < 2) return;
+        int ok = JOptionPane.showConfirmDialog(this, deleteQuestion(rows), NSAppUtil.ProbeLibraryPage.SEVERAL_DELETE_DIALOG.getDisplayName(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (ok == JOptionPane.OK_OPTION) removeProbes(rows);
+    }
+
+    static String deleteQuestion(List<ProbeLibraryModel.Row> rows) {
+        return NSAppUtil.text(NSAppUtil.ScanText.PROBES_DELETE_QUESTION, rows.size(), probeNames(rows));
+    }
+
+    /** Deletes the rows' probes off the event thread and reloads the library (no question asked here). */
+    void removeProbes(List<ProbeLibraryModel.Row> rows) {
+        List<ProbeType> probes = new ArrayList<>();
+        for (ProbeLibraryModel.Row r : rows) probes.add(r.content());
+        BackgroundTask.runCatching(this, deleteProbes, () -> ctx.session().deleteProbes(probes), this::reloadProbes);
+    }
+
     /** Fills the detail pane for {@code row}; null shows the how-to card. */
     private void showLibraryDetail(ProbeLibraryModel.Row row) {
         if (row == null) {
@@ -1069,9 +1138,17 @@ public class ScanPanel extends JPanel {
         libraryDetail.show("probe");
     }
 
+    /** The selected probe, or null unless exactly one row is selected. */
     private ProbeLibraryModel.Row selectedLibraryRow() {
-        int row = libraryTable.getSelectedRow();
-        return row < 0 ? null : libraryModel.at(libraryTable.convertRowIndexToModel(row));
+        if (libraryTable.getSelectedRowCount() != 1) return null;
+        return libraryModel.at(libraryTable.convertRowIndexToModel(libraryTable.getSelectedRow()));
+    }
+
+    /** Every selected row, in the table's order. */
+    List<ProbeLibraryModel.Row> selectedLibraryRows() {
+        List<ProbeLibraryModel.Row> out = new ArrayList<>();
+        for (int row : libraryTable.getSelectedRows()) out.add(libraryModel.at(libraryTable.convertRowIndexToModel(row)));
+        return out;
     }
 
     private void selectFirstLibraryRow() {
@@ -1210,6 +1287,13 @@ public class ScanPanel extends JPanel {
 
     /** What an import did: the names stored, and one line per file that was refused. */
     record ImportOutcome(List<String> imported, List<String> refused) {
+        /** The sentence the dialog shows after an import of scans. */
+        String scanText() {
+            String done = imported.isEmpty() ? NSAppUtil.ScanText.SCAN_IMPORT_NONE.getDisplayName()
+                    : NSAppUtil.text(NSAppUtil.ScanText.SCAN_IMPORT_DONE, imported.size(), String.join(", ", imported));
+            return refused.isEmpty() ? done : NSAppUtil.text(NSAppUtil.ScanText.IMPORT_NOT, done, String.join("\n", refused));
+        }
+
         /** The sentence the dialog shows. */
         String text() {
             String done = imported.isEmpty() ? NSAppUtil.ScanText.IMPORT_DONE_NONE.getDisplayName()
@@ -1815,7 +1899,12 @@ public class ScanPanel extends JPanel {
         JButton send = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/chat.svg", 16, UITokens.text())), NSAppUtil.ScanHistoryPage.SEND);
         JButton delete = GUIUtil.applyProp(new JButton(new IconUtil.DeleteIcon(16)), NSAppUtil.ScanHistoryPage.DELETE);
         delete.setForeground(UITokens.danger());
-        for (JButton b : new JButton[]{view, again, copyCommand, copyResult, send, delete}) {
+        // Export / Import scans (2026-12-28): the selected reports as JSON files, and files back into the history
+        JButton exportScans = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/save.svg", 16, UITokens.text())), NSAppUtil.ScanHistoryPage.EXPORT);
+        JButton importScans = GUIUtil.applyProp(new JButton(IconUtil.svgIcon("io/xlogistx/gui/icons/folder.svg", 16, UITokens.text())), NSAppUtil.ScanHistoryPage.IMPORT);
+        exportScans.addActionListener(_ -> onExportScans(exportScans));
+        importScans.addActionListener(_ -> onImportScans(importScans));
+        for (JButton b : new JButton[]{view, again, copyCommand, copyResult, send, exportScans, delete}) {
             b.putClientProperty("JButton.buttonType", "toolBarButton");
             b.setEnabled(false);
             actions.add(b);
@@ -1831,6 +1920,8 @@ public class ScanPanel extends JPanel {
         historyDeleteAll.putClientProperty("JButton.buttonType", "toolBarButton");
         historyDeleteAll.setEnabled(false);
         actions.add(historyDeleteAll);
+        importScans.putClientProperty("JButton.buttonType", "toolBarButton");
+        actions.add(importScans); // not by the selection: files come from outside
         followOrWrap(bar, barLayout, historyCount, actions);
         out.add(bar, "growx, wmin 0");
 
@@ -1848,7 +1939,11 @@ public class ScanPanel extends JPanel {
         historyTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         historyTable.getSelectionModel().addListSelectionListener(e -> {
             int selected = historyTable.getSelectedRowCount();
-            for (JButton b : new JButton[]{view, again, copyCommand, copyResult, send}) b.setEnabled(selected == 1);
+            for (JButton b : new JButton[]{view, again, copyCommand, copyResult}) b.setEnabled(selected == 1);
+            // Send to assistant takes every selected scan (2026-12-28): one attachment each, in the table's order
+            send.setEnabled(selected >= 1);
+            exportScans.setEnabled(selected >= 1);
+            send.setText(selected > 1 ? NSAppUtil.ScanHistoryPage.SEND.getDisplayName() + " " + selected : NSAppUtil.ScanHistoryPage.SEND.getDisplayName());
             historyDiscoveredOnly.setEnabled(selected == 1);
             delete.setEnabled(selected >= 1);
             delete.setText(selected > 1 ? NSAppUtil.ScanHistoryPage.DELETE.getDisplayName() + " " + selected : NSAppUtil.ScanHistoryPage.DELETE.getDisplayName());
@@ -1882,7 +1977,7 @@ public class ScanPanel extends JPanel {
         again.addActionListener(_ -> rerunScan(selectedHistoryRow(), historyDiscoveredOnly.isSelected()));
         copyCommand.addActionListener(_ -> onCopyScanCommand(selectedHistoryRow()));
         copyResult.addActionListener(_ -> onCopyScanResult(selectedHistoryRow()));
-        send.addActionListener(_ -> onSendScanResult(selectedHistoryRow()));
+        send.addActionListener(_ -> onSendScanResults(selectedHistoryRows()));
         delete.addActionListener(_ -> {
             List<ReportContent> rows = selectedHistoryRows();
             if (rows.isEmpty()) return;
@@ -1907,6 +2002,103 @@ public class ScanPanel extends JPanel {
         scroll.getViewport().setBackground(UITokens.surface());
         out.add(scroll, "grow, push");
         return out;
+    }
+
+    /**
+     * Export (2026-12-28; the maintainer: "can I export probe result to the file system and
+     * import it as well?"): every selected scan as {@code <name>.json} in a folder the subject
+     * picks, the report exactly as it is stored. Files of those names already there are
+     * replaced only after one question; one dialog says how many were written and where.
+     */
+    private void onExportScans(JButton button) {
+        List<ReportContent> rows = selectedHistoryRows();
+        if (rows.isEmpty()) return;
+        JFileChooser chooser = new JFileChooser(AppPrefs.fileDirectory());
+        chooser.setDialogTitle(NSAppUtil.ScanHistoryPage.EXPORT_DIALOG.getDisplayName());
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File folder = chooser.getSelectedFile();
+        List<String> names = new ArrayList<>();
+        for (ReportContent r : rows) names.add(r.getName());
+        long existing = io.xlogistx.nosneak.app.ui.scan.ScanTransfer.fileNames(names).stream().filter(n -> new File(folder, n).exists()).count();
+        if (existing > 0 && JOptionPane.showConfirmDialog(this, NSAppUtil.text(NSAppUtil.ScanText.SCAN_EXPORT_OVERWRITE, existing, folder.getPath()),
+                NSAppUtil.ScanHistoryPage.EXPORT_DIALOG.getDisplayName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        AppPrefs.fileDirectory(folder);
+        BackgroundTask.run(this, button, () -> {
+            try {
+                return NSAppUtil.text(NSAppUtil.ScanText.SCAN_EXPORT_DONE, folder.getPath(), exportScans(rows, folder).size());
+            } catch (java.io.IOException e) {
+                return NSAppUtil.text(NSAppUtil.ScanText.SCAN_EXPORT_FAILED, folder.getPath(), e.getMessage());
+            }
+        }, said -> JOptionPane.showMessageDialog(this, said, NSAppUtil.ScanHistoryPage.EXPORT_DIALOG.getDisplayName(), JOptionPane.INFORMATION_MESSAGE));
+    }
+
+    /**
+     * Writes each scan's report into {@code folder} (created when missing), read whole from the
+     * store first since a history row carries no content. Blocking: never on the event thread.
+     * A scan deleted since the list was read is skipped.
+     *
+     * @return the files written, in the rows' order
+     */
+    List<File> exportScans(List<ReportContent> rows, File folder) throws java.io.IOException {
+        List<String> names = new ArrayList<>();
+        for (ReportContent r : rows) names.add(r.getName());
+        List<String> files = io.xlogistx.nosneak.app.ui.scan.ScanTransfer.fileNames(names);
+        Files.createDirectories(folder.toPath());
+        List<File> written = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            ReportContent whole = ctx.session().getScanResult(rows.get(i).getGUID());
+            if (whole == null || SUS.isEmpty(whole.getContent())) continue;
+            File target = new File(folder, files.get(i));
+            Files.writeString(target.toPath(), whole.getContent(), StandardCharsets.UTF_8);
+            written.add(target);
+        }
+        return written;
+    }
+
+    /** Import scans (2026-12-28): one or several report files become scans of the subject's history. */
+    private void onImportScans(JButton button) {
+        JFileChooser chooser = new JFileChooser(AppPrefs.fileDirectory());
+        chooser.setDialogTitle(NSAppUtil.ScanHistoryPage.IMPORT_DIALOG.getDisplayName());
+        chooser.setMultiSelectionEnabled(true);
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File[] picked = chooser.getSelectedFiles();
+        if (picked.length == 0) return;
+        AppPrefs.fileDirectory(picked[0].getParentFile());
+        BackgroundTask.run(this, button, () -> importScans(List.of(picked)), outcome -> {
+            reloadScanResults();
+            JOptionPane.showMessageDialog(this, outcome.scanText(), NSAppUtil.ScanHistoryPage.IMPORT_DIALOG.getDisplayName(),
+                    outcome.refused().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+        });
+    }
+
+    /**
+     * Reads each file as a scan report and stores the valid ones as scans of the signed-in
+     * subject, named after their files. A file that is empty, over 20 MB, unreadable, not JSON
+     * or without a hosts list is refused with its reason and stores nothing. Blocking.
+     */
+    ImportOutcome importScans(List<File> files) {
+        List<String> imported = new ArrayList<>(), refused = new ArrayList<>();
+        for (File f : files) {
+            String why = null;
+            try {
+                if (f.length() > io.xlogistx.nosneak.app.ui.scan.ScanTransfer.MAX_BYTES) {
+                    why = NSAppUtil.ScanText.SCAN_IMPORT_TOO_BIG.getDisplayName();
+                } else {
+                    ReportContent saved = ctx.session().saveScanResult(io.xlogistx.nosneak.app.ui.scan.ScanTransfer.importScan(
+                            Files.readString(f.toPath(), StandardCharsets.UTF_8), f.getName()));
+                    imported.add(saved.getName());
+                }
+            } catch (IllegalArgumentException e) {
+                why = e.getMessage();
+            } catch (java.io.IOException | RuntimeException e) {
+                why = NSAppUtil.text(NSAppUtil.ScanText.IMPORT_UNREADABLE, e.getMessage());
+            }
+            if (why != null) refused.add(NSAppUtil.text(NSAppUtil.ScanText.IMPORT_REFUSED, f.getName(), why));
+        }
+        return new ImportOutcome(imported, refused);
     }
 
     /** The lead selected row, for the single-row actions; null when none or several are selected. */
@@ -2101,6 +2293,55 @@ public class ScanPanel extends JPanel {
             }
             setSendToChat(full.getContent(), full.getName());
         });
+    }
+
+    /**
+     * Sends every given scan to the open chat (2026-12-28): each report is read whole off the
+     * event thread (a history row carries no content), then attached as its own attachment, in
+     * the order given. Nothing is sent to a provider: the subject writes the prompt and sends.
+     */
+    private void onSendScanResults(List<ReportContent> rows) {
+        if (rows.isEmpty()) return;
+        if (rows.size() == 1) {
+            onSendScanResult(rows.get(0));
+            return;
+        }
+        BackgroundTask.run(this, null, () -> {
+            List<ReportContent> full = new ArrayList<>();
+            for (ReportContent row : rows) full.add(ctx.session().getScanResult(row.getGUID()));
+            return full;
+        }, this::sendScansToChat);
+    }
+
+    /**
+     * Attaches each report to the open chat, one after the other, and shows the Chat page. A
+     * null entry is a scan deleted since the list was read: it is counted and said. With no
+     * chat open the first attach is refused, nothing is attached and the reason is shown.
+     *
+     * @return how many were attached
+     */
+    int sendScansToChat(List<ReportContent> scans) {
+        int attached = 0, gone = 0;
+        for (ReportContent scan : scans) {
+            if (scan == null || SUS.isEmpty(scan.getContent())) {
+                gone++;
+                continue;
+            }
+            try {
+                sendToChat.send(scan.getContent(), SUS.isEmpty(scan.getName()) ? NSAppUtil.ScanText.ATTACH_RESULT.getDisplayName() : scan.getName(), null);
+                attached++;
+            } catch (AccessSecurityException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), NSAppUtil.ScanPage.SEND_TO_CHAT_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
+                return attached;
+            }
+        }
+        if (gone > 0) {
+            JOptionPane.showMessageDialog(this, NSAppUtil.text(NSAppUtil.ScanText.SCANS_NOT_AVAILABLE, gone, scans.size()),
+                    NSAppUtil.ScanHistoryPage.NOT_FOUND_DIALOG.getDisplayName(), JOptionPane.WARNING_MESSAGE);
+            reloadScanResults();
+        }
+        if (attached > 0) ctx.nav().show(NSAppUtil.Screen.CHAT);
+        return attached;
     }
 
     private static String stampOf(ReportContent scan) {

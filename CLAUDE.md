@@ -677,6 +677,48 @@
 > kept and the reason under the form (the API key, then the label, then the scope pair) until
 > they are complete or the subject cancels (`no-sneak-app/CLAUDE.md` → *SubjectPanel* →
 > *Credentials*). Not opened in the running app.
+> **2026-12-28, uncommitted, in io-xlogistx — three TLS probes where there were five** (the
+> maintainer: "we have too many. We need to consolidate them", "rename TLS quick instead of
+> HTTPS PQC because it's confusing"): `https-scan` and `tls-scan` now also report the NSA
+> advisory findings; `nsa-advisory-scan` and `https-version` are removed; `https-pqc` is
+> **`tls-quick`** (one handshake, service label `tls`). 26 bundled probes. A subject who signed
+> in before keeps their old copies: delete `https-pqc`, `https-version`, `nsa-advisory-scan`,
+> `https-scan` and `tls-scan` in the Probe library, then *Restore bundled probes*. Groups that
+> name a removed probe show it as missing. Install `xlogistx-scan` from io-xlogistx first
+> (`io-xlogistx/xlogistx-scan/CLAUDE.md` → *Three TLS probes where there were five*).
+> **Same day, uncommitted — several probes deleted together** (the maintainer: "select
+> multiple probes and delete them"): the Probe library table takes several rows (Ctrl-click,
+> Shift-click); the pane on the right then lists them with one **Delete selected** button,
+> which asks once, naming every probe. Edit and Export still need exactly one probe selected
+> (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *Several probes deleted together*). Not clicked
+> in the running app.
+> **Same day, uncommitted — several scans sent to the chat together** (the maintainer: "select
+> multiple scans and send the result to the AI chat … one after the other"): with several rows
+> selected on the Scan history page, *Send to assistant* attaches each selected report to the
+> open chat as its own attachment, in the table's order; the subject then writes the prompt
+> and sends. Reports leave the machine only on that send, as before
+> (`no-sneak-app/CLAUDE.md` → *ScanPanel* → *Several scans sent to the chat together*). Not
+> clicked in the running app.
+> **Same day, uncommitted — extra attachments in Send by email, and scan results to and from
+> files** (the maintainer: "add extra files from disk to the email form … attach scan results
+> … attach probes definition … can I export probe result to the file system and import it as
+> well?"). The send form has an **Also attach** row: *Add files* (from disk), *Add scan
+> results* (picked from the history) and *Add probes* (picked from the library), each added as
+> a file of its own after the chat's PDF, 20 MB together at most, listed in the confirmation.
+> The Scan history bar has **Export** (the selected scans, one JSON file each, in a folder) and
+> **Import scans** (JSON files back into the history; a file that is not a scan result is
+> refused with its reason). Probes already had Import / Export / Export all (2026-12-24). The
+> *Data handling* paragraph above was reworded for it (`no-sneak-app/CLAUDE.md` → *MailPanel*
+> → *Extra attachments*, and *ScanPanel* → *Scan results to files and back*). Not clicked in
+> the running app, and no message was sent to a real mail server.
+> **Same day, uncommitted — the PDF is optional and an email can be written on the Email page**
+> (the maintainer: "make the PDF optional in the email form also allow to create an email from
+> the email window … a standalone email"): the chat's send form has an **Attach the PDF** box,
+> selected to start with; unselected, the message goes without it and the PDF is not built.
+> **New message** on the Email page opens the same form with no chat behind it: no PDF row,
+> an empty text, the *Also attach* row as usual. The one confirmation still names the server,
+> the sender, every recipient and every attached file (`no-sneak-app/CLAUDE.md` → *MailPanel*
+> → *The PDF is optional*). Not clicked in the running app.
 
 Assessment tooling for what a network endpoint exposes — TLS posture, **post-quantum
 readiness**, and running services — plus a Swing front-end and an AI-assistant layer.
@@ -711,9 +753,15 @@ discovery on a segment the operator controls, grading, and reporting.
 **Data handling.** Everything a subject produces is scoped to that subject in the encrypted H2
 store. Scan reports carry network topology and are sensitive: they cross a trust boundary only when
 the subject attaches one to a chat, under the subject's own provider credentials, or (since
-2026-12-14) sends a PDF made from a chat by email: through a mail server the subject saved, to
+2026-12-14) sends an email (a PDF made from a chat, or since 2026-12-28 a message written on
+the Email page): through a mail server the subject saved, to
 recipients the subject typed, after one confirmation that names them; nothing is mailed by
-itself and no scan result is mailed directly. Any path that
+itself. Since 2026-12-28 (the maintainer: "I want to be able to attach scan results … and
+probes definition") that message may also carry files the subject adds by hand on the send
+form: files from disk, scan results of their history, probes of their library; the
+confirmation lists every one by name and size. A scan result is still never mailed by itself
+or from a scan. The same day scan results can be exported to JSON files in a folder the
+subject picks: those files are outside the encrypted store, and the subject's to guard. Any path that
 shows one subject's data to another is a defect, not a feature — see `PENDING-ISSUES.md` finding 1.
 
 **SSH delivery (maintainer's decision, 2026-12-02).** One thing the app does is not

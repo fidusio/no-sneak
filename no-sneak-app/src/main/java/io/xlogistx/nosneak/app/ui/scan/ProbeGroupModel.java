@@ -132,7 +132,7 @@ public final class ProbeGroupModel extends AbstractTableModel {
         return out;
     }
 
-    /** The members as the dialogs show them: {@code ssh, https-pqc}. */
+    /** The members as the dialogs show them: {@code ssh, tls-quick}. */
     public static String describe(Set<String> names) {
         return names == null ? "" : String.join(", ", names);
     }

@@ -64,7 +64,7 @@ class ProbeGroupModelTest {
 
     @Test
     void theEntityKeepsAnOrderedSetOfNames() {
-        assertEquals(List.of("ssh", "https-pqc"), List.copyOf(group(null, "g", " ssh ,https-pqc,, ssh ").getProbes()),
+        assertEquals(List.of("ssh", "tls-quick"), List.copyOf(group(null, "g", " ssh ,tls-quick,, ssh ").getProbes()),
                 "trimmed, blanks dropped, a repeat kept once, stored order");
         assertTrue(group(null, "g", null).getProbes().isEmpty());
         assertTrue(ProbeGroup.parseNames("  ").isEmpty());
@@ -184,13 +184,13 @@ class ProbeGroupModelTest {
 
     @Test
     void theSearchMatchesNameDescriptionOrAnyMember() {
-        ProbeGroup g = group("g1", "Web tier", "ssh, https-pqc");
+        ProbeGroup g = group("g1", "Web tier", "ssh, tls-quick");
         g.setDescription("Front doors");
         assertTrue(ProbeGroupModel.matches(g, ""));
         assertTrue(ProbeGroupModel.matches(g, null));
         assertTrue(ProbeGroupModel.matches(g, "web"));
         assertTrue(ProbeGroupModel.matches(g, "DOORS"));
-        assertTrue(ProbeGroupModel.matches(g, "pqc"));
+        assertTrue(ProbeGroupModel.matches(g, "quick"));
         assertFalse(ProbeGroupModel.matches(g, "smtp"));
     }
 

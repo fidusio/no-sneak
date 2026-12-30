@@ -269,6 +269,14 @@ class MailPanelTest {
                 assertEquals(1, said.size());
                 assertEquals(1, wire.size(), "opening the form sends nothing");
 
+                // New message (2026-12-28): the same form with no chat behind it; nothing sent by opening it
+                onEDT(() -> {
+                    panel.compose();
+                    return null;
+                });
+                await(() -> forms.size() == 2, "the standalone form is shown");
+                assertEquals(1, wire.size(), "opening the form sends nothing");
+
                 // delete, after the question
                 onEDT(() -> {
                     panel.deleteSelected();

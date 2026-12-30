@@ -63,7 +63,7 @@ class ScanPanelTest {
     @Test
     void thePortsPlaceholderNamesTheTickedProbesPorts() {
         assertEquals("22,443,2222,8443 (selected probes)",
-                ProbeSelection.portsPlaceholder(bundledNamed("ssh", "https-pqc")));
+                ProbeSelection.portsPlaceholder(bundledNamed("ssh", "tls-quick")));
         assertEquals("U:53 (selected probes)",
                 ProbeSelection.portsPlaceholder(bundledNamed("dns")), "a UDP probe's ports in the U: half");
         assertEquals("22,2222,U:53 (selected probes)",

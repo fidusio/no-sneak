@@ -58,7 +58,7 @@ public class SessionProbeGroupTest {
 
         s.loginUsernamePassword(OPERATOR, OPERATOR_PWD.toCharArray());
         try {
-            ProbeGroup web = s.saveProbeGroup(group("web", "ssh, https-pqc"));
+            ProbeGroup web = s.saveProbeGroup(group("web", "ssh, tls-quick"));
             assertNotNull(web.getGUID(), "insert assigns a GUID");
             assertEquals(s.getSubjectGUID(), web.getSubjectGUID(), "insert stamps the owner");
             s.saveProbeGroup(group("mail", "smtp-starttls-pqc"));
@@ -69,7 +69,7 @@ public class SessionProbeGroupTest {
             assertNotNull(read);
             assertEquals("web", read.getName());
             assertEquals("desc of web", read.getDescription());
-            assertEquals(List.of("ssh", "https-pqc"), List.copyOf(read.getProbes()), "the set round-trips in order");
+            assertEquals(List.of("ssh", "tls-quick"), List.copyOf(read.getProbes()), "the set round-trips in order");
 
             // a second save of the same row updates it: still two groups, the content changed
             read.setProbes(Set.of("ssh"));
